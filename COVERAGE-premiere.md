@@ -33,9 +33,13 @@ Last reviewed 2026-12-14.
 | Read tracks, clips (timeline and source in/out), disabled state, effects, markers | ✅ | `pr_sequence_info`, paged |
 | Create a sequence (empty or from clips) | ✅ | `pr_create_sequence` |
 | See a frame of the timeline | ✅ | `pr_preview_frame` |
-| Insert / overwrite clips, move, trim, enable/disable | 🔜 | Next milestone |
-| Ripple delete, lift | 🔜 | |
-| Razor / split | ⏳ | UXP adds razor in Premiere 27.1 |
+| Insert / overwrite a clip (video and audio) | ✅ | `pr_place_clip`. Reports every clip that shifted |
+| Move a clip (linked parts move together) | ✅ | `pr_move_clip` |
+| Trim: timeline start/end, source in/out | ✅ | `pr_trim_clip`. Each value is read back |
+| Enable / disable, rename | ✅ | `pr_set_clip` |
+| Lift / ripple delete | ✅ | `pr_remove_clips`. Clips that moved on **any** track are listed |
+| Duplicate a clip (same or other track) | ✅ | `pr_duplicate_clip` |
+| Razor / split | ⏳ | `pr_razor` is ready; Premiere adds the API in 27.1. On 27.0 it refuses and changes nothing |
 | Link / unlink clips | ❌ ❔ | Not in the UXP API (ExtendScript only) |
 | Nest clips in place | ❌ | Neither API can do it. A sub-sequence from in/out is possible 🔜 |
 | Speed / reverse / time remapping | ❌ | Readable only. No supported API changes it |
@@ -48,7 +52,8 @@ Last reviewed 2026-12-14.
 | Video transitions | 🔜 | |
 | Audio transitions | ❌ ❔ | Not found in the UXP API |
 | Volume and keyframes, track mute | 🔜 | |
-| Markers (add, edit, colors, chapters) | 🔜 | Reading them is ✅ |
+| Markers (add with name, comment, type, color; remove) | ✅ | `pr_markers` |
+| Edit an existing marker in place | 🔜 | Remove and re-add works today |
 | Motion Graphics Templates (insert, set text) | 🔜 | Text values need Premiere 27.0 |
 | Masks | ❌ | No API |
 | Lumetri Color | ❔ | Should work as an effect by matchName. Untested |

@@ -156,7 +156,7 @@ Target: about 35 tools, all tested live on Premiere 27.0. Tool names start with 
 |---|---|---|
 | M0 | **AE hardening** from these lessons | ✅ paging (`ae_comp_info`, `ae_project_overview`); outcome receipts on all AE writes; case-insensitive and matchName lookups + non-English tip; schema CI test. Live-tested on AE 27.0. npm publish waits on your npm account |
 | M1 | **Core hub + Premiere read-only** | ✅ Hub (token, Origin check, owner/relay takeover, offline tests); UXP plugin installs without CC/UDT and auto-connects at Premiere start; `pr_status`, `pr_project_overview`, `pr_list_sequences`, `pr_sequence_info`, `pr_preview_frame` plus `pr_open_project`, `pr_import`, `pr_create_sequence`, `pr_save_project`, all verified live on Premiere 27.0 (Windows) |
-| M2 | **Premiere editing** | Import, insert/overwrite, move, trim, remove/ripple, enable, markers: all verified live, including linked audio |
+| M2 | **Premiere editing** | ✅ `pr_place_clip`, `pr_move_clip`, `pr_trim_clip`, `pr_set_clip`, `pr_remove_clips` (lift/ripple), `pr_duplicate_clip`, `pr_markers` verified live on 27.0 incl. linked audio and cross-track ripple reporting; `pr_razor` refuses cleanly until 27.1 |
 | M3 | **Premiere effects, export, graphics** | Effects + keyframes, transitions, volume, MOGRT text, export with the file verified, transcript; `COVERAGE-premiere.md` |
 | M4 | **Photoshop (zero-install)** | COM/AppleScript runner, documents/layers/text/adjustments/filters/export, preview image |
 | M5 | **Illustrator + InDesign (zero-install)** | Core document, object, text and export tools, previews |
