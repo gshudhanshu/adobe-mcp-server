@@ -1,0 +1,16 @@
+[
+ ["ae_keyframes", {"comp":"MCP Test","layer":"Box","property":"Position","keyframes":[{"time":0,"value":[200,500]},{"time":2,"value":[1080,500]}]}],
+ ["ae_keyframes", {"comp":"MCP Test","layer":"Box","property":"Scale","keyframes":[{"time":0,"value":[0,0]},{"time":0.6,"value":[110,110],"easeIn":80},{"time":1,"value":[100,100]}]}],
+ ["ae_keyframes", {"comp":"MCP Test","layer":"Star","property":"Rotation","interpolation":"linear","keyframes":[{"time":0,"value":0},{"time":5,"value":360}]}],
+ ["ae_keyframes", {"comp":"MCP Test","layer":"Dot","property":"Opacity","interpolation":"hold","keyframes":[{"time":0,"value":100},{"time":1,"value":0},{"time":2,"value":100}]}],
+ ["ae_set_layer", {"comp":"MCP Test","layer":"Box","properties":{"Position":[10,10]}}],
+ ["ae_expression", {"comp":"MCP Test","layer":"Title","property":"Rotation","expression":"wiggle(2, 10)"}],
+ ["ae_expression", {"comp":"MCP Test","layer":"Dot","property":"Scale","expression":"thisIsBroken("}],
+ ["ae_add_effect", {"comp":"MCP Test","layer":"Box","effect":"Gaussian Blur","settings":{"Blurriness":15,"Nope":3},"listParameters":false}],
+ ["ae_add_effect", {"comp":"MCP Test","layer":"Title","effect":"ADBE Glo2","settings":{"Glow Radius":40,"Glow Intensity":1.5}}],
+ ["ae_add_effect", {"comp":"MCP Test","layer":"Title","effect":"Totally Fake Effect"}],
+ ["ae_set_layer", {"comp":"MCP Test","layer":"Box","properties":{"Effects/Gaussian Blur/Blurriness":5}}],
+ ["ae_markers", {"comp":"MCP Test","markers":[{"time":1,"comment":"Beat 1"},{"time":2.5,"comment":"Drop","duration":0.5}]}],
+ ["ae_markers", {"comp":"MCP Test","layer":"Title","markers":[{"time":0.5,"comment":"in"}]}],
+ ["ae_layer_info", {"comp":"MCP Test","layer":"Box","onlyChanged":true}]
+]

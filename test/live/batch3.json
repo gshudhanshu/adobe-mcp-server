@@ -1,0 +1,12 @@
+[
+ ["ae_layer_op", {"comp":"MCP Test","op":"duplicate","layer":"Star","name":"Star Copy"}],
+ ["ae_layer_op", {"comp":"MCP Test","op":"moveTo","layer":"Star Copy","index":9}],
+ ["ae_layer_op", {"comp":"MCP Test","op":"select","layer":"Box"}],
+ ["ae_layer_op", {"comp":"MCP Test","op":"trackMatte","layer":"BG Solid","matteLayer":"Dot","matteType":"alpha"}],
+ ["ae_layer_op", {"comp":"MCP Test","op":"precompose","layers":["Star","Star Copy"],"name":"Stars Precomp"}],
+ ["ae_layer_op", {"comp":"MCP Test","op":"delete","layer":"Key"}],
+ ["ae_undo", {"steps":1}],
+ ["ae_comp_info", {"comp":"MCP Test"}],
+ ["ae_set_comp", {"comp":"MCP Test","settings":{"time":1.2,"open":true}}],
+ ["ae_preview_frame", {"comp":"MCP Test","time":1.2,"maxSize":640}]
+]

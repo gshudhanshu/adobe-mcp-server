@@ -1,0 +1,55 @@
+{
+  "name": "adobe-mcp-server",
+  "version": "0.1.0",
+  "description": "MCP server that lets AI agents drive Adobe After Effects (Premiere Pro, Photoshop, Illustrator and InDesign planned). No panel required.",
+  "type": "module",
+  "bin": {
+    "adobe-mcp-server": "dist/index.js"
+  },
+  "main": "dist/index.js",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs",
+    "start": "node dist/index.js",
+    "prepare": "npm run build"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "adobe",
+    "after-effects",
+    "extendscript",
+    "claude",
+    "ai",
+    "motion-graphics"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.27.0",
+    "typescript": "^5.9.0"
+  },
+  "author": "Shudhanshu Gunjal",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gshudhanshu/adobe-mcp-server.git"
+  },
+  "homepage": "https://github.com/gshudhanshu/adobe-mcp-server#readme",
+  "bugs": {
+    "url": "https://github.com/gshudhanshu/adobe-mcp-server/issues"
+  },
+  "mcpName": "io.github.gshudhanshu/adobe-mcp-server"
+}

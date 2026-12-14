@@ -1,0 +1,14 @@
+[
+ ["ae_create_comp", {"name":"MCP Test","width":1280,"height":720,"duration":5,"frameRate":30,"bgColor":"#101820"}],
+ ["ae_add_layer", {"comp":"MCP Test","type":"solid","name":"BG Solid","color":"#203a5a"}],
+ ["ae_add_layer", {"comp":"MCP Test","type":"text","name":"Title","text":"Hello MCP","style":{"fontSize":96,"fillColor":"#ffcc00","justification":"center"},"position":[640,260]}],
+ ["ae_add_layer", {"comp":"MCP Test","type":"shape","name":"Box","shape":{"kind":"rect","size":[300,200],"roundness":24,"fill":"#ff3366","stroke":"#ffffff","strokeWidth":6},"position":[640,500]}],
+ ["ae_add_layer", {"comp":"MCP Test","type":"shape","name":"Star","shape":{"kind":"star","points":5,"radius":80,"fill":"#33ddaa"},"position":[250,500]}],
+ ["ae_add_layer", {"comp":"MCP Test","type":"shape","name":"Dot","shape":{"kind":"ellipse","size":[120,120],"fill":null,"stroke":"#ffffff","strokeWidth":8},"position":[1030,500]}],
+ ["ae_add_layer", {"comp":"MCP Test","type":"null","name":"Controller"}],
+ ["ae_add_layer", {"comp":"MCP Test","type":"adjustment","name":"Grade"}],
+ ["ae_add_layer", {"comp":"MCP Test","type":"camera","name":"Cam"}],
+ ["ae_add_layer", {"comp":"MCP Test","type":"light","name":"Key","lightType":"spot"}],
+ ["ae_set_layer", {"comp":"MCP Test","layer":"Title","attributes":{"label":3,"parent":"Controller"},"properties":{"Opacity":80,"Scale":[120,120],"Text/Source Text":{"text":"Hello again","fontSize":80},"Bogus/Prop":1}}],
+ ["ae_comp_info", {"comp":"MCP Test"}]
+]
