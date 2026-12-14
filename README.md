@@ -15,8 +15,6 @@ Let AI agents (Claude, Cursor, Codex, VS Code…) work inside **Adobe After Effe
 | **Photoshop** 24.2+ *(preview)* | Documents, pixel, text, color and adjustment layers, filters, Select Subject, Remove Background, masks, layer styles, canvas and crop, placed images, previews | A small plugin |
 | **Illustrator** 2025 *(preview)* | Documents, artboards, layers, shapes and paths, text in any installed font, Pathfinder, masks, align and distribute, swatches and gradients, placed images, PNG, JPG and SVG export, previews | Nothing (optional status panel) |
 
-InDesign is next, on the same core.
-
 - **Checks its own work.** Every change is read back from the app. Each result says *verified*, *partial* (with what didn't apply) or *not applied*. A tool that fails never reports success.
 - **Sees the result.** `ae_preview_frame`, `ps_preview` and `ai_preview` return an image, so the agent can look before saying it's done.
 - **One undo per action.** Each change is a single step in Edit › Undo (or the History panel), named `MCP: …` where the app allows.
@@ -456,7 +454,6 @@ If commands time out, enable **Preferences › Scripting & Expressions › Allow
 - [ ] Photoshop: Generative Fill, export presets, smart object editing, more adjustments, actions
 - [x] Illustrator: documents, artboards, layers, shapes, text, Pathfinder, masks, align, swatches, gradients, placed images, PNG/JPG/SVG export, preview, undo
 - [ ] Illustrator: Bezier curves, character styles, live effects, Image Trace, symbols, Actions
-- [ ] InDesign
 - [ ] UXP bridge for After Effects once UXP leaves beta
 
 ## Credits

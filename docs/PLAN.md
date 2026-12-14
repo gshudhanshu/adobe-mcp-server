@@ -1,7 +1,7 @@
 # Adobe MCP Server: multi-app plan
 
 Status: **draft for review** · 2026-12-14
-Scope: After Effects (done), then Premiere Pro, Photoshop, Illustrator and InDesign on one shared core.
+Scope: After Effects (done), then Premiere Pro, Photoshop and Illustrator on one shared core.
 
 This plan is based on a study of the leading Adobe MCPs:
 - leancoderkavy/premiere-pro-mcp (source)
@@ -23,7 +23,6 @@ This plan is based on a study of the leading Adobe MCPs:
 | Premiere Pro | **UXP** (GA since 25.6) + legacy ExtendScript/QE (CEP panel only) | **No**: no command line, no COM | UXP plugin (`.ccx`) connects to our server |
 | Photoshop | UXP + ExtendScript | **Yes**: COM `DoJavaScript` (Win), AppleScript `do javascript` (Mac) | Zero-install ExtendScript first, UXP later for batchPlay/Firefly |
 | Illustrator | ExtendScript (UXP beta ~Q2 2027) | **Yes**: COM `DoJavaScript` / AppleScript | Zero-install ExtendScript |
-| InDesign | UXP + ExtendScript | **Yes**: COM `DoScript` / AppleScript `do script` | Zero-install ExtendScript (UXP `.idjs` via DoScript later) |
 
 **Our edge:** four of the five apps work with **nothing to install**. Every competitor needs a CEP/UXP panel per app, and panel installation is the #1 source of user complaints (unsigned CEP rejected by Premiere 26.5, PlayerDebugMode as a DWORD instead of a string, Developer Mode, UXP Developer Tool reloads after every restart).
 
@@ -100,7 +99,7 @@ This plan is based on a study of the leading Adobe MCPs:
   - Fallback: double-click the `.ccx` (Creative Cloud shows a "not from Marketplace" warning).
 - **ExtendScript-only gaps** (link/unlink, caption track from file, MOGRT parameter enumeration, auto-reframe, razor before 27.1): **phase 2**, via an *optional* signed CEP helper panel. Not in v1.
 
-### 2.3 Photoshop / Illustrator / InDesign adapters
+### 2.3 Photoshop / Illustrator adapters
 - Same pattern as After Effects: an ExtendScript library, ops, and readback, delivered by COM or AppleScript.
 - Each app gets its own `*-lib.jsx` and `*-ops.jsx`, plus `preview` (export a downscaled PNG of the document) and dialog handling.
 - **Photoshop UXP** (batchPlay, Firefly generative fill) is a later add-on through the same hub as Premiere.
@@ -159,7 +158,7 @@ Target: about 35 tools, all tested live on Premiere 27.0. Tool names start with 
 | M2 | **Premiere editing** | ✅ `pr_place_clip`, `pr_move_clip`, `pr_trim_clip`, `pr_set_clip`, `pr_remove_clips` (lift/ripple), `pr_duplicate_clip`, `pr_markers` verified live on 27.0 incl. linked audio and cross-track ripple reporting; `pr_razor` refuses cleanly until 27.1 |
 | M3 | **Premiere effects, export, graphics** | ✅ effects + keyframes, volume, transitions, MOGRT insert, export (file + ffprobe duration, non-blocking with `pr_export_status`), transcript read. MOGRT text not exposed by Premiere 27.0 |
 | M4 | **Photoshop** | ✅ UXP plugin that loads at Photoshop start (no panel, no signing), 17 tools: documents, layers, text, adjustments, filters (pixel-checked), selections, canvas, place, preview, history; one history step per change with rollback on error. 27/27 live checks on Photoshop 26.5. COM fallback not needed |
-| M5 | **Illustrator + InDesign (zero-install)** | Core document, object, text and export tools, previews |
+| M5 | **Illustrator (zero-install)** | Core document, object, text and export tools, previews |
 | M6 | **Launch** | npm, `.mcpb`, MCP Registry / Glama / Smithery listings, demo GIFs for each app, a short video, translated README |
 
 Each milestone ships on its own and updates the coverage docs. Nothing is listed as working until it has been run live.
@@ -170,12 +169,12 @@ Each milestone ships on its own and updates the coverage docs. Nothing is listed
 
 1. **npm publishing.** Publishing as `adobe-mcp-server` gives `npx -y adobe-mcp-server` and faster starts. It needs your npm account (you run `npm login` once; I never handle the password).
 2. **Premiere minimum version: 25.6+ only (UXP).** Older versions would need the CEP panel that users struggle to install. Recommendation: 25.6+ only.
-3. **Order after Premiere.** Photoshop next (largest audience), or InDesign (the field is empty, nobody has more than about 70 stars)?
+3. **Order after Premiere.** Photoshop next (largest audience), then Illustrator.
 4. **Escape hatches.** `ae_run_script` is on by default today. Should the raw-script tools for new apps be **off by default** (safer, like premiere-pro-mcp) or on (more capable)?
 
 ## 7. Risks
 
 - **UXP API drift.** Premiere's API changed between 25.6, 26.3, 26.5 and 27.0 (for example `Application` was removed in 27.0). Mitigation: feature-detect methods at runtime and report capabilities in `hello`.
 - **The `.ccx` trust warning** may put some users off. Mitigation: clear README screenshots, and the UPIA command install.
-- **COM latency for Photoshop / Illustrator / InDesign** is unmeasured. Mitigation: a persistent PowerShell host per app, and a UXP plugin if that's still too slow.
+- **COM latency for Photoshop / Illustrator** is unmeasured. Mitigation: a persistent PowerShell host per app, and a UXP plugin if that's still too slow.
 - **No Mac to test on.** The AppleScript paths stay marked "untested" until someone with a Mac verifies them (we'll ask contributors).
