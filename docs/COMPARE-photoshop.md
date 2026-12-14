@@ -4,7 +4,7 @@ Read from the source code and issue trackers of the other Photoshop MCPs on 2026
 
 | Project | Stars | How it talks to Photoshop | Tools |
 |---|---|---|---|
-| **This project** (v0.4.0) | — | UXP plugin, loads at Photoshop start, through our hub | 17 |
+| **This project** (v0.4.1) | — | UXP plugin, loads at Photoshop start, through our hub | 19 |
 | alisaitteke/photoshop-mcp | ~1.1k | ExtendScript through COM (Windows) / AppleScript (macOS); no plugin. Optional UXP panel | ~110 + 18 "recipes" |
 | mikechambers/adb-mcp | ~760 | UXP plugin + a separate Node socket proxy + Python MCP (needs `uv`) | ~60 |
 | loonghao/photoshop-python-api-mcp-server | ~370 | Python, COM, Windows only | ~8 + raw JSX |
@@ -32,10 +32,10 @@ Read from the source code and issue trackers of the other Photoshop MCPs on 2026
 | Filters: blur, noise, sharpen, high pass, … | ✅ (pixel-checked) | ✅ | blur only |
 | Selections: rect, ellipse, all, invert, from layer, fill, clear | ✅ | ✅ | ✅ |
 | Polygon selection; expand / contract / feather; save selection | partly (feather) | ✅ | polygon |
-| **Select Subject / Select Sky** | — | ✅ subject | ✅ both |
-| **Remove Background** | — | ✅ recipe | ✅ |
-| **Layer masks** (from selection, delete, apply, gradient) | — | ✅ | ✅ |
-| **Layer styles** (drop shadow, stroke, gradient overlay) | — | ✅ | ✅ |
+| **Select Subject / Select Sky** | ✅ | ✅ subject | ✅ both |
+| **Remove Background** | ✅ | ✅ recipe | ✅ |
+| **Layer masks** (from selection, delete, apply, gradient) | ✅ (no gradient) | ✅ | ✅ |
+| **Layer styles** (drop shadow, stroke, gradient overlay) | ✅ (no gradient overlay) | ✅ | ✅ |
 | **Smart objects** (convert, edit, replace contents) | place only | ✅ | — |
 | Place image | ✅ (sized, positioned, checked) | ✅ | ✅ |
 | **Generative Fill / Expand / Remove / Generate Image / Upscale** | — | ✅ (several open bugs) | ✅ fill, generate, harmonize |
@@ -74,9 +74,9 @@ These are the problems in their issue trackers right now:
 
 Each item is a batchPlay descriptor that adb-mcp or alisaitteke already uses, so the risk is low. We add the read-back.
 
-1. **Select Subject, Select Sky, Remove Background:** `autoCutout`, `selectSky`, `removeBackground`. Verify through selection bounds or the new mask. High demand, small code.
-2. **Layer masks:** add from selection or reveal/hide all, delete, apply, enable/disable. Verify through the layer's `hasUserMask`.
-3. **Layer styles:** drop shadow, stroke, outer glow, color overlay, gradient overlay via `set` on `layerEffects`. Read back through `get` on the layer.
+1. ✅ Done in 0.4.1. **Select Subject, Select Sky, Remove Background:** `autoCutout`, `selectSky`, `removeBackground`. Verify through selection bounds or the new mask. High demand, small code.
+2. ✅ Done in 0.4.1. **Layer masks:** add from selection or reveal/hide all, delete, apply, enable/disable. Verify through the layer's `hasUserMask`.
+3. ✅ Done in 0.4.1 (no gradient overlay yet). **Layer styles:** drop shadow, stroke, outer glow, color overlay, gradient overlay via `set` on `layerEffects`. Read back through `get` on the layer.
 4. **Generative Fill / Expand / Remove / Generate Image:** `syntheticFill` (and `syntheticTextToImage`), `serviceID: "clio"`. Verify that a new generated layer appears. Needs internet, a signed-in Adobe account and credits. Their bug list shows the descriptor shape changes between versions, so add a capability check and clear errors.
 5. **Export:** Export As PNG/JPG/WebP at a size, each layer as PNG, artboards. Files checked on disk.
 6. **Smart objects:** convert to, replace contents, edit contents (opens a .psb document).

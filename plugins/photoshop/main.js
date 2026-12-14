@@ -8,7 +8,7 @@ const uxp = require("uxp");
 const { app, core, action, imaging } = ps;
 const PC = ps.constants || {};
 
-const PLUGIN_VERSION = "0.4.0";
+const PLUGIN_VERSION = "0.4.1";
 const DEFAULT_PORT = 47653;
 
 let socket = null;
@@ -569,6 +569,13 @@ const COMMANDS = {
         Array.from(d.activeLayers).forEach((x) => { if (x.id !== l.id) x.selected = false; });
         return { layer: info(d, l), activeLayers: Array.from(d.activeLayers).map((x) => x.id) };
       }
+      if (op === "removeBackground") {
+        selectOnly(d, l);
+        await play({ _obj: "removeBackground" });
+        // A Background layer becomes a normal layer with a new id: read the active layer.
+        const n = d.activeLayers[0] || l;
+        return { layer: info(d, n), ...(await maskState(n)), convertedFromBackground: n.id !== l.id || undefined };
+      }
       if (op === "rasterize") { await l.rasterize(PC.RasterizeType.ENTIRELAYER); return { layer: info(d, l) }; }
       if (op === "clip" || op === "unclip") { l.isClippingMask = op === "clip"; return { layer: info(d, l) }; }
       if (op === "moveTo") { await l.move(findLayer(d, args.target), placementOf(args.placement)); return { layer: info(d, l) }; }
@@ -583,6 +590,7 @@ const COMMANDS = {
       const okPos = args.placement === "below" ? li > ti : (args.placement === "inside" ? res.layer.path.startsWith(pathOf(d, t) + "/") : li < ti);
       if (!okPos) mism.push({ problem: "layer is not " + (args.placement || "above") + " " + t.name });
     }
+    if (op === "removeBackground" && !res.hasMask) mism.push({ problem: "no mask was added (Photoshop found no subject?)" });
     if ((op === "clip" || op === "unclip") && !!res.layer.clipped !== (op === "clip")) mism.push({ field: "clipped", requested: op === "clip", actual: !!res.layer.clipped });
     res.applied = mism.length ? [] : [op];
     if (mism.length) res.mismatches = mism;
@@ -614,9 +622,13 @@ const COMMANDS = {
       else if (args.op === "rect") await s.selectRectangle({ left: b[0], top: b[1], right: b[2], bottom: b[3] }, mode, args.feather || 0);
       else if (args.op === "ellipse") await s.selectEllipse({ left: b[0], top: b[1], right: b[2], bottom: b[3] }, mode, args.feather || 0);
       else if (args.op === "layer") await s.load(findLayer(d, args.layer));
+      else if (args.op === "subject" || args.op === "sky") {
+        if (args.layer !== undefined) selectOnly(d, findLayer(d, args.layer));
+        await play({ _obj: args.op === "subject" ? "autoCutout" : "selectSky", sampleAllLayers: !!args.sampleAllLayers });
+      }
       else if (args.op !== "keep") throw fail("Unknown op \"" + args.op + "\".");
       if (args.fill || args.clear) {
-        if (args.layer !== undefined && args.op !== "layer") findLayer(d, args.layer).selected = true;
+        if (args.layer !== undefined && args.op !== "layer") selectOnly(d, findLayer(d, args.layer));
         if (args.fill) await play({ _obj: "fill", using: { _enum: "fillContents", _value: "color" }, color: rgbDesc(args.fill), opacity: { _unit: "percentUnit", _value: args.fillOpacity == null ? 100 : args.fillOpacity }, mode: { _enum: "blendMode", _value: "normal" } });
         if (args.clear) await play({ _obj: "delete" });
       }
@@ -629,6 +641,7 @@ const COMMANDS = {
       if (!sel || Math.abs(sel.left - b[0]) > 1 || Math.abs(sel.top - b[1]) > 1 || Math.abs(sel.right - b[2]) > 1 || Math.abs(sel.bottom - b[3]) > 1) res.mismatches = [{ field: "selection", requested: b, actual: sel && [sel.left, sel.top, sel.right, sel.bottom] }];
     }
     if (args.op === "none" && sel) res.mismatches = [{ problem: "a selection is still active" }];
+    if ((args.op === "subject" || args.op === "sky") && !sel) { res.applied = []; res.mismatches = [{ problem: "Photoshop found no " + args.op + " in this image (nothing is selected)" }]; }
     return res;
   },
 
@@ -720,6 +733,128 @@ const COMMANDS = {
     return r === undefined ? null : JSON.parse(JSON.stringify(r));
   },
 };
+
+// ------------------------------------------------- masks, styles, AI selections
+function selectOnly(d, l) {
+  l.selected = true;
+  Array.from(d.activeLayers).forEach((x) => { if (x.id !== l.id) x.selected = false; });
+}
+async function getProp(l, prop) {
+  const r = await action.batchPlay([{ _obj: "get", _target: [{ _property: prop }, { _ref: "layer", _id: l.id }] }], {});
+  return r && r[0] ? r[0][prop] : undefined;
+}
+async function maskState(l) {
+  const has = !!(await getProp(l, "hasUserMask"));
+  let enabled = null;
+  if (has) { const e = await getProp(l, "userMaskEnabled"); enabled = e === undefined ? null : !!e; }
+  return { hasMask: has, maskEnabled: enabled };
+}
+function selBounds(d) {
+  const b = safe0(() => d.selection.bounds);
+  return b ? { left: round(b.left), top: round(b.top), right: round(b.right), bottom: round(b.bottom) } : null;
+}
+const px = (v) => ({ _unit: "pixelsUnit", _value: v });
+const pct = (v) => ({ _unit: "percentUnit", _value: v });
+const blend = (m, dflt) => ({ _enum: "blendMode", _value: m ? String(enumKey(PC.BlendMode, m)).replace(/^./, (c) => c.toLowerCase()) : dflt });
+const LINEAR = { _obj: "shapeCurveType", name: "Linear" };
+
+// Our style names -> Photoshop's layerEffects keys and descriptors.
+const STYLES = {
+  dropShadow: { key: "dropShadow", make: (p) => ({ _obj: "dropShadow", enabled: true, present: true, showInDialog: true, mode: blend(p.blendMode, "multiply"), color: rgbDesc(p.color || "#000000"), opacity: pct(p.opacity == null ? 75 : p.opacity), useGlobalAngle: false, localLightingAngle: { _unit: "angleUnit", _value: p.angle == null ? 120 : p.angle }, distance: px(p.distance == null ? 5 : p.distance), chokeMatte: px(p.spread || 0), blur: px(p.size == null ? 5 : p.size), noise: pct(0), antiAlias: false, transferSpec: LINEAR, layerConceals: true }) },
+  innerShadow: { key: "innerShadow", make: (p) => ({ _obj: "innerShadow", enabled: true, present: true, showInDialog: true, mode: blend(p.blendMode, "multiply"), color: rgbDesc(p.color || "#000000"), opacity: pct(p.opacity == null ? 75 : p.opacity), useGlobalAngle: false, localLightingAngle: { _unit: "angleUnit", _value: p.angle == null ? 120 : p.angle }, distance: px(p.distance == null ? 5 : p.distance), chokeMatte: px(p.spread || 0), blur: px(p.size == null ? 5 : p.size), noise: pct(0), antiAlias: false, transferSpec: LINEAR }) },
+  outerGlow: { key: "outerGlow", make: (p) => ({ _obj: "outerGlow", enabled: true, present: true, showInDialog: true, mode: blend(p.blendMode, "screen"), color: rgbDesc(p.color || "#ffffbe"), opacity: pct(p.opacity == null ? 75 : p.opacity), glowTechnique: { _enum: "matteTechnique", _value: "softMatte" }, chokeMatte: px(p.spread || 0), blur: px(p.size == null ? 10 : p.size), noise: pct(0), shadingNoise: pct(0), antiAlias: false, transferSpec: LINEAR, inputRange: pct(50) }) },
+  stroke: { key: "frameFX", make: (p) => ({ _obj: "frameFX", enabled: true, present: true, showInDialog: true, style: { _enum: "frameStyle", _value: { outside: "outsetFrame", inside: "insetFrame", center: "centeredFrame" }[p.position || "outside"] }, paintType: { _enum: "frameFill", _value: "solidColor" }, mode: blend(p.blendMode, "normal"), opacity: pct(p.opacity == null ? 100 : p.opacity), size: px(p.size == null ? 3 : p.size), color: rgbDesc(p.color || "#000000"), overprint: false }) },
+  colorOverlay: { key: "solidFill", make: (p) => ({ _obj: "solidFill", enabled: true, present: true, showInDialog: true, mode: blend(p.blendMode, "normal"), opacity: pct(p.opacity == null ? 100 : p.opacity), color: rgbDesc(p.color || "#ff0000") }) },
+};
+// Photoshop keeps every style it has ever shown, switched off: list the ones that are on,
+// plus `keep` (the style just changed) even when off.
+function styleSummary(fx, keep) {
+  const out = {};
+  if (!fx) return out;
+  for (const name of Object.keys(STYLES)) {
+    const k = STYLES[name].key;
+    const one = fx[k] || (Array.isArray(fx[k + "Multi"]) ? fx[k + "Multi"][0] : null);
+    if (!one) continue;
+    const o = { enabled: one.enabled !== false };
+    if (!o.enabled && name !== keep) continue;
+    if (one.size) o.size = round(one.size._value);
+    if (one.blur) o.size = round(one.blur._value);
+    if (one.distance) o.distance = round(one.distance._value);
+    if (one.opacity) o.opacity = round(one.opacity._value);
+    if (one.color && one.color.red !== undefined) o.color = "#" + [one.color.red, one.color.grain, one.color.blue].map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
+    out[name] = o;
+  }
+  return out;
+}
+
+Object.assign(COMMANDS, {
+  async mask(args) {
+    const d = findDoc(args.doc), l = findLayer(d, args.layer);
+    const op = args.op;
+    const before = await core.executeAsModal(() => maskState(l), { commandName: "MCP: read" });
+    if (op === "status") return { layer: info(d, l), ...before };
+    await modal("Mask " + op, d, async () => {
+      selectOnly(d, l);
+      const target = [{ _ref: "channel", _enum: "channel", _value: "mask" }];
+      if (op === "add") {
+        if (before.hasMask) throw fail("The layer already has a mask.", "Delete it first (op delete) or apply it.");
+        const from = args.from || (selBounds(d) ? "selection" : "revealAll");
+        if (from === "selection" && !selBounds(d)) throw fail("No active selection.", "Make one with ps_selection, or use from: revealAll / hideAll.");
+        const using = { selection: "revealSelection", hideSelection: "hideSelection", revealAll: "revealAll", hideAll: "hideAll" }[from];
+        if (!using) throw fail("Unknown `from` \"" + from + "\".");
+        await play({ _obj: "make", new: { _class: "channel" }, at: { _ref: "channel", _enum: "channel", _value: "mask" }, using: { _enum: "userMaskEnabled", _value: using } });
+      } else if (op === "delete" || op === "apply") {
+        if (!before.hasMask) throw fail("The layer has no mask.");
+        await play(op === "apply" ? { _obj: "delete", _target: target, apply: true } : { _obj: "delete", _target: target });
+      } else if (op === "enable" || op === "disable") {
+        if (!before.hasMask) throw fail("The layer has no mask.");
+        await play({ _obj: "set", _target: [{ _ref: "layer", _id: l.id }], to: { _obj: "layer", userMaskEnabled: op === "enable" } });
+      } else if (op === "invert") {
+        if (!before.hasMask) throw fail("The layer has no mask.");
+        await play([{ _obj: "select", _target: target, makeVisible: false }, { _obj: "invert" }, { _obj: "select", _target: [{ _ref: "channel", _enum: "channel", _value: "RGB" }], makeVisible: false }]);
+      } else throw fail("Unknown op \"" + op + "\".");
+    });
+    const after = await core.executeAsModal(() => maskState(l), { commandName: "MCP: read" });
+    const want = { add: { hasMask: true }, delete: { hasMask: false }, apply: { hasMask: false }, enable: { maskEnabled: true }, disable: { maskEnabled: false }, invert: { hasMask: true } }[op];
+    const mism = Object.keys(want).filter((k) => after[k] !== want[k]).map((k) => ({ field: k, requested: want[k], actual: after[k] }));
+    return { layer: info(d, l), ...after, applied: mism.length ? [] : ["mask " + op], mismatches: mism.length ? mism : undefined };
+  },
+
+  async layerStyle(args) {
+    const d = findDoc(args.doc), l = findLayer(d, args.layer);
+    if (args.style === "clear") {
+      await modal("Clear layer style", d, async () => { selectOnly(d, l); await play({ _obj: "disableLayerStyle", _target: [{ _ref: "layer", _id: l.id }] }); });
+      const fx = await core.executeAsModal(() => getProp(l, "layerEffects"), { commandName: "MCP: read" });
+      const left = Object.keys(styleSummary(fx));
+      return { layer: info(d, l), styles: styleSummary(fx), applied: left.length ? [] : ["cleared"], mismatches: left.length ? [{ problem: "styles still present: " + left.join(", ") }] : undefined };
+    }
+    const spec = STYLES[args.style];
+    if (!spec) throw fail("Unknown style \"" + args.style + "\".", "Use one of: " + Object.keys(STYLES).join(", ") + ", clear.");
+    const on = args.enabled !== false;
+    await modal((on ? "Add " : "Hide ") + args.style, d, async () => {
+      selectOnly(d, l);
+      const cur = (await getProp(l, "layerEffects")) || { _obj: "layerEffects", scale: pct(100) };
+      const fx = JSON.parse(JSON.stringify(cur));
+      delete fx[spec.key + "Multi"];
+      if (on) fx[spec.key] = spec.make(args.params || {});
+      else if (fx[spec.key]) fx[spec.key].enabled = false;
+      else throw fail("The layer has no " + args.style + ".");
+      if (!fx.scale) fx.scale = pct(100);
+      await play({ _obj: "set", _target: [{ _ref: "property", _property: "layerEffects" }, { _ref: "layer", _id: l.id }], to: fx });
+    });
+    const fx = await core.executeAsModal(() => getProp(l, "layerEffects"), { commandName: "MCP: read" });
+    const styles = styleSummary(fx, args.style), got = styles[args.style], mism = [];
+    if (!got) mism.push({ style: args.style, problem: "not on the layer after setting it" });
+    else {
+      if (got.enabled !== on) mism.push({ field: "enabled", requested: on, actual: got.enabled });
+      const p = args.params || {};
+      if (on && p.size != null && got.size != null && Math.abs(got.size - p.size) > 0.5) mism.push({ field: "size", requested: p.size, actual: got.size });
+      if (on && p.opacity != null && got.opacity != null && Math.abs(got.opacity - p.opacity) > 0.5) mism.push({ field: "opacity", requested: p.opacity, actual: got.opacity });
+      if (on && p.color && got.color) { const want = "#" + colorOf(p.color).map((v) => v.toString(16).padStart(2, "0")).join(""); if (want !== got.color) mism.push({ field: "color", requested: want, actual: got.color }); }
+    }
+    return { layer: info(d, l), styles, applied: mism.length ? [] : [(on ? "on: " : "off: ") + args.style], mismatches: mism.length ? mism : undefined };
+  },
+});
 
 COMMANDS.installUpdate = installUpdate;
 

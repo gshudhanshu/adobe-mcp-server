@@ -288,9 +288,11 @@ Property paths look like `Position`, `Transform/Opacity`, `Text/Source Text`, or
 | `ps_new_document` / `ps_open` / `ps_save` / `ps_close` | Documents; save as PSD, PNG, JPG, GIF, BMP (checked on disk) |
 | `ps_add_layer` | Pixel, text, solid color, group, or adjustment layer |
 | `ps_set_layer` | Name, visibility, opacity, blend mode, lock, move, scale, rotate, text, each read back |
-| `ps_layer_op` | Duplicate, delete, select, reorder, merge, rasterize, clipping mask |
+| `ps_layer_op` | Duplicate, delete, select, reorder, merge, rasterize, clipping mask, Remove Background |
+| `ps_mask` | Layer masks: add from selection, delete, apply, enable, disable, invert |
+| `ps_layer_style` | Drop shadow, inner shadow, outer glow, stroke, color overlay |
 | `ps_filter` | Blur, noise, sharpen and more, checked by comparing pixels |
-| `ps_selection` | Select rectangle, ellipse, all, layer pixels; fill or clear |
+| `ps_selection` | Select rectangle, ellipse, all, layer pixels, subject or sky; fill or clear |
 | `ps_canvas` | Image size, canvas size, crop, trim, flatten, rotate, flip |
 | `ps_place_image` | Place a file as a Smart Object, sized and positioned |
 | `ps_preview` | See the document or a layer as an image |
@@ -357,7 +359,8 @@ If commands time out, enable **Preferences › Scripting & Expressions › Allow
 - [x] Premiere Pro editing: insert/overwrite, move, trim, ripple delete, duplicate, enable, markers (razor on 27.1+)
 - [x] Premiere Pro: effects and keyframes, transitions, volume, MOGRTs, export, transcripts
 - [x] Photoshop: documents, layers, text, adjustments, filters, selections, canvas, place image, preview, history
-- [ ] Photoshop: masks, layer styles, smart object editing, Select Subject, actions
+- [x] Photoshop: Select Subject / Sky, Remove Background, layer masks, layer styles
+- [ ] Photoshop: Generative Fill, export presets, smart object editing, more adjustments, actions
 - [ ] Illustrator, InDesign
 - [ ] UXP bridge for After Effects once UXP leaves beta
 

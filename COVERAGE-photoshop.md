@@ -41,8 +41,10 @@ Every change is one history step ("MCP: …"); if a command fails, the step is r
 | Duplicate, delete, reorder, group, merge, rasterize, clipping mask | ✅ | `ps_layer_op`, `ps_add_layer` group |
 | Place image as Smart Object (embedded or linked) | ✅ | `ps_place_image` |
 | Edit Smart Object contents, replace contents | 🧩 | batchPlay `placedLayerEditContents` / `placedLayerReplaceContents` |
-| Layer masks, vector masks | 🧩 | batchPlay |
-| Layer styles (drop shadow, stroke, …) | 🧩 | batchPlay `setd` on `layerEffects` |
+| Layer masks: add (from selection, reveal/hide all), delete, apply, enable/disable, invert | ✅ | `ps_mask`, mask state read back |
+| Vector masks | 🧩 | batchPlay |
+| Layer styles: drop shadow, inner shadow, outer glow, stroke, color overlay; hide one; clear all | ✅ | `ps_layer_style`, other styles kept, values read back |
+| Gradient overlay, bevel & emboss, satin, pattern overlay | 🧩 | batchPlay on `layerEffects` |
 | Shape layers and paths | 🧩 | batchPlay |
 | Artboards | 🧩 | batchPlay |
 
@@ -54,7 +56,8 @@ Every change is one history step ("MCP: …"); if a command fails, the step is r
 | Fill or clear a selection | ✅ | `ps_selection` fill / clear |
 | Filters: Gaussian blur, motion blur, noise, unsharp mask, sharpen, high pass, median, dust & scratches, despeckle | ✅ | `ps_filter`, checked by comparing pixels before and after (tested: Gaussian blur) |
 | Other filters, Filter Gallery, Liquify | 🧩 / ❌ | Most filters via batchPlay; Liquify and Filter Gallery open dialogs ❌ |
-| Select Subject, Remove Background | 🧩 ❔ | batchPlay `autoCutout` / `removeBackground`; needs a live test |
+| Select Subject, Select Sky | ✅ | `ps_selection` op subject / sky (on-device AI); empty result reported as a mismatch |
+| Remove Background | ✅ | `ps_layer_op` removeBackground (adds a mask; a Background layer is converted first) |
 | Generative Fill / Expand, Neural Filters | ❌ ❔ | Cloud features with dialogs and credits; no scripting route confirmed |
 | Content-Aware Fill | 🧩 ❔ | batchPlay `fill` with content-aware |
 | Painting brush strokes | ❌ | No API draws strokes. Pixels can be written with `imaging.putPixels` 🧩 |
@@ -66,5 +69,5 @@ Every change is one history step ("MCP: …"); if a command fails, the step is r
 |---|---|---|
 | Run any UXP JavaScript / batchPlay | ✅ | `ps_run_js` (turn off with `PS_MCP_DISABLE_SCRIPT=1`) |
 | Play recorded Actions | 🧩 | `app.actionTree` / `action.play()` |
-| Plugin self-update | ✅ | `ps_update_plugin` / panel button (same mechanism as Premiere, tested there) |
+| Plugin self-update | ✅ | `ps_update_plugin` / panel button (0.4.0 → 0.4.1 tested live) |
 | macOS | ❔ | Code paths support it; not tested on a Mac yet |

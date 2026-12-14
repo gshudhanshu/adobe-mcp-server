@@ -249,10 +249,10 @@ export function registerPhotoshopTools(server: McpServer, hub: Hub, version: str
     "ps_layer_op",
     {
       title: "Layer operations",
-      description: "duplicate, delete, select, rasterize, clip/unclip (clipping mask), moveTo (above/below/inside a target), bringToFront, sendToBack, or merge several layers.",
+      description: "duplicate, delete, select, rasterize, clip/unclip (clipping mask), moveTo (above/below/inside a target), bringToFront, sendToBack, merge several layers, or removeBackground (adds a mask that hides the background; checked).",
       inputSchema: {
         doc,
-        op: z.enum(["duplicate", "delete", "select", "rasterize", "clip", "unclip", "moveTo", "bringToFront", "sendToBack", "merge"]),
+        op: z.enum(["duplicate", "delete", "select", "rasterize", "clip", "unclip", "moveTo", "bringToFront", "sendToBack", "merge", "removeBackground"]),
         layer: layer.optional(),
         layers: z.array(layer).optional().describe("merge: the layers."),
         target: layer.optional().describe("moveTo: the layer to move next to."),
@@ -287,10 +287,10 @@ export function registerPhotoshopTools(server: McpServer, hub: Hub, version: str
     "ps_selection",
     {
       title: "Selection and fill",
-      description: "Select all/none/invert, a rectangle or ellipse, or a layer's pixels; then optionally fill the selection with a color or clear it on `layer`. Use op keep to fill/clear the current selection.",
+      description: "Select all/none/invert, a rectangle or ellipse, a layer's pixels, or the main subject / sky (Photoshop's AI, runs on your computer); then optionally fill the selection with a color or clear it on `layer`. Use op keep to fill/clear the current selection.",
       inputSchema: {
         doc,
-        op: z.enum(["all", "none", "invert", "rect", "ellipse", "layer", "keep"]),
+        op: z.enum(["all", "none", "invert", "rect", "ellipse", "layer", "subject", "sky", "keep"]),
         bounds: box.optional().describe("rect/ellipse."),
         mode: z.enum(["replace", "extend", "diminish", "intersect"]).optional().describe("Combine with the current selection."),
         feather: z.number().min(0).optional(),
@@ -298,10 +298,55 @@ export function registerPhotoshopTools(server: McpServer, hub: Hub, version: str
         fill: color.optional(),
         fillOpacity: z.number().min(0).max(100).optional(),
         clear: z.boolean().optional().describe("Delete the selected pixels."),
+        sampleAllLayers: z.boolean().optional().describe("subject/sky: look at all layers, not just `layer`."),
       },
       annotations: WRITE,
     },
     handle(async (args) => write("selection", args)),
+  );
+
+  server.registerTool(
+    "ps_mask",
+    {
+      title: "Layer mask",
+      description: "Add a layer mask (from the selection, or reveal/hide all), delete, apply, enable, disable or invert it, or read its status. Checked after each change.",
+      inputSchema: {
+        doc,
+        layer: layer.optional(),
+        op: z.enum(["add", "delete", "apply", "enable", "disable", "invert", "status"]),
+        from: z.enum(["selection", "hideSelection", "revealAll", "hideAll"]).optional().describe("add: default selection if there is one, else revealAll."),
+      },
+      annotations: WRITE,
+    },
+    handle(async (args) => (args.op === "status" ? call("mask", args) : write("mask", args))),
+  );
+
+  server.registerTool(
+    "ps_layer_style",
+    {
+      title: "Layer style",
+      description: "Add or change a layer style (dropShadow, innerShadow, outerGlow, stroke, colorOverlay), hide one (enabled false), or clear all styles. Other styles on the layer are kept. Read back after setting.",
+      inputSchema: {
+        doc,
+        layer: layer.optional(),
+        style: z.enum(["dropShadow", "innerShadow", "outerGlow", "stroke", "colorOverlay", "clear"]),
+        enabled: z.boolean().optional().describe("false hides the style. Default true."),
+        params: z
+          .object({
+            color: color.optional(),
+            opacity: z.number().min(0).max(100).optional(),
+            size: z.number().min(0).optional().describe("Blur size, or stroke width, in pixels."),
+            distance: z.number().min(0).optional().describe("Shadows."),
+            angle: z.number().optional().describe("Shadows, degrees."),
+            spread: z.number().min(0).optional().describe("Shadows/glow, pixels."),
+            position: z.enum(["outside", "inside", "center"]).optional().describe("Stroke."),
+            blendMode: z.string().optional(),
+          })
+          .optional(),
+      },
+      annotations: WRITE,
+    },
+    handle(async (args) => write("layerStyle", args)),
   );
 
   server.registerTool(
