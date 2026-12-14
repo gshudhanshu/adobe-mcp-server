@@ -3,11 +3,11 @@
 [![CI](https://github.com/gshudhanshu/adobe-mcp-server/actions/workflows/ci.yml/badge.svg)](https://github.com/gshudhanshu/adobe-mcp-server/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Let AI agents (Claude, Cursor, Codex, VS Code…) drive **Adobe After Effects**: build comps, animate layers, apply effects, write expressions, and **look at the rendered frame** to check their own work.
+Let AI agents (Claude, Cursor, Codex, VS Code…) drive **Adobe After Effects** and **Premiere Pro**: build comps, animate layers, apply effects, write expressions, read timelines, and **look at the rendered frame** to check their own work.
 
-Premiere Pro, Photoshop, Illustrator and InDesign are next, on the same core.
+**Premiere Pro support is new (early preview):** read projects and timelines, import media, create sequences and preview frames. Editing tools are next. Photoshop, Illustrator and InDesign follow, on the same core.
 
-- **No plugin required.** It talks to the After Effects that's already open. There's nothing to sign and no CEP debug mode to turn on.
+- **No plugin required for After Effects.** It talks to the After Effects that's already open. There's nothing to sign and no CEP debug mode to turn on. Premiere Pro needs a small plugin, installed with one command, no signing or developer mode.
 - **Sees its own work.** `ae_preview_frame` returns the rendered frame as an image, so the agent can check what it built before saying it's done.
 - **Honest results.** Every write reads the value back from After Effects and reports what changed and what failed. A tool that fails never reports success.
 - **One undo per action.** Each change is a single `MCP: …` step in Edit › Undo.
@@ -135,6 +135,22 @@ Edit `~/.gemini/settings.json`:
 Run `npx -y github:gshudhanshu/adobe-mcp-server` as a **stdio** server. To skip downloading on every start, install it once (`npm install -g github:gshudhanshu/adobe-mcp-server`) and use `adobe-mcp-server` as the command.
 </details>
 
+## Premiere Pro setup
+
+Premiere Pro has no command-line way to run scripts, so it needs a small UXP plugin (Premiere Pro **25.6 or newer**).
+
+1. **Install the plugin.** Run this in your own terminal (PowerShell, Terminal), not from inside an AI app:
+   ```bash
+   npx -y github:gshudhanshu/adobe-mcp-server install premiere
+   ```
+   It copies the plugin into Adobe's plugin folder, the same place Creative Cloud puts plugins. No signing, no Developer Mode, no UXP Developer Tool.
+2. **Restart Premiere Pro.** The plugin starts with Premiere and connects to the MCP server by itself. To see its status, open **Window › UXP Plugins › Adobe MCP**.
+3. Ask your AI: *"Check the Premiere Pro connection"*.
+
+The plugin connects to the MCP server on `127.0.0.1` (port 47653, change it with `ADOBE_MCP_PORT`), using a private token that the installer saves next to it. Nothing else on your computer or network can send it commands. When several AI apps run the server at the same time, they share one connection.
+
+Remove it with `npx -y github:gshudhanshu/adobe-mcp-server uninstall premiere`.
+
 ## After Effects setup
 
 - **Allow scripts to write files.** In **Edit › Preferences › Scripting & Expressions** (macOS: **After Effects › Settings**), tick **Allow Scripts to Write Files and Access Network**. Results come back through files, so this is required.
@@ -150,6 +166,7 @@ npx -y github:gshudhanshu/adobe-mcp-server doctor
 ```
 After Effects: C:\Program Files\Adobe\Adobe After Effects 2027\Support Files\AfterFX.com (running)
 Panel: open
+Premiere plugin: connected (Premiere 27.0.0, plugin 0.2.0) via hub port 47653 [owner]
 Round trip: OK in 97 ms via panel (AE 27.0.1x10, project "MyProject.aep")
 ```
 
@@ -158,6 +175,7 @@ Round trip: OK in 97 ms via panel (AE 27.0.1x10, project "MyProject.aep")
 - **Server:** restart your AI app. `npx` fetches the latest version when it starts. If you installed it globally, run `npm install -g github:gshudhanshu/adobe-mcp-server` again.
 - **Panel:** click **Check for updates** in the Adobe MCP panel, then **Reload panel**. Reload loads the newest panel code without restarting After Effects.
 - **Docked panel in Program Files / Applications:** run `npx -y github:gshudhanshu/adobe-mcp-server update` as administrator. It checks the version and refreshes every installed panel file.
+- **Premiere plugin:** run `npx -y github:gshudhanshu/adobe-mcp-server update` (or `install premiere`) in your own terminal, then restart Premiere.
 - **Automatic notice:** `ae_status` tells your AI when a new version is out. The check runs at most twice a day, and `ADOBE_MCP_NO_UPDATE_CHECK=1` turns it off.
 
 ## Uninstall
@@ -175,6 +193,7 @@ Round trip: OK in 97 ms via panel (AE 27.0.1x10, project "MyProject.aep")
 | Timeouts while Media Encoder or Premiere renders an AE comp | Open the Adobe MCP panel. Commands then go straight to your AE window. |
 | `npx` not found (Windows clients) | Use `"command": "cmd", "args": ["/c", "npx", "-y", "github:gshudhanshu/adobe-mcp-server"]`. |
 | Wrong After Effects version picked | Set `AE_MCP_EXECUTABLE` to the full path of `AfterFX.com` (Windows) or the `.app` (macOS). |
+| `The Adobe MCP plugin in Premiere Pro is not connected` | Run `install premiere` **from your own terminal** (an AI app may write to a private copy of AppData that Premiere can't see), then restart Premiere. Check **Window › UXP Plugins › Adobe MCP**. |
 | Anything else | Ask the AI to call `ae_logs`, or run `doctor`, and [open an issue](https://github.com/gshudhanshu/adobe-mcp-server/issues). |
 
 ## Tools
@@ -202,7 +221,23 @@ Round trip: OK in 97 ms via panel (AE 27.0.1x10, project "MyProject.aep")
 | `ae_logs` | Recent commands with timing and errors |
 | `ae_run_script` | Run any ExtendScript for gaps the other tools don't cover. Turn it off with `AE_MCP_DISABLE_SCRIPT=1` |
 
-**Full feature list:** see [COVERAGE.md](COVERAGE.md) for what works with a dedicated tool, what needs `ae_run_script`, and what Adobe's scripting API can't do.
+### Premiere Pro (preview)
+
+| Tool | What it does |
+|---|---|
+| `pr_status` | Connection, Premiere version, open project, active sequence |
+| `pr_project_overview` | Bins and items with ids, bin paths and media paths (paged) |
+| `pr_list_sequences` | Sequences with ids, size, frame rate, duration, track counts |
+| `pr_sequence_info` | Tracks, clips (timeline and source times), effects, markers (paged) |
+| `pr_preview_frame` | **Export a sequence frame and return it as an image** |
+| `pr_open_project` | Open a project, or create a new one |
+| `pr_import` | Import media; returns the new item ids |
+| `pr_create_sequence` | New sequence, empty or from clips |
+| `pr_save_project` | Save or Save As, checked on disk |
+
+Sequences are picked by id or name. If you leave it out, the open sequence is used, and the result says so (`usedActiveSequence`). That way the AI never edits the wrong timeline without knowing.
+
+**Full feature list:** see [COVERAGE.md](COVERAGE.md) (After Effects) and [COVERAGE-premiere.md](COVERAGE-premiere.md) (Premiere Pro) for what works with a dedicated tool, what needs `ae_run_script`, and what Adobe's scripting API can't do.
 
 Property paths look like `Position`, `Transform/Opacity`, `Text/Source Text`, or `Effects/Gaussian Blur/Blurriness`. Names are case-insensitive, and matchNames (`ADBE Transform Group/ADBE Position`) work in every language version of After Effects.
 
@@ -258,7 +293,9 @@ If commands time out, enable **Preferences › Scripting & Expressions › Allow
 - [x] After Effects core: comps, layers, keyframes, expressions, effects, preview, render
 - [ ] Text animators, shape operators, Essential Graphics / MOGRT export, aerender jobs
 - [ ] One-command setup for every MCP client, plus a `.mcpb` bundle
-- [ ] Premiere Pro (UXP), Photoshop (UXP), InDesign (UXP), Illustrator
+- [x] Premiere Pro: plugin, connection hub, project and timeline reading, import, sequences, frame preview
+- [ ] Premiere Pro editing: insert/overwrite, move, trim, razor, ripple delete, effects, transitions, audio, markers, MOGRTs, export
+- [ ] Photoshop, Illustrator, InDesign (no plugin needed: COM / AppleScript)
 - [ ] UXP bridge for After Effects once UXP leaves beta
 
 ## Credits

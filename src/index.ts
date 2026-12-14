@@ -5,13 +5,17 @@ import { AfterEffectsBridge } from "./apps/aftereffects/bridge.js";
 import { findAfterEffects } from "./apps/aftereffects/host.js";
 import { installPanel, userPanelPath, writeUserPanel } from "./apps/aftereffects/install.js";
 import { registerAfterEffectsTools } from "./apps/aftereffects/tools.js";
+import { installPremierePlugin, uninstallPremierePlugin } from "./apps/premiere/install.js";
+import { registerPremiereTools } from "./apps/premiere/tools.js";
+import { Hub } from "./core/hub.js";
 import { bridgeRoot } from "./core/paths.js";
 import { checkForUpdate } from "./core/update.js";
 
 declare const __VERSION__: string;
 const VERSION = typeof __VERSION__ === "string" ? __VERSION__ : "dev";
 
-const INSTRUCTIONS = `Controls Adobe After Effects running on this computer.
+const INSTRUCTIONS = `Controls Adobe After Effects (ae_* tools) and Premiere Pro (pr_* tools) running on this computer.
+- Premiere: start with pr_status, then pr_list_sequences. Pass sequence ids explicitly; results that fell back to the open sequence say usedActiveSequence. Use pr_preview_frame to look at the edit.
 - Start with ae_status, then ae_project_overview / ae_comp_info to learn the project. Use ids from those results.
 - comp defaults to the active comp; layers can be referenced by index, name or { id } (ids survive reordering).
 - Every change is one undo step ("MCP: ..."); ae_undo reverts it.
@@ -25,8 +29,20 @@ async function serve() {
   try { writeUserPanel(); } catch { /* best effort */ }
   void checkForUpdate(VERSION).catch(() => undefined);
   const server = new McpServer({ name: "adobe-mcp-server", version: VERSION }, { instructions: INSTRUCTIONS });
-  registerAfterEffectsTools(server, new AfterEffectsBridge());
+  const apps = enabledApps();
+  if (apps.has("ae")) registerAfterEffectsTools(server, new AfterEffectsBridge());
+  if (apps.has("pr")) {
+    const hub = new Hub();
+    void hub.start(); // listen early so the Premiere plugin can connect before the first call
+    registerPremiereTools(server, hub);
+  }
   await server.connect(new StdioServerTransport());
+}
+
+/** ADOBE_MCP_APPS=ae,pr limits which apps' tools are listed (default: all). */
+function enabledApps(): Set<string> {
+  const v = process.env.ADOBE_MCP_APPS?.trim();
+  return new Set(v ? v.split(/[\s,]+/).map((x) => x.toLowerCase()) : ["ae", "pr"]);
 }
 
 async function doctor() {
@@ -36,6 +52,11 @@ async function doctor() {
   console.log(`Bridge folder: ${bridgeRoot()}`);
   console.log(`After Effects: ${ae ? `${ae.executable} (${ae.running ? "running" : "not running"})` : "not found"}`);
   console.log(`Panel: ${bridge.panelStatus().alive ? "open" : "not open (optional)"}`);
+  const hub = new Hub();
+  await hub.start();
+  const pr = await hub.waitFor("premiere", 4000);
+  console.log(`Premiere plugin: ${pr ? `connected (Premiere ${pr.appVersion}, plugin ${pr.pluginVersion}) via hub port ${hub.port} [${hub.mode}]` : `not connected (hub port ${hub.port}). Install with "adobe-mcp-server install premiere", restart Premiere, open Window > UXP Plugins > Adobe MCP.`}`);
+  hub.stop();
   if (ae?.running) {
     try {
       const res = await bridge.call<{ appVersion: string; projectName: string }>("status", {}, { timeoutMs: 20_000 });
@@ -65,6 +86,28 @@ function install() {
   if (res.installed.length) console.log("\nRestart After Effects, then open Window > AdobeMCP.jsx and dock it anywhere.");
 }
 
+function installApp() {
+  const which = (process.argv[3] ?? "").toLowerCase();
+  if (["premiere", "pr", "premierepro"].includes(which)) {
+    const r = installPremierePlugin();
+    console.log(`Installed the Premiere Pro plugin:\n  ${r.folder}`);
+    for (const f of r.registry) console.log(`Registered in ${f}`);
+    if (r.removed.length) console.log(`Removed old versions: ${r.removed.join(", ")}`);
+    console.log("\nRestart Premiere Pro, then open Window > UXP Plugins > Adobe MCP once (dock it anywhere).");
+    return;
+  }
+  if (["aftereffects", "ae", "after-effects"].includes(which)) return install();
+  console.log("Usage: adobe-mcp-server install premiere | aftereffects");
+  process.exitCode = 1;
+}
+
+function uninstallApp() {
+  const which = (process.argv[3] ?? "").toLowerCase();
+  if (!["premiere", "pr", "premierepro"].includes(which)) { console.log("Usage: adobe-mcp-server uninstall premiere"); process.exitCode = 1; return; }
+  const removed = uninstallPremierePlugin();
+  console.log(removed.length ? `Removed:\n  ${removed.join("\n  ")}\nRestart Premiere Pro.` : "The Premiere plugin was not installed.");
+}
+
 async function update() {
   const info = await checkForUpdate(VERSION, true);
   console.log(`Installed: v${info.current}`);
@@ -72,6 +115,10 @@ async function update() {
   console.log(info.available ? "\nA newer version is available." : "\nYou are on the latest version.");
   console.log(`\nRefreshing the After Effects panel files...`);
   install();
+  try {
+    const r = installPremierePlugin();
+    console.log(`\nRefreshed the Premiere Pro plugin (${r.folder}). Restart Premiere to load it.`);
+  } catch (e) { console.log(`\nPremiere plugin not refreshed: ${(e as Error).message}`); }
   console.log(`\nTo update the server: restart your AI app (npx fetches the latest version).\nIn After Effects, click "Reload panel" in the Adobe MCP panel.`);
 }
 
@@ -80,15 +127,17 @@ function help() {
 
 Usage:
   adobe-mcp-server                 Start the MCP server (stdio). This is what MCP clients run.
-  adobe-mcp-server doctor          Check that After Effects can be reached.
-  adobe-mcp-server install-panel   Optional: install the dockable panel for faster commands.
+  adobe-mcp-server doctor          Check that After Effects and Premiere Pro can be reached.
+  adobe-mcp-server install premiere   Install the Premiere Pro plugin (required for pr_* tools).
+  adobe-mcp-server install-panel   Optional: install the After Effects panel for faster commands.
+  adobe-mcp-server uninstall premiere Remove the Premiere Pro plugin.
   adobe-mcp-server update          Check for a new version and refresh the panel files.
 
 Claude Code:  claude mcp add adobe -- npx -y github:gshudhanshu/adobe-mcp-server`);
 }
 
 const cmd = process.argv[2];
-const actions: Record<string, () => unknown> = { doctor, "install-panel": install, update, help, "--help": help, "-h": help, "--version": () => console.log(VERSION) };
+const actions: Record<string, () => unknown> = { doctor, "install-panel": install, install: installApp, uninstall: uninstallApp, update, help, "--help": help, "-h": help, "--version": () => console.log(VERSION) };
 Promise.resolve(cmd ? (actions[cmd] ?? help)() : serve()).catch((e) => {
   console.error(e);
   process.exit(1);

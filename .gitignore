@@ -2,3 +2,4 @@ node_modules/
 dist/
 test/live/out-*
 *.log
+test/.tmp

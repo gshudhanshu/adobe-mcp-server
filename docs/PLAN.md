@@ -95,7 +95,7 @@ This plan is based on a study of the leading Adobe MCPs:
 - **Connection:** on load it reads the hub port and token, connects, and sends `hello`. Over a single connection it then runs commands dispatched from a map (`{id, cmd, args}` → `{id, ok, result|error, receipt}`).
 - **Undo:** every mutation runs inside `project.lockedAccess(() => project.executeTransaction(cb, "MCP: …"))`, which gives one named undo step.
 - **Install:**
-  - `npx … install premiere` runs Adobe's own installer: `UnifiedPluginInstallerAgent /install adobe-mcp.ccx`.
+  - `npx … install premiere` copies the plugin to `UXP/Plugins/External/<id>_<version>` and registers it in `UXP/PluginsInfo/v1/PPRO.json`, which is what Creative Cloud does for a `.ccx`. Verified: Premiere loads it at startup with no Creative Cloud app, UDT or Developer Mode. It must run from the user's own terminal: a packaged AI app writes to a private copy of AppData.
   - The doctor verifies the plugin is connected.
   - Fallback: double-click the `.ccx` (Creative Cloud shows a "not from Marketplace" warning).
 - **ExtendScript-only gaps** (link/unlink, caption track from file, MOGRT parameter enumeration, auto-reframe, razor before 27.1): **phase 2**, via an *optional* signed CEP helper panel. Not in v1.
@@ -155,7 +155,7 @@ Target: about 35 tools, all tested live on Premiere 27.0. Tool names start with 
 | # | Milestone | Done when |
 |---|---|---|
 | M0 | **AE hardening** from these lessons | ✅ paging (`ae_comp_info`, `ae_project_overview`); outcome receipts on all AE writes; case-insensitive and matchName lookups + non-English tip; schema CI test. Live-tested on AE 27.0. npm publish waits on your npm account |
-| M1 | **Core hub + Premiere read-only** | Hub with token and multi-instance relay; UXP plugin connects; `pr_status`, `pr_project_overview`, `pr_list_sequences`, `pr_sequence_info` and `pr_preview_frame` verified live |
+| M1 | **Core hub + Premiere read-only** | ✅ Hub (token, Origin check, owner/relay takeover, offline tests); UXP plugin installs without CC/UDT and auto-connects at Premiere start; `pr_status`, `pr_project_overview`, `pr_list_sequences`, `pr_sequence_info`, `pr_preview_frame` plus `pr_open_project`, `pr_import`, `pr_create_sequence`, `pr_save_project`, all verified live on Premiere 27.0 (Windows) |
 | M2 | **Premiere editing** | Import, insert/overwrite, move, trim, remove/ripple, enable, markers: all verified live, including linked audio |
 | M3 | **Premiere effects, export, graphics** | Effects + keyframes, transitions, volume, MOGRT text, export with the file verified, transcript; `COVERAGE-premiere.md` |
 | M4 | **Photoshop (zero-install)** | COM/AppleScript runner, documents/layers/text/adjustments/filters/export, preview image |

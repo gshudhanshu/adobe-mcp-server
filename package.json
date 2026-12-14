@@ -1,7 +1,7 @@
 {
   "name": "adobe-mcp-server",
-  "version": "0.1.0",
-  "description": "MCP server that lets AI agents drive Adobe After Effects (Premiere Pro, Photoshop, Illustrator and InDesign planned). No panel required.",
+  "version": "0.2.0",
+  "description": "MCP server for Adobe After Effects and Premiere Pro (Photoshop, Illustrator, InDesign next): let AI agents build, edit and preview their work.",
   "type": "module",
   "bin": {
     "adobe-mcp-server": "dist/index.js"
@@ -9,6 +9,7 @@
   "main": "dist/index.js",
   "files": [
     "dist",
+    "plugins",
     "README.md",
     "LICENSE"
   ],
@@ -35,10 +36,12 @@
   "license": "MIT",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "ws": "^8.23.2",
     "zod": "^3.25.76"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
+    "@types/ws": "^8.18.2",
     "esbuild": "^0.27.0",
     "typescript": "^5.9.0"
   },
