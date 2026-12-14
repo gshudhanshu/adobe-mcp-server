@@ -135,7 +135,7 @@ main > section { padding-top: clamp(64px, 9vw, 120px); }
 @media (prefers-reduced-motion: reduce) { .tape.play li { animation: none; opacity: 1; } }
 
 /* Apps */
-.app-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 2px solid var(--ink); }
+.app-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 2px solid var(--ink); }
 .app { padding: 28px 28px 32px 0; display: flex; flex-direction: column; gap: 14px; }
 .app + .app { padding-left: 28px; border-left: 1px solid var(--rule); }
 .app h3 { font-size: 1.55rem; font-stretch: 112%; }
@@ -231,6 +231,13 @@ main > section { padding-top: clamp(64px, 9vw, 120px); }
 .foot { padding-top: 64px; padding-bottom: 48px; margin-top: 96px; border-top: 1px solid var(--rule); color: var(--ink-2); font-size: .9rem; }
 .foot p { max-width: 90ch; margin: 0 0 8px; }
 .tm { font-size: .82rem; }
+
+/* Four apps: two per row on mid-size screens */
+@media (max-width: 1300px) and (min-width: 1001px) {
+  .app-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .app:nth-child(odd) { padding-left: 0; border-left: 0; }
+  .app:nth-child(n+3) { border-top: 1px solid var(--rule); }
+}
 
 /* Smaller screens */
 @media (max-width: 1000px) {

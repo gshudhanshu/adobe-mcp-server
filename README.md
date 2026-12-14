@@ -5,13 +5,15 @@
 
 **Website:** [gshudhanshu.github.io/adobe-mcp-server](https://gshudhanshu.github.io/adobe-mcp-server/), with screenshots, setup for every AI app, and a searchable list of every tool.
 
-Let AI agents (Claude, Cursor, Codex, VS Code…) drive **Adobe After Effects**, **Premiere Pro** and **Photoshop**: build comps, animate layers, apply effects, write expressions, read timelines, and **look at the rendered frame** to check their own work.
+Let AI agents (Claude, Cursor, Codex, VS Code…) drive **Adobe After Effects**, **Premiere Pro**, **Photoshop** and **Illustrator**: build comps, animate layers, apply effects, write expressions, read timelines, and **look at the rendered frame** to check their own work.
 
 **Premiere Pro support is new (preview):** read projects and timelines, import media, build sequences, insert/overwrite, move, trim, ripple delete, duplicate and enable clips (linked audio included), markers, effects and keyframes, transitions, volume, Motion Graphics templates, export (file checked on disk) and transcripts.
 
-**Photoshop support is new (preview):** documents, pixel/text/color/adjustment layers, text editing, filters, selections and fills, canvas and crop, placing images, previews and undo, each change one history step. Illustrator and InDesign follow, on the same core.
+**Photoshop support is new (preview):** documents, pixel/text/color/adjustment layers, text editing, filters, selections and fills, canvas and crop, placing images, previews and undo, each change one history step. 
 
-- **No plugin required for After Effects.** It talks to the After Effects that's already open. There's nothing to sign and no CEP debug mode to turn on. Premiere Pro and Photoshop need a small plugin, installed with one command, no signing or developer mode.
+**Illustrator support is new (preview):** no plugin. Documents, artboards and layers, shapes and paths, text with any installed font, Pathfinder, masks and compound paths, align and distribute, swatches and gradients, placed images, PNG/JPG/SVG export and previews, each change one undo step. InDesign follows, on the same core.
+
+- **No plugin required for After Effects or Illustrator.** It talks to the app that's already open. There's nothing to sign and no CEP debug mode to turn on. Premiere Pro and Photoshop need a small plugin, installed with one command, no signing or developer mode.
 - **Sees its own work.** `ae_preview_frame` returns the rendered frame as an image, so the agent can check what it built before saying it's done.
 - **Honest results.** Every write reads the value back from After Effects and reports what changed and what failed. A tool that fails never reports success.
 - **One undo per action.** Each change is a single `MCP: …` step in Edit › Undo.
@@ -168,6 +170,17 @@ Photoshop also uses a small UXP plugin (Photoshop **24.2 or newer**).
 
 Every change is one history step named "MCP: …", so you can undo it in Photoshop too. Remove it with `npx -y github:gshudhanshu/adobe-mcp-server uninstall photoshop`. Feature matrix: [COVERAGE-photoshop.md](COVERAGE-photoshop.md).
 
+## Illustrator setup
+
+Nothing to install. Open Illustrator (tested with 2025; older versions with ExtendScript should work), then ask your AI: *"Check the Illustrator connection"*.
+
+- On Windows the server calls Illustrator through COM; on macOS through AppleScript (`do javascript`). The first call may take a second or two.
+- Coordinates are points from the top-left of the active artboard, with y growing downward.
+- Every ai_* change is one step in Edit › Undo; `ai_history` undoes it too.
+- If Illustrator shows a dialog, scripts wait behind it. `ai_status` says so, and `ai_dialogs` shows it (with a screenshot) or closes it.
+
+Feature matrix: [COVERAGE-illustrator.md](COVERAGE-illustrator.md).
+
 ## After Effects setup
 
 - **Allow scripts to write files.** In **Edit › Preferences › Scripting & Expressions** (macOS: **After Effects › Settings**), tick **Allow Scripts to Write Files and Access Network**. Results come back through files, so this is required.
@@ -276,7 +289,7 @@ Sequences are picked by id or name. If you leave it out, the open sequence is us
 
 Clips are addressed as `{ "track": "V1", "start": 4 }` (or `index`), with an optional `name` safety check. Edits apply to the linked audio/video part too, snap to frames, and are each one undo step (`MCP: ...` in Edit › Undo). Every edit reads the timeline back: the result lists what was placed, moved or removed, and anything that didn't come out as asked.
 
-**Full feature list:** see [COVERAGE.md](COVERAGE.md) (After Effects) and [COVERAGE-premiere.md](COVERAGE-premiere.md) (Premiere Pro) for what works with a dedicated tool, what needs `ae_run_script`, and what Adobe's scripting API can't do.
+**Full feature list:** see [COVERAGE.md](COVERAGE.md) (After Effects), [COVERAGE-premiere.md](COVERAGE-premiere.md) (Premiere Pro), [COVERAGE-photoshop.md](COVERAGE-photoshop.md) and [COVERAGE-illustrator.md](COVERAGE-illustrator.md) for what works with a dedicated tool, what needs `ae_run_script`, and what Adobe's scripting API can't do.
 
 Property paths look like `Position`, `Transform/Opacity`, `Text/Source Text`, or `Effects/Gaussian Blur/Blurriness`. Names are case-insensitive, and matchNames (`ADBE Transform Group/ADBE Position`) work in every language version of After Effects.
 
@@ -300,6 +313,27 @@ Property paths look like `Position`, `Transform/Opacity`, `Text/Source Text`, or
 | `ps_preview` | See the document or a layer as an image |
 | `ps_history` | List, undo, redo |
 | `ps_run_js` | Escape hatch: Photoshop UXP JavaScript / batchPlay |
+
+### Illustrator (preview)
+
+| Tool | What it does |
+|---|---|
+| `ai_status` / `ai_launch` | Connection, version, open documents, what Illustrator is busy with; start Illustrator |
+| `ai_dialogs` | See (with a screenshot) or close a dialog that blocks scripts |
+| `ai_document_info` / `ai_list_items` | Artboards, layers, counts; items with uuid, type, bounds, fill, stroke, text |
+| `ai_new_document` / `ai_open` / `ai_save` / `ai_close` | Documents; save as .ai, .pdf, .eps or .svg (checked on disk) |
+| `ai_export` | PNG, JPG or SVG per artboard, without changing the open document |
+| `ai_preview` | See an artboard as an image |
+| `ai_artboards` / `ai_layers` | Add, remove, resize, rename, fit artboards; add, lock, hide, reorder, delete layers, move items |
+| `ai_add_shape` | Rectangle (rounded), ellipse, polygon, star, line, path |
+| `ai_add_text` | Point or area text with font, size, color, alignment, leading, tracking |
+| `ai_set_item` | Position, size, rotation, opacity, blend mode, fill, stroke, name, hidden, locked, stacking, text, each read back |
+| `ai_item_op` | Group, ungroup, duplicate, delete, select, clipping mask, compound path, outline text, expand, align, distribute |
+| `ai_pathfinder` | Unite, minus front, intersect, exclude, divide, minus back, trim, merge, crop, outline |
+| `ai_color` | Swatches, gradients (any stops, angle), replace a color everywhere |
+| `ai_place_image` | Place an image, PDF or SVG; embed it or bring SVG in as paths |
+| `ai_history` | Undo / redo N steps |
+| `ai_run_jsx` | Escape hatch: Illustrator ExtendScript |
 
 ## How it works
 
@@ -368,6 +402,9 @@ Contributions are welcome: bug reports, live-test results on your setup (macOS e
 |---|---|
 | `AE_MCP_EXECUTABLE` | Path to `AfterFX.com` (Windows) or the `.app` (macOS) if auto-detection picks the wrong version |
 | `AE_MCP_DISABLE_SCRIPT=1` | Remove the `ae_run_script` tool |
+| `AI_MCP_EXECUTABLE` | Path to `Illustrator.exe` (Windows) or the `.app` (macOS) if auto-detection picks the wrong version |
+| `AI_MCP_DISABLE_SCRIPT=1` | Remove the `ai_run_jsx` tool |
+| `ADOBE_MCP_APPS` | Which apps' tools to list, e.g. `ai,ps` (default: `ae,pr,ps,ai`). Fewer tools use less of your AI's context |
 | `ADOBE_MCP_HOME` | Override the bridge folder (default `%USERPROFILE%\.adobe-mcp` on Windows, `~/Library/Application Support/adobe-mcp` on macOS) |
 
 If commands time out, enable **Preferences › Scripting & Expressions › Allow Scripts to Write Files and Access Network** in After Effects.
@@ -383,7 +420,9 @@ If commands time out, enable **Preferences › Scripting & Expressions › Allow
 - [x] Photoshop: documents, layers, text, adjustments, filters, selections, canvas, place image, preview, history
 - [x] Photoshop: Select Subject / Sky, Remove Background, layer masks, layer styles
 - [ ] Photoshop: Generative Fill, export presets, smart object editing, more adjustments, actions
-- [ ] Illustrator, InDesign
+- [x] Illustrator: documents, artboards, layers, shapes, text, Pathfinder, masks, align, swatches, gradients, placed images, PNG/JPG/SVG export, preview, undo
+- [ ] Illustrator: Bezier curves, character styles, live effects, Image Trace, symbols, Actions
+- [ ] InDesign
 - [ ] UXP bridge for After Effects once UXP leaves beta
 
 ## Credits

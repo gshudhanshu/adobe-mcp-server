@@ -28,6 +28,15 @@
     "script": 13,
     "missing": 2
    }
+  },
+  {
+   "key": "ai",
+   "name": "Illustrator",
+   "coverage": {
+    "works": 46,
+    "script": 15,
+    "missing": 6
+   }
   }
  ],
  "tools": [
@@ -167,6 +176,138 @@
    "name": "ae_run_script",
    "app": "ae",
    "summary": "Escape hatch: run ExtendScript (ES3) inside After Effects for anything the other tools don't cover.",
+   "readOnly": false
+  },
+  {
+   "name": "ai_status",
+   "app": "ai",
+   "summary": "Check whether Illustrator is running and get its version and open documents.",
+   "readOnly": true
+  },
+  {
+   "name": "ai_launch",
+   "app": "ai",
+   "summary": "Start Illustrator (optionally opening a file).",
+   "readOnly": false
+  },
+  {
+   "name": "ai_dialogs",
+   "app": "ai",
+   "summary": "See whether a dialog in Illustrator is blocking scripts (with a screenshot, since Illustrator draws its dialog text itself), or close it the way Esc does (OK for messages, Cancel for questions).",
+   "readOnly": false
+  },
+  {
+   "name": "ai_document_info",
+   "app": "ai",
+   "summary": "Get a document's size, color mode, artboards (with rects), layers, item counts and selection count.",
+   "readOnly": true
+  },
+  {
+   "name": "ai_list_items",
+   "app": "ai",
+   "summary": "List page items with uuid, type, name, bounds {x,y,width,height}, fill, stroke, text and layer.",
+   "readOnly": true
+  },
+  {
+   "name": "ai_new_document",
+   "app": "ai",
+   "summary": "Create a document (points; 72 pt = 1 inch).",
+   "readOnly": false
+  },
+  {
+   "name": "ai_open",
+   "app": "ai",
+   "summary": "Open an .ai, .pdf, .eps or .svg file in Illustrator.",
+   "readOnly": false
+  },
+  {
+   "name": "ai_save",
+   "app": "ai",
+   "summary": "Save the document.",
+   "readOnly": false
+  },
+  {
+   "name": "ai_close",
+   "app": "ai",
+   "summary": "Close a document.",
+   "readOnly": false
+  },
+  {
+   "name": "ai_export",
+   "app": "ai",
+   "summary": "Export PNG, JPG or SVG clipped to an artboard, without changing the open document.",
+   "readOnly": false
+  },
+  {
+   "name": "ai_preview",
+   "app": "ai",
+   "summary": "Render an artboard and return it as an image so you can check your work.",
+   "readOnly": true
+  },
+  {
+   "name": "ai_artboards",
+   "app": "ai",
+   "summary": "Add, remove, resize/move, rename or activate an artboard, or fit one to its artwork (or to given items).",
+   "readOnly": false
+  },
+  {
+   "name": "ai_layers",
+   "app": "ai",
+   "summary": "Add (optionally inside a parent layer), rename, delete, lock, unlock, hide, show, activate or reorder a layer, or move items onto it.",
+   "readOnly": false
+  },
+  {
+   "name": "ai_add_shape",
+   "app": "ai",
+   "summary": "Draw a rectangle (rounded with radius), ellipse, polygon, star, line or path.",
+   "readOnly": false
+  },
+  {
+   "name": "ai_add_text",
+   "app": "ai",
+   "summary": "Add point text at x, y (its top-left), or area text in a width x height box.",
+   "readOnly": false
+  },
+  {
+   "name": "ai_set_item",
+   "app": "ai",
+   "summary": "Change position (x, y or dx, dy), size (width/height/scale %), rotation (degrees, clockwise), opacity, blend mode, fill, stroke, name, hidden, locked, stacking, and for text its contents, font, size and alignment.",
+   "readOnly": false
+  },
+  {
+   "name": "ai_item_op",
+   "app": "ai",
+   "summary": "Group, ungroup, duplicate (offset by dx, dy), delete, select, clippingMask (topmost item becomes the mask), releaseMask, compoundPath, releaseCompound, outlineText, expand (appearance), align (how: left/hcenter/right/top/vcenter/bottom; to: selection or artboard) and distribute (how: horizontal/vertical).",
+   "readOnly": false
+  },
+  {
+   "name": "ai_pathfinder",
+   "app": "ai",
+   "summary": "Combine shapes like the Pathfinder panel: unite, minusFront, intersect, exclude, divide, minusBack, trim, merge, crop or outline.",
+   "readOnly": false
+  },
+  {
+   "name": "ai_color",
+   "app": "ai",
+   "summary": "ListSwatches; addSwatch (name, color); deleteSwatch (name); gradient (stops [{color, at 0-100}], radial, name; fills `items` if given); replace (one RGB color with another on every unlocked fill, stroke and text).",
+   "readOnly": false
+  },
+  {
+   "name": "ai_place_image",
+   "app": "ai",
+   "summary": "Place an image, PDF or SVG at x, y (top-left), optionally sized (one side keeps the ratio).",
+   "readOnly": false
+  },
+  {
+   "name": "ai_history",
+   "app": "ai",
+   "summary": "Undo or redo steps in Illustrator.",
+   "readOnly": false
+  },
+  {
+   "name": "ai_run_jsx",
+   "app": "ai",
+   "summary": "Escape hatch: run ExtendScript (ES3) in Illustrator.",
    "readOnly": false
   },
   {

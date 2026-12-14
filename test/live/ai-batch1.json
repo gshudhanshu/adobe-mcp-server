@@ -1,0 +1,15 @@
+[
+ ["ai_status", {}],
+ ["ai_new_document", {"width":800,"height":600}],
+ ["ai_add_shape", {"shape":"rectangle","x":0,"y":0,"width":800,"height":600,"fill":"#1b2a41","name":"bg"}],
+ ["ai_add_shape", {"shape":"rectangle","x":60,"y":60,"width":300,"height":200,"radius":24,"fill":"#ff6b4a","stroke":"#ffffff","strokeWidth":6,"name":"card"}],
+ ["ai_add_shape", {"shape":"ellipse","x":420,"y":60,"width":200,"height":200,"fill":"#f6c945","name":"sun"}],
+ ["ai_add_shape", {"shape":"star","center":[700,160],"radius":60,"points":5,"fill":"#7fd1b9","name":"star"}],
+ ["ai_add_shape", {"shape":"polygon","center":[200,420],"radius":70,"sides":6,"fill":"#5b8def","name":"hex"}],
+ ["ai_add_shape", {"shape":"line","from":[60,320],"to":[740,320],"stroke":"#ffffff","strokeWidth":3,"name":"rule"}],
+ ["ai_add_shape", {"shape":"path","points":[[420,500],[520,380],[620,500]],"closed":true,"fill":"#e85d75","name":"tri"}],
+ ["ai_add_text", {"text":"Hello Illustrator","x":60,"y":520,"font":"MyriadPro-Bold","size":48,"color":"#ffffff","name":"title"}],
+ ["ai_add_text", {"text":"Bad font","x":60,"y":580,"font":"NoSuchFont-Regular","size":20}],
+ ["ai_list_items", {}],
+ ["ai_preview", {"maxSize":800}]
+]

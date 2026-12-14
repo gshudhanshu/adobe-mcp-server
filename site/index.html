@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Adobe MCP Server: AI agents in After Effects, Premiere Pro and Photoshop</title>
-<meta name="description" content="Open-source MCP server that lets Claude, Cursor, Codex and other AI agents work inside After Effects, Premiere Pro and Photoshop. Every change is read back from the app.">
+<title>Adobe MCP Server: AI agents in After Effects, Premiere Pro, Photoshop and Illustrator</title>
+<meta name="description" content="Open-source MCP server that lets Claude, Cursor, Codex and other AI agents work inside After Effects, Premiere Pro, Photoshop and Illustrator. Every change is read back from the app.">
 <meta property="og:title" content="Adobe MCP Server">
-<meta property="og:description" content="Let AI agents work inside After Effects, Premiere Pro and Photoshop. Every change is read back from the app.">
+<meta property="og:description" content="Let AI agents work inside After Effects, Premiere Pro, Photoshop and Illustrator. Every change is read back from the app.">
 <meta property="og:image" content="img/ps-showcase.jpg">
 <meta name="theme-color" content="#e8edef">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -34,8 +34,8 @@
 
 <section class="hero">
   <div class="hero-copy">
-    <h1>Your AI agent, working inside After&nbsp;Effects, Premiere&nbsp;Pro and Photoshop.</h1>
-    <p class="lede">An open-source MCP server for Claude, Cursor, Codex and other AI apps. The agent builds comps, edits timelines and retouches images in the app you already have open. Every change is read back from the app, so the agent knows what really happened.</p>
+    <h1>Your AI agent, working inside After&nbsp;Effects, Premiere&nbsp;Pro, Photoshop and Illustrator.</h1>
+    <p class="lede">An open-source MCP server for Claude, Cursor, Codex and other AI apps. The agent builds comps, edits timelines, retouches images and draws vector art in the app you already have open. Every change is read back from the app, so the agent knows what really happened.</p>
     <div class="cmd" data-copy="npx -y github:gshudhanshu/adobe-mcp-server">
       <code>npx -y github:gshudhanshu/adobe-mcp-server</code>
       <button type="button" class="copy">Copy</button>
@@ -59,7 +59,7 @@
 </section>
 
 <section id="apps" class="apps">
-  <h2>Three apps today. Illustrator and InDesign are next.</h2>
+  <h2>Four apps today. InDesign is next.</h2>
   <p class="section-lede">Each app is reached the way it allows, with the least setup we could manage. The coverage pages list every feature that works, works partly, or can't be done, and why.</p>
 
   <div class="app-list">
@@ -95,8 +95,19 @@
       <div class="cov" aria-label="Feature coverage"></div>
       <a href="https://github.com/gshudhanshu/adobe-mcp-server/blob/main/COVERAGE-photoshop.md">Photoshop coverage</a>
     </article>
+
+    <article class="app" data-app="ai">
+      <header>
+        <h3>Illustrator</h3>
+        <p class="how">Talks to the Illustrator that is already open. No plugin.</p>
+      </header>
+      <p>Documents, artboards and layers, shapes and paths, text in any installed font, Pathfinder, clipping masks, align and distribute, swatches and gradients, placed images, PNG, JPG and SVG export, and previews. Each change is one undo step.</p>
+      <dl class="meta"><div><dt>Versions</dt><dd>Tested on 2025</dd></div><div><dt>Tools</dt><dd class="n-tools">22</dd></div></dl>
+      <div class="cov" aria-label="Feature coverage"></div>
+      <a href="https://github.com/gshudhanshu/adobe-mcp-server/blob/main/COVERAGE-illustrator.md">Illustrator coverage</a>
+    </article>
   </div>
-  <p class="next">Coming next: <strong>Illustrator</strong> and <strong>InDesign</strong>, on the same core. Research on the existing servers for both is in <a href="https://github.com/gshudhanshu/adobe-mcp-server/tree/main/docs">docs</a>.</p>
+  <p class="next">Coming next: <strong>InDesign</strong>, on the same core. Research on the existing InDesign servers is in <a href="https://github.com/gshudhanshu/adobe-mcp-server/tree/main/docs">docs</a>.</p>
 </section>
 
 <section class="see" aria-labelledby="see-h">
@@ -261,6 +272,7 @@ args = ["-y", "github:gshudhanshu/adobe-mcp-server"]</code></pre><button type="b
       <button type="button" aria-pressed="false" data-f="ae">After Effects</button>
       <button type="button" aria-pressed="false" data-f="pr">Premiere Pro</button>
       <button type="button" aria-pressed="false" data-f="ps">Photoshop</button>
+      <button type="button" aria-pressed="false" data-f="ai">Illustrator</button>
     </div>
   </div>
   <p class="count" id="count" aria-live="polite"></p>

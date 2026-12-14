@@ -9,6 +9,9 @@ import { installPremierePlugin, uninstallPremierePlugin } from "./apps/premiere/
 import { registerPremiereTools } from "./apps/premiere/tools.js";
 import { installPhotoshopPlugin, uninstallPhotoshopPlugin } from "./apps/photoshop/install.js";
 import { registerPhotoshopTools } from "./apps/photoshop/tools.js";
+import { IllustratorBridge } from "./apps/illustrator/bridge.js";
+import { findIllustrator } from "./apps/illustrator/host.js";
+import { registerIllustratorTools } from "./apps/illustrator/tools.js";
 import { Hub } from "./core/hub.js";
 import { bridgeRoot } from "./core/paths.js";
 import { checkForUpdate } from "./core/update.js";
@@ -16,7 +19,8 @@ import { checkForUpdate } from "./core/update.js";
 declare const __VERSION__: string;
 const VERSION = typeof __VERSION__ === "string" ? __VERSION__ : "dev";
 
-const INSTRUCTIONS = `Controls Adobe After Effects (ae_* tools), Premiere Pro (pr_* tools) and Photoshop (ps_* tools) running on this computer.
+const INSTRUCTIONS = `Controls Adobe After Effects (ae_* tools), Premiere Pro (pr_* tools), Photoshop (ps_* tools) and Illustrator (ai_* tools) running on this computer.
+- Illustrator: start with ai_status, then ai_document_info / ai_list_items for item uuids. Coordinates are points from the active artboard's top-left, y down. Each ai_* change is one undo step (ai_history). Use ai_preview to look at the result.
 - Photoshop: start with ps_status, then ps_document_info for layer ids. Each change is one history step (ps_history undoes it). Use ps_preview to look at the result.
 - Premiere: start with pr_status, then pr_list_sequences. Pass sequence ids explicitly; results that fell back to the open sequence say usedActiveSequence. Use pr_preview_frame to look at the edit.
 - Start with ae_status, then ae_project_overview / ae_comp_info to learn the project. Use ids from those results.
@@ -34,6 +38,7 @@ async function serve() {
   const server = new McpServer({ name: "adobe-mcp-server", version: VERSION }, { instructions: INSTRUCTIONS });
   const apps = enabledApps();
   if (apps.has("ae")) registerAfterEffectsTools(server, new AfterEffectsBridge());
+  if (apps.has("ai")) registerIllustratorTools(server, new IllustratorBridge());
   if (apps.has("pr") || apps.has("ps")) {
     const hub = new Hub();
     void hub.start(); // listen early so the plugins can connect before the first call
@@ -43,10 +48,10 @@ async function serve() {
   await server.connect(new StdioServerTransport());
 }
 
-/** ADOBE_MCP_APPS=ae,pr,ps limits which apps' tools are listed (default: all). */
+/** ADOBE_MCP_APPS=ae,pr,ps,ai limits which apps' tools are listed (default: all). */
 function enabledApps(): Set<string> {
   const v = process.env.ADOBE_MCP_APPS?.trim();
-  return new Set(v ? v.split(/[\s,]+/).map((x) => x.toLowerCase()) : ["ae", "pr", "ps"]);
+  return new Set(v ? v.split(/[\s,]+/).map((x) => x.toLowerCase()) : ["ae", "pr", "ps", "ai"]);
 }
 
 async function doctor() {
@@ -63,6 +68,19 @@ async function doctor() {
   const ps = await hub.waitFor("photoshop", 1500);
   console.log(`Photoshop plugin: ${ps ? `connected (Photoshop ${ps.appVersion}, plugin ${ps.pluginVersion})` : `not connected. Install with "adobe-mcp-server install photoshop", then restart Photoshop.`}`);
   hub.stop();
+  const ai = await findIllustrator(true);
+  console.log(`Illustrator: ${ai ? `${ai.executable} (${ai.running ? "running" : "not running"})` : "not found"}`);
+  if (ai?.running) {
+    try {
+      const t0 = Date.now();
+      const r = await new IllustratorBridge().call<{ appVersion: string; documents: unknown[] }>("status", {}, { timeoutMs: 20_000 });
+      console.log(`Illustrator round trip: OK in ${Date.now() - t0} ms (Illustrator ${r.appVersion}, ${r.documents.length} documents open)`);
+    } catch (e) {
+      const err = e as Error & { hint?: string };
+      console.log(`Illustrator round trip: FAILED - ${err.message}${err.hint ? `\n  Hint: ${err.hint}` : ""}`);
+      process.exitCode = 1;
+    }
+  }
   if (ae?.running) {
     try {
       const res = await bridge.call<{ appVersion: string; projectName: string }>("status", {}, { timeoutMs: 20_000 });
