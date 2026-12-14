@@ -25,6 +25,27 @@ function log(text) {
   const el = $("log");
   el.textContent = (new Date().toLocaleTimeString() + "  " + text + "\n" + el.textContent).slice(0, 1500);
 }
+// One line per command with the result the server will report: verified, partly applied or failed.
+const MARKS = { verified: "\u2713", ok: "\u2713", partial: "!", failed: "\u2715" };
+function resultOf(ok, value) {
+  if (!ok) return "failed";
+  if (!value || typeof value !== "object" || Array.isArray(value)) return "ok";
+  const has = (k) => Array.isArray(value[k]);
+  if (!has("applied") && !has("failed") && !has("mismatches")) return "ok";
+  const failed = has("failed") ? value.failed.length : 0, applied = has("applied") ? value.applied.length : 0;
+  const mismatched = has("mismatches") ? value.mismatches.length : 0;
+  return failed && !applied ? "failed" : failed || mismatched ? "partial" : "verified";
+}
+function logCommand(cmd, ok, value, error, ms) {
+  if (cmd === "status") return; // the server's connection checks
+  const r = resultOf(ok, value);
+  const what = r === "partial" ? "partly applied" : r === "ok" ? "done" : r;
+  log(MARKS[r] + " " + cmd + "  " + what + ", " + ms + " ms" + (error ? "\n    " + error : ""));
+}
+function setWorking(cmd) {
+  const el = $("working");
+  if (el) el.textContent = cmd && cmd !== "status" ? "Working: " + cmd : "";
+}
 
 // --------------------------------------------------------------- config
 // The installer writes hub.json (port + token) into this plugin's folder.
@@ -96,15 +117,17 @@ async function run(msg) {
   const fn = COMMANDS[msg.cmd];
   const t0 = Date.now();
   send({ type: "started", id: msg.id });
+  setWorking(msg.cmd);
   try {
     if (!fn) throw fail("Unknown command \"" + msg.cmd + "\".", "Update the Adobe MCP plugin (adobe-mcp-server install premiere).");
     const result = await fn(msg.args || {});
     send({ type: "result", id: msg.id, ok: true, result: result === undefined ? null : result });
-    log(msg.cmd + " ok (" + (Date.now() - t0) + " ms)");
+    logCommand(msg.cmd, true, result, null, Date.now() - t0);
   } catch (e) {
     send({ type: "result", id: msg.id, ok: false, error: { message: String((e && e.message) || e), hint: e && e.hint } });
-    log(msg.cmd + " failed: " + String((e && e.message) || e));
+    logCommand(msg.cmd, false, null, String((e && e.message) || e), Date.now() - t0);
   }
+  setWorking(null);
   $("count").textContent = String(++count);
 }
 

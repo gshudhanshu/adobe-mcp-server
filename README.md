@@ -179,12 +179,20 @@ Nothing to install. Open Illustrator (tested with 2025; older versions with Exte
 - Every ai_* change is one step in Edit › Undo; `ai_history` undoes it too.
 - If Illustrator shows a dialog, scripts wait behind it. `ai_status` says so, and `ai_dialogs` shows it (with a screenshot) or closes it.
 
+**Optional: a docked status panel.** It shows whether your AI app is connected, the command running now, and the recent commands with their result (verified, partly applied or failed, with the error). Commands work without it.
+
+```sh
+npx -y github:gshudhanshu/adobe-mcp-server install illustrator
+```
+
+Restart Illustrator, then open **Window › Extensions › Adobe MCP** and dock it anywhere. Illustrator only offers older-style (CEP) panels to outside developers, and it loads unsigned ones only when `PlayerDebugMode` is on. The installer turns it on for your user account (Windows: `HKCU\Software\Adobe\CSXS.9` to `CSXS.13`; macOS: `com.adobe.CSXS.<n>` defaults). That setting lets any unsigned CEP panel load. To undo: `uninstall illustrator`, then delete the `PlayerDebugMode` values if no other panel needs them.
+
 Feature matrix: [COVERAGE-illustrator.md](COVERAGE-illustrator.md).
 
 ## After Effects setup
 
 - **Allow scripts to write files.** In **Edit › Preferences › Scripting & Expressions** (macOS: **After Effects › Settings**), tick **Allow Scripts to Write Files and Access Network**. Results come back through files, so this is required.
-- **Optional: the Adobe MCP panel.** It makes commands about 8× faster (about 100 ms instead of 800 ms) and shows what's running. It also works while Media Encoder renders through Dynamic Link.
+- **Optional: the Adobe MCP panel.** It makes commands about 8× faster (about 100 ms instead of 800 ms) and shows what's running, plus the recent commands with their result. It also works while Media Encoder renders through Dynamic Link.
   - **Docked:** run `npx -y github:gshudhanshu/adobe-mcp-server install-panel` from a terminal opened **as administrator** (macOS: with `sudo`). Restart After Effects, open **Window › AdobeMCP.jsx**, and dock it anywhere.
   - **Floating, no admin:** **File › Scripts › Run Script File…** › `%USERPROFILE%\.adobe-mcp\AdobeMCP.jsx` (macOS: `~/Library/Application Support/adobe-mcp/AdobeMCP.jsx`). The server writes this file every time it starts.
 

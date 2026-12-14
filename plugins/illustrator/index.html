@@ -1,0 +1,39 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root { --bg: #323232; --fg: #ddd; --muted: #999; --rule: #444; --ok: #4c6; --warn: #fc6; --bad: #e66; }
+  html, body { margin: 0; background: var(--bg); color: var(--fg); font: 11px/1.45 -apple-system, "Segoe UI", sans-serif; }
+  body { padding: 10px; }
+  h1 { font-size: 12px; margin: 0 0 8px; }
+  .row { margin: 3px 0; }
+  #dot { display: inline-block; width: 8px; height: 8px; border-radius: 4px; background: var(--muted); margin-right: 6px; vertical-align: 0; }
+  #dot.on { background: var(--ok); }
+  #dot.busy { background: var(--warn); }
+  #dot.off { background: var(--bad); }
+  .muted { color: var(--muted); }
+  h2 { font-size: 11px; font-weight: 600; margin: 12px 0 4px; padding-top: 8px; border-top: 1px solid var(--rule); }
+  ol { list-style: none; margin: 0; padding: 0; }
+  li { display: grid; grid-template-columns: 14px 1fr auto; gap: 4px; padding: 2px 0; }
+  li .mark { font-weight: 700; }
+  li.verified .mark, li.ok .mark { color: var(--ok); }
+  li.partial .mark { color: var(--warn); }
+  li.failed .mark { color: var(--bad); }
+  li .err { grid-column: 2 / 4; color: var(--bad); white-space: pre-wrap; word-break: break-word; }
+  li .t { color: var(--muted); font-variant-numeric: tabular-nums; }
+  #empty { color: var(--muted); }
+  #ver { margin-top: 10px; }
+</style>
+</head>
+<body>
+  <h1>Adobe MCP</h1>
+  <div class="row"><span id="dot"></span><span id="status">Starting…</span></div>
+  <div class="row muted" id="detail"></div>
+  <h2>Recent commands</h2>
+  <ol id="recent"></ol>
+  <p id="empty">None yet. Commands your AI sends to Illustrator show up here.</p>
+  <div class="row muted" id="ver"></div>
+  <script src="panel.js"></script>
+</body>
+</html>

@@ -1,5 +1,5 @@
 {
- "version": "0.4.1",
+ "version": "0.5.0",
  "generated": "2026-12-14",
  "apps": [
   {
@@ -34,7 +34,7 @@
    "name": "Illustrator",
    "coverage": {
     "works": 46,
-    "script": 15,
+    "script": 16,
     "missing": 6
    }
   }

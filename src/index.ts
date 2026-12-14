@@ -8,6 +8,7 @@ import { registerAfterEffectsTools } from "./apps/aftereffects/tools.js";
 import { installPremierePlugin, uninstallPremierePlugin } from "./apps/premiere/install.js";
 import { registerPremiereTools } from "./apps/premiere/tools.js";
 import { installPhotoshopPlugin, uninstallPhotoshopPlugin } from "./apps/photoshop/install.js";
+import { installIllustratorPanel, panelInstalled as aiPanelInstalled, uninstallIllustratorPanel } from "./apps/illustrator/install.js";
 import { registerPhotoshopTools } from "./apps/photoshop/tools.js";
 import { IllustratorBridge } from "./apps/illustrator/bridge.js";
 import { findIllustrator } from "./apps/illustrator/host.js";
@@ -129,18 +130,32 @@ function installApp() {
     return;
   }
   if (["aftereffects", "ae", "after-effects"].includes(which)) return install();
-  console.log("Usage: adobe-mcp-server install premiere | photoshop | aftereffects");
+  if (["illustrator", "ai"].includes(which)) return installAiPanel();
+  console.log("Usage: adobe-mcp-server install premiere | photoshop | aftereffects | illustrator");
   process.exitCode = 1;
+}
+
+function installAiPanel() {
+  const r = installIllustratorPanel();
+  console.log(`Installed the Illustrator status panel:\n  ${r.folder}`);
+  if (r.unsigned.set.length) console.log(`Allowed unsigned CEP panels for your user (PlayerDebugMode=1):\n  ${r.unsigned.set.join("\n  ")}`);
+  if (r.unsigned.failed.length) console.log(`Could not set PlayerDebugMode for CSXS ${r.unsigned.failed.join(", ")}; the panel may not load.`);
+  console.log("\nThe panel is optional: ai_* tools work without it. Restart Illustrator, then open Window > Extensions > Adobe MCP and dock it anywhere.");
 }
 
 function uninstallApp() {
   const which = (process.argv[3] ?? "").toLowerCase();
+  if (["illustrator", "ai"].includes(which)) {
+    const removed = uninstallIllustratorPanel();
+    console.log(removed.length ? `Removed:\n  ${removed.join("\n  ")}\nRestart Illustrator.` : "The Illustrator panel was not installed.");
+    return;
+  }
   if (["photoshop", "ps"].includes(which)) {
     const removed = uninstallPhotoshopPlugin();
     console.log(removed.length ? `Removed:\n  ${removed.join("\n  ")}\nRestart Photoshop.` : "The Photoshop plugin was not installed.");
     return;
   }
-  if (!["premiere", "pr", "premierepro"].includes(which)) { console.log("Usage: adobe-mcp-server uninstall premiere | photoshop"); process.exitCode = 1; return; }
+  if (!["premiere", "pr", "premierepro"].includes(which)) { console.log("Usage: adobe-mcp-server uninstall premiere | photoshop | illustrator"); process.exitCode = 1; return; }
   const removed = uninstallPremierePlugin();
   console.log(removed.length ? `Removed:\n  ${removed.join("\n  ")}\nRestart Premiere Pro.` : "The Premiere plugin was not installed.");
 }
@@ -156,6 +171,10 @@ async function update() {
     const r = installPremierePlugin();
     console.log(`\nRefreshed the Premiere Pro plugin (${r.folder}). Restart Premiere to load it.`);
   } catch (e) { console.log(`\nPremiere plugin not refreshed: ${(e as Error).message}`); }
+  if (aiPanelInstalled()) {
+    try { installIllustratorPanel(); console.log("\nRefreshed the Illustrator panel. Restart Illustrator to load it."); }
+    catch (e) { console.log(`\nIllustrator panel not refreshed: ${(e as Error).message}`); }
+  }
   console.log(`\nTo update the server: restart your AI app (npx fetches the latest version).\nIn After Effects, click "Reload panel" in the Adobe MCP panel.`);
 }
 
@@ -168,7 +187,8 @@ Usage:
   adobe-mcp-server install premiere   Install the Premiere Pro plugin (required for pr_* tools).
   adobe-mcp-server install photoshop  Install the Photoshop plugin (required for ps_* tools).
   adobe-mcp-server install-panel   Optional: install the After Effects panel for faster commands.
-  adobe-mcp-server uninstall premiere|photoshop  Remove a plugin.
+  adobe-mcp-server install illustrator  Optional: a dockable Illustrator panel showing what the AI is doing.
+  adobe-mcp-server uninstall premiere|photoshop|illustrator  Remove a plugin.
   adobe-mcp-server update          Check for a new version and refresh the panel files.
 
 Claude Code:  claude mcp add adobe -- npx -y github:gshudhanshu/adobe-mcp-server`);

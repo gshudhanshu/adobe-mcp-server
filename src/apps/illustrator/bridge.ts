@@ -4,10 +4,13 @@ import * as path from "node:path";
 import { BridgeError, HostError } from "../../core/errors.js";
 import { describeAppDialogs, getAppDialogs, type DialogApp } from "../../core/dialogs.js";
 import type { Activity } from "../../core/hub.js";
+import { ActivityLog } from "../../core/activity-log.js";
 import { appDirs, jsxLiteral, jsxPath, type AppDirs } from "../../core/paths.js";
 import { deliverJob, findIllustrator } from "./host.js";
 import LIB from "./jsx/lib.jsx";
 import OPS from "./jsx/ops.jsx";
+
+declare const __VERSION__: string;
 
 export const AI_WINDOWS: DialogApp = { process: "Illustrator", mainClass: "illustrator", label: "Illustrator" };
 
@@ -38,6 +41,8 @@ export class IllustratorBridge {
   private current?: { label: string; sentAt: number; startedFile: string; startedAt?: number };
   private late: { label: string; sentAt: number; timedOutAt: number; resultFile: string }[] = [];
   private finishedLate?: { label: string; ok: boolean; secondsAfterTimeout: number; at: number };
+  /** What the Adobe MCP panel in Illustrator shows: running command, queue, recent results. */
+  readonly panelLog = new ActivityLog("illustrator", typeof __VERSION__ === "string" ? __VERSION__ : "dev");
 
   constructor() {
     this.sweep();
@@ -55,7 +60,8 @@ export class IllustratorBridge {
   /** Run a raw function body; `args` is in scope; `return` a JSON-able value. */
   run<T = unknown>(body: string, args: unknown = {}, opts: RunOptions = {}): Promise<T> {
     this.waiting++;
-    const next = this.queue.then(() => { this.waiting--; return this.execute<T>(body, args, opts); });
+    this.panelLog.setQueued(this.waiting);
+    const next = this.queue.then(() => { this.waiting--; this.panelLog.setQueued(this.waiting); return this.execute<T>(body, args, opts); });
     this.queue = next.catch(() => undefined);
     return next;
   }
@@ -102,6 +108,8 @@ export class IllustratorBridge {
     const label = opts.label ?? "script";
     const sentAt = Date.now();
     this.current = { label, sentAt, startedFile };
+    this.panelLog.begin(label);
+    let logged = false;
     const { done, kill } = deliverJob(ai, jobFile, this.dirs.root);
     let deliveryError: string | undefined;
     void done.then((r) => { deliveryError = r.error; });
@@ -116,8 +124,11 @@ export class IllustratorBridge {
         }
         throw he;
       }
+      this.panelLog.end(label, true, res.result);
+      logged = true;
       return res.result as T;
     } catch (e) {
+      if (!logged) this.panelLog.end(label, false, undefined, (e as Error).message);
       if (e instanceof TimeoutError && fs.existsSync(startedFile)) {
         this.late.push({ label, sentAt, timedOutAt: Date.now(), resultFile });
         throw new BridgeError(

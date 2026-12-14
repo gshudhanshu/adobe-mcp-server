@@ -1,4 +1,5 @@
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { outcomeOf } from "./activity-log.js";
 import { BridgeError, HostError, type Outcome } from "./errors.js";
 
 const MAX_TEXT = 60_000;
@@ -26,12 +27,8 @@ export function fail(e: unknown): CallToolResult {
  */
 export function receipt(value: unknown): CallToolResult {
   if (!value || typeof value !== "object" || Array.isArray(value)) return ok({ outcome: "verified", result: value });
-  const v = value as { applied?: unknown[]; failed?: unknown[]; mismatches?: unknown[] };
-  const failed = v.failed?.length ?? 0;
-  const applied = v.applied?.length ?? 0;
-  const mismatched = v.mismatches?.length ?? 0;
-  const outcome: Outcome = failed && !applied ? "not_applied" : failed || mismatched ? "partial" : "verified";
-  const res = ok({ outcome, ...v });
+  const outcome: Outcome = outcomeOf(value) ?? "verified";
+  const res = ok({ outcome, ...(value as Record<string, unknown>) });
   if (outcome === "not_applied") res.isError = true;
   return res;
 }

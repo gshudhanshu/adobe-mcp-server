@@ -36,6 +36,10 @@
     var stats = w.add("statictext", undefined, "Commands run: 0");
     var last = w.add("statictext", undefined, "Last: -", { truncate: "end" });
     last.alignment = ["fill", "top"];
+    // What the MCP server(s) asked for, with the result each command reported.
+    var recentList = w.add("listbox", undefined, [], { numberOfColumns: 3, showHeaders: true, columnTitles: ["", "Recent commands", "Time"], columnWidths: [22, 170, 64] });
+    recentList.alignment = ["fill", "fill"];
+    recentList.preferredSize = [260, 150];
     var updateText = w.add("statictext", undefined, "v" + VERSION, { multiline: true });
     updateText.alignment = ["fill", "top"];
     var buttons = w.add("group");
@@ -95,11 +99,47 @@
         } catch (e) {}
     }
 
+    // Status files the MCP server writes: activity-<pid>.json (see src/core/activity-log.ts).
+    var MARKS = { verified: "\u2713", ok: "\u2713", partial: "!", failed: "\u2715" };
+    var recentKey = "";
+    function pad2(n) { return (n < 10 ? "0" : "") + n; }
+    function readActivity(now) {
+        var files = new Folder(root).getFiles("activity-*.json");
+        var running = null, recent = [], servers = 0;
+        for (var i = 0; i < files.length; i++) {
+            var a = null;
+            try { files[i].encoding = "UTF-8"; files[i].open("r"); a = eval("(" + files[i].read() + ")"); files[i].close(); } catch (e) { try { files[i].close(); } catch (e2) {} }
+            if (!a || now - a.updated > 86400000) continue;
+            servers++;
+            if (a.running && now - a.updated < 15000 && (!running || a.running.since < running.since)) running = a.running;
+            for (var j = 0; a.recent && j < a.recent.length; j++) recent.push(a.recent[j]);
+        }
+        recent.sort(function (x, y) { return y.at - x.at; });
+        if (recent.length > 30) recent.length = 30;
+        return { running: running, recent: recent, servers: servers };
+    }
+    function showActivity(now) {
+        var act;
+        try { act = readActivity(now); } catch (e) { return; }
+        if (toggle.value) status.text = act.running ? "Working: " + act.running.cmd : "Listening for MCP commands";
+        var key = "";
+        for (var k = 0; k < act.recent.length; k++) key += act.recent[k].at + act.recent[k].cmd + "|";
+        if (key === recentKey) return;
+        recentKey = key;
+        recentList.removeAll();
+        for (var m = 0; m < act.recent.length; m++) {
+            var r = act.recent[m], d = new Date(r.at);
+            var item = recentList.add("item", MARKS[r.result] || "\u00b7");
+            item.subItems[0].text = r.cmd + (r.result === "partial" ? " (partly applied)" : "") + (r.error ? ": " + r.error : "");
+            item.subItems[1].text = pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + ":" + pad2(d.getSeconds());
+        }
+    }
+
     var lastBeat = 0;
     function tick() {
         if (busy) return;
         var now = new Date().getTime();
-        if (toggle.value && now - lastBeat > 1000) { heartbeat(); lastBeat = now; }
+        if (now - lastBeat > 1000) { if (toggle.value) heartbeat(); showActivity(now); lastBeat = now; }
         if (!toggle.value) return;
         var files = jobsDir.getFiles("*.jsx");
         if (!files.length) return;

@@ -1,4 +1,5 @@
 import type { Activity } from "../../core/hub.js";
+import { ActivityLog } from "../../core/activity-log.js";
 import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -10,6 +11,8 @@ import { findAfterEffects, findHeadlessInstances, sendScriptFile } from "./host.
 import { userPanelPath } from "./install.js";
 import LIB from "./jsx/lib.jsx";
 import OPS from "./jsx/ops.jsx";
+
+declare const __VERSION__: string;
 
 export type Transport = "panel" | "cli";
 
@@ -54,6 +57,8 @@ export class AfterEffectsBridge {
   /** Jobs that started, then timed out: AE may still be running them. */
   private late: { label: string; sentAt: number; timedOutAt: number; resultFile: string }[] = [];
   private finishedLate?: { label: string; ok: boolean; secondsAfterTimeout: number; at: number };
+  /** What the AdobeMCP panel shows: running command, queue, recent results. */
+  readonly panelLog = new ActivityLog("aftereffects", typeof __VERSION__ === "string" ? __VERSION__ : "dev");
 
   constructor() {
     this.sweep();
@@ -68,7 +73,8 @@ export class AfterEffectsBridge {
   run<T = unknown>(body: string, args: unknown = {}, opts: RunOptions = {}): Promise<JobResult<T>> {
     // AE runs one script at a time; keep our jobs in order.
     this.waiting++;
-    const next = this.queue.then(() => { this.waiting--; return this.execute<T>(body, args, opts); });
+    this.panelLog.setQueued(this.waiting);
+    const next = this.queue.then(() => { this.waiting--; this.panelLog.setQueued(this.waiting); return this.execute<T>(body, args, opts); });
     this.queue = next.catch(() => undefined);
     return next;
   }
@@ -124,6 +130,7 @@ export class AfterEffectsBridge {
 
     const started = Date.now();
     this.current = { label: opts.label ?? "script", sentAt: started, startedFile };
+    this.panelLog.begin(this.current.label);
     let transport: Transport = "cli";
     let delivered = false;
     try {
@@ -144,6 +151,7 @@ export class AfterEffectsBridge {
       }
       if (opts.waitForFile) await this.waitForOutput(opts.waitForFile, opts.waitForFileTimeoutMs ?? 60_000);
       this.log({ id, label: opts.label, transport, ms: Date.now() - started, ok: true });
+      this.panelLog.end(opts.label ?? "script", true, res.result);
       return { value: res.result as T, transport, ms: Date.now() - started };
     } catch (e) {
       let err = e;
@@ -173,6 +181,7 @@ export class AfterEffectsBridge {
       }
       const msg = (err as Error).message;
       this.log({ id, label: opts.label, transport, ms: Date.now() - started, ok: false, error: msg });
+      this.panelLog.end(opts.label ?? "script", false, undefined, msg);
       throw err;
     } finally {
       this.current = undefined;

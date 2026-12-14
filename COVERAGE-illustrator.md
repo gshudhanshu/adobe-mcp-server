@@ -25,6 +25,7 @@ Last reviewed 2026-12-14.
 | Feature | Status | Notes |
 |---|---|---|
 | Status, version, open documents, what is running | ✅ | `ai_status`. Says if a command is still running or timed out, and names an open dialog |
+| Docked status panel in Illustrator | ⚠️ | Optional CEP panel (`install illustrator`): connection, running command, recent results. Needs `PlayerDebugMode` because it is unsigned |
 | Start Illustrator | ✅ | `ai_launch` (optionally opening a file). Commands refuse to start Illustrator by accident |
 | See or close a blocking dialog | ✅ | `ai_dialogs`. Illustrator draws its dialog text itself, so `read` returns a screenshot. `dismiss` presses Cancel where there is one, otherwise OK. Windows only |
 | Document info | ✅ | `ai_document_info`: size, color mode, artboards, layer tree, item counts, selection, fonts used |
