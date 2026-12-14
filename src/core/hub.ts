@@ -426,13 +426,13 @@ function notConnected(app: string): BridgeError {
   if (app === "photoshop") {
     return new BridgeError(
       "The Adobe MCP plugin in Photoshop is not connected.",
-      "Open Photoshop (the plugin loads on its own when Photoshop starts). Not installed yet? Run: npx -y github:gshudhanshu/adobe-mcp-server install photoshop, then restart Photoshop.",
+      "Open Photoshop (the plugin loads on its own when Photoshop starts). Not installed yet? Run: npx -y adobe-mcp-server@latest install photoshop, then restart Photoshop.",
     );
   }
   const pretty = app === "premiere" ? "Premiere Pro" : app;
   return new BridgeError(
     `The Adobe MCP plugin in ${pretty} is not connected.`,
-    `Open ${pretty}, then Window > UXP Plugins > Adobe MCP (once; it reconnects on its own after that). Not installed yet? Run: npx -y github:gshudhanshu/adobe-mcp-server install ${app}`,
+    `Open ${pretty}, then Window > UXP Plugins > Adobe MCP (once; it reconnects on its own after that). Not installed yet? Run: npx -y adobe-mcp-server@latest install ${app}`,
   );
 }
 

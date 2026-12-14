@@ -77,7 +77,7 @@ export function registerPremiereTools(server: McpServer, hub: Hub, version: stri
       if (!info) {
         return ok({
           connected: false,
-          hint: "Open Premiere Pro, then Window > UXP Plugins > Adobe MCP (once). Not installed? Run: npx -y github:gshudhanshu/adobe-mcp-server install premiere, then restart Premiere.",
+          hint: "Open Premiere Pro, then Window > UXP Plugins > Adobe MCP (once). Not installed? Run: npx -y adobe-mcp-server@latest install premiere, then restart Premiere.",
           hubPort: hub.port,
         });
       }

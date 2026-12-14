@@ -85,7 +85,7 @@ export function registerPhotoshopTools(server: McpServer, hub: Hub, version: str
       if (!info) {
         return ok({
           connected: false,
-          hint: "Open Photoshop (the plugin loads when Photoshop starts). Not installed? Run: npx -y github:gshudhanshu/adobe-mcp-server install photoshop, then restart Photoshop.",
+          hint: "Open Photoshop (the plugin loads when Photoshop starts). Not installed? Run: npx -y adobe-mcp-server@latest install photoshop, then restart Photoshop.",
           hubPort: hub.port,
         });
       }

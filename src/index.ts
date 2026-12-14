@@ -234,7 +234,7 @@ Usage:
   adobe-mcp-server uninstall premiere|photoshop|illustrator  Remove a plugin.
   adobe-mcp-server update          Check for a new version and refresh the panel files.
 
-Claude Code:  claude mcp add adobe -- npx -y github:gshudhanshu/adobe-mcp-server`);
+Claude Code:  claude mcp add adobe -- npx -y adobe-mcp-server@latest`);
 }
 
 const cmd = process.argv[2];

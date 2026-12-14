@@ -36,8 +36,8 @@
   <div class="hero-copy">
     <h1>Your AI agent, working inside After&nbsp;Effects, Premiere&nbsp;Pro, Photoshop and Illustrator.</h1>
     <p class="lede">An open-source MCP server for Claude, Cursor, Codex and other AI apps. The agent builds comps, edits timelines, retouches images and draws vector art in the app you already have open. Every change is read back from the app, so the agent knows what really happened.</p>
-    <div class="cmd" data-copy="npx -y github:gshudhanshu/adobe-mcp-server">
-      <code>npx -y github:gshudhanshu/adobe-mcp-server</code>
+    <div class="cmd" data-copy="npx -y adobe-mcp-server@latest">
+      <code>npx -y adobe-mcp-server@latest</code>
       <button type="button" class="copy">Copy</button>
     </div>
     <p class="actions">
@@ -199,7 +199,7 @@ ps_status → "busy": {
 
   <div class="panel" role="tabpanel" id="p-cc" aria-labelledby="t-cc">
     <p>Run this once. <code>-s user</code> makes it available in every project.</p>
-    <div class="cmd block" data-copy="claude mcp add adobe -s user -- npx -y github:gshudhanshu/adobe-mcp-server"><pre><code>claude mcp add adobe -s user -- npx -y github:gshudhanshu/adobe-mcp-server</code></pre><button type="button" class="copy">Copy</button></div>
+    <div class="cmd block" data-copy="claude mcp add adobe -s user -- npx -y adobe-mcp-server@latest"><pre><code>claude mcp add adobe -s user -- npx -y adobe-mcp-server@latest</code></pre><button type="button" class="copy">Copy</button></div>
   </div>
   <div class="panel" role="tabpanel" id="p-cd" aria-labelledby="t-cd" hidden>
     <p>Open Settings › Developer › Edit Config, add this, then quit Claude Desktop from the tray and reopen it.</p>
@@ -207,7 +207,7 @@ ps_status → "busy": {
   "mcpServers": {
     "adobe": {
       "command": "npx",
-      "args": ["-y", "github:gshudhanshu/adobe-mcp-server"]
+      "args": ["-y", "adobe-mcp-server@latest"]
     }
   }
 }</code></pre><button type="button" class="copy">Copy</button></div>
@@ -216,7 +216,7 @@ ps_status → "busy": {
     <p>Settings › MCP › Add new global MCP server, or edit <code>~/.cursor/mcp.json</code>.</p>
     <div class="cmd block"><pre><code>{
   "mcpServers": {
-    "adobe": { "command": "npx", "args": ["-y", "github:gshudhanshu/adobe-mcp-server"] }
+    "adobe": { "command": "npx", "args": ["-y", "adobe-mcp-server@latest"] }
   }
 }</code></pre><button type="button" class="copy">Copy</button></div>
   </div>
@@ -224,7 +224,7 @@ ps_status → "busy": {
     <p>For GitHub Copilot agent mode, add it to <code>.vscode/mcp.json</code>.</p>
     <div class="cmd block"><pre><code>{
   "servers": {
-    "adobe": { "type": "stdio", "command": "npx", "args": ["-y", "github:gshudhanshu/adobe-mcp-server"] }
+    "adobe": { "type": "stdio", "command": "npx", "args": ["-y", "adobe-mcp-server@latest"] }
   }
 }</code></pre><button type="button" class="copy">Copy</button></div>
   </div>
@@ -232,7 +232,7 @@ ps_status → "busy": {
     <p>Edit <code>~/.codeium/windsurf/mcp_config.json</code>.</p>
     <div class="cmd block"><pre><code>{
   "mcpServers": {
-    "adobe": { "command": "npx", "args": ["-y", "github:gshudhanshu/adobe-mcp-server"] }
+    "adobe": { "command": "npx", "args": ["-y", "adobe-mcp-server@latest"] }
   }
 }</code></pre><button type="button" class="copy">Copy</button></div>
   </div>
@@ -240,13 +240,13 @@ ps_status → "busy": {
     <p>Edit <code>~/.codex/config.toml</code>.</p>
     <div class="cmd block"><pre><code>[mcp_servers.adobe]
 command = "npx"
-args = ["-y", "github:gshudhanshu/adobe-mcp-server"]</code></pre><button type="button" class="copy">Copy</button></div>
+args = ["-y", "adobe-mcp-server@latest"]</code></pre><button type="button" class="copy">Copy</button></div>
   </div>
   <div class="panel" role="tabpanel" id="p-ge" aria-labelledby="t-ge" hidden>
     <p>Edit <code>~/.gemini/settings.json</code>.</p>
     <div class="cmd block"><pre><code>{
   "mcpServers": {
-    "adobe": { "command": "npx", "args": ["-y", "github:gshudhanshu/adobe-mcp-server"] }
+    "adobe": { "command": "npx", "args": ["-y", "adobe-mcp-server@latest"] }
   }
 }</code></pre><button type="button" class="copy">Copy</button></div>
   </div>
@@ -255,7 +255,7 @@ args = ["-y", "github:gshudhanshu/adobe-mcp-server"]</code></pre><button type="b
   <ol class="steps">
     <li>
       <p>Run this in your own terminal (PowerShell or Terminal), not inside the AI app. Use <code>premiere</code> or <code>photoshop</code>.</p>
-      <div class="cmd" data-copy="npx -y github:gshudhanshu/adobe-mcp-server install photoshop"><code>npx -y github:gshudhanshu/adobe-mcp-server install photoshop</code><button type="button" class="copy">Copy</button></div>
+      <div class="cmd" data-copy="npx -y adobe-mcp-server@latest install photoshop"><code>npx -y adobe-mcp-server@latest install photoshop</code><button type="button" class="copy">Copy</button></div>
     </li>
     <li><p>Restart the app. The plugin loads with it and connects by itself.</p></li>
     <li><p>Ask your AI to <q>check the Photoshop connection</q>. Later versions of the plugin update themselves from the panel.</p></li>

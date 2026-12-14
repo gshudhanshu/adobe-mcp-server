@@ -1,6 +1,7 @@
 # Adobe MCP Server
 
 [![CI](https://github.com/gshudhanshu/adobe-mcp-server/actions/workflows/ci.yml/badge.svg)](https://github.com/gshudhanshu/adobe-mcp-server/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/adobe-mcp-server.svg)](https://www.npmjs.com/package/adobe-mcp-server)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **Website:** [gshudhanshu.github.io/adobe-mcp-server](https://gshudhanshu.github.io/adobe-mcp-server/), with screenshots, setup for every AI app, and a searchable list of every tool.
@@ -30,7 +31,7 @@ InDesign is next, on the same core.
 2. Add the server to your AI app (pick yours below).
 3. Set up your Adobe apps with one command, in your own terminal (on Windows, opened with **Run as administrator** for the docked After Effects panel):
    ```
-   npx -y github:gshudhanshu/adobe-mcp-server install
+   npx -y adobe-mcp-server@latest install
    ```
    Then restart those apps.
 4. Ask your AI: *"Check the After Effects connection"* (or Premiere, Photoshop, Illustrator).
@@ -42,14 +43,14 @@ After Effects and Illustrator work even without step 3.
 The same command works in every client:
 
 ```
-npx -y github:gshudhanshu/adobe-mcp-server
+npx -y adobe-mcp-server@latest
 ```
 
 <details open>
 <summary><b>Claude Code</b></summary>
 
 ```bash
-claude mcp add adobe -s user -- npx -y github:gshudhanshu/adobe-mcp-server
+claude mcp add adobe -s user -- npx -y adobe-mcp-server@latest
 ```
 `-s user` makes it available in every project. Check with `claude mcp list`.
 </details>
@@ -64,7 +65,7 @@ Open **Settings › Developer › Edit Config** and add:
   "mcpServers": {
     "adobe": {
       "command": "npx",
-      "args": ["-y", "github:gshudhanshu/adobe-mcp-server"]
+      "args": ["-y", "adobe-mcp-server@latest"]
     }
   }
 }
@@ -81,7 +82,7 @@ The config file is `%APPDATA%\Claude\claude_desktop_config.json` on Windows and 
 ```json
 {
   "mcpServers": {
-    "adobe": { "command": "npx", "args": ["-y", "github:gshudhanshu/adobe-mcp-server"] }
+    "adobe": { "command": "npx", "args": ["-y", "adobe-mcp-server@latest"] }
   }
 }
 ```
@@ -91,14 +92,14 @@ The config file is `%APPDATA%\Claude\claude_desktop_config.json` on Windows and 
 <summary><b>VS Code (GitHub Copilot agent mode)</b></summary>
 
 ```bash
-code --add-mcp "{\"name\":\"adobe\",\"command\":\"npx\",\"args\":[\"-y\",\"github:gshudhanshu/adobe-mcp-server\"]}"
+code --add-mcp "{\"name\":\"adobe\",\"command\":\"npx\",\"args\":[\"-y\",\"adobe-mcp-server@latest\"]}"
 ```
 Or add it to `.vscode/mcp.json`:
 
 ```json
 {
   "servers": {
-    "adobe": { "type": "stdio", "command": "npx", "args": ["-y", "github:gshudhanshu/adobe-mcp-server"] }
+    "adobe": { "type": "stdio", "command": "npx", "args": ["-y", "adobe-mcp-server@latest"] }
   }
 }
 ```
@@ -112,7 +113,7 @@ Edit `~/.codeium/windsurf/mcp_config.json`:
 ```json
 {
   "mcpServers": {
-    "adobe": { "command": "npx", "args": ["-y", "github:gshudhanshu/adobe-mcp-server"] }
+    "adobe": { "command": "npx", "args": ["-y", "adobe-mcp-server@latest"] }
   }
 }
 ```
@@ -126,7 +127,7 @@ Edit `~/.codex/config.toml`:
 ```toml
 [mcp_servers.adobe]
 command = "npx"
-args = ["-y", "github:gshudhanshu/adobe-mcp-server"]
+args = ["-y", "adobe-mcp-server@latest"]
 ```
 </details>
 
@@ -138,7 +139,7 @@ Edit `~/.gemini/settings.json`:
 ```json
 {
   "mcpServers": {
-    "adobe": { "command": "npx", "args": ["-y", "github:gshudhanshu/adobe-mcp-server"] }
+    "adobe": { "command": "npx", "args": ["-y", "adobe-mcp-server@latest"] }
   }
 }
 ```
@@ -147,7 +148,7 @@ Edit `~/.gemini/settings.json`:
 <details>
 <summary><b>Any other MCP client</b></summary>
 
-Run `npx -y github:gshudhanshu/adobe-mcp-server` as a **stdio** server. To skip downloading on every start, install it once (`npm install -g github:gshudhanshu/adobe-mcp-server`) and use `adobe-mcp-server` as the command.
+Run `npx -y adobe-mcp-server@latest` as a **stdio** server. To skip downloading on every start, install it once (`npm install -g adobe-mcp-server`) and use `adobe-mcp-server` as the command.
 </details>
 
 ## Set up all your Adobe apps at once
@@ -155,7 +156,7 @@ Run `npx -y github:gshudhanshu/adobe-mcp-server` as a **stdio** server. To skip 
 Run this once in your own terminal (not from inside an AI app). On Windows, open it with **Run as administrator** (signed in as yourself) so the After Effects panel can go into the app's folder. On macOS, run it without `sudo`, so the plugins go into your own Library:
 
 ```sh
-npx -y github:gshudhanshu/adobe-mcp-server install
+npx -y adobe-mcp-server@latest install
 ```
 
 It finds which Adobe apps you have and sets up each one: the Photoshop and Premiere Pro plugins, the Illustrator status panel and the After Effects panel. Then restart those apps. Without admin rights everything except the docked After Effects panel still installs. The sections below cover each app on its own.
@@ -166,7 +167,7 @@ Premiere Pro has no command-line way to run scripts, so it needs a small UXP plu
 
 1. **Install the plugin.** Run this in your own terminal (PowerShell, Terminal), not from inside an AI app:
    ```bash
-   npx -y github:gshudhanshu/adobe-mcp-server install premiere
+   npx -y adobe-mcp-server@latest install premiere
    ```
    It copies the plugin into Adobe's plugin folder, the same place Creative Cloud puts plugins. No signing, no Developer Mode, no UXP Developer Tool.
 2. **Restart Premiere Pro.** The plugin starts with Premiere and connects to the MCP server by itself. To see its status, open **Window › UXP Plugins › Adobe MCP**.
@@ -174,7 +175,7 @@ Premiere Pro has no command-line way to run scripts, so it needs a small UXP plu
 
 The plugin connects to the MCP server on `127.0.0.1` (port 47653, change it with `ADOBE_MCP_PORT`), using a private token that the installer saves next to it. Nothing else on your computer or network can send it commands. When several AI apps run the server at the same time, they share one connection.
 
-Remove it with `npx -y github:gshudhanshu/adobe-mcp-server uninstall premiere`.
+Remove it with `npx -y adobe-mcp-server@latest uninstall premiere`.
 
 ## Photoshop setup
 
@@ -182,12 +183,12 @@ Photoshop also uses a small UXP plugin (Photoshop **24.2 or newer**).
 
 1. **Install the plugin.** In your own terminal (not from inside an AI app):
    ```bash
-   npx -y github:gshudhanshu/adobe-mcp-server install photoshop
+   npx -y adobe-mcp-server@latest install photoshop
    ```
 2. **Restart Photoshop.** The plugin loads with Photoshop and connects on its own; you don't need to open its panel (it's under **Plugins › Adobe MCP** if you want to see its status).
 3. Ask your AI: *"Check the Photoshop connection"*.
 
-Every change is one history step named "MCP: …", so you can undo it in Photoshop too. Remove it with `npx -y github:gshudhanshu/adobe-mcp-server uninstall photoshop`. Feature matrix: [COVERAGE-photoshop.md](COVERAGE-photoshop.md).
+Every change is one history step named "MCP: …", so you can undo it in Photoshop too. Remove it with `npx -y adobe-mcp-server@latest uninstall photoshop`. Feature matrix: [COVERAGE-photoshop.md](COVERAGE-photoshop.md).
 
 ## Illustrator setup
 
@@ -201,7 +202,7 @@ Nothing to install. Open Illustrator (tested with 2025; older versions with Exte
 **Optional: a docked status panel.** It shows whether your AI app is connected, the command running now, and the recent commands with their result (verified, partly applied or failed, with the error). Commands work without it.
 
 ```sh
-npx -y github:gshudhanshu/adobe-mcp-server install illustrator
+npx -y adobe-mcp-server@latest install illustrator
 ```
 
 Restart Illustrator, then open **Window › Extensions › Adobe MCP** and dock it anywhere. Illustrator only offers older-style (CEP) panels to outside developers, and it loads unsigned ones only when `PlayerDebugMode` is on. The installer turns it on for your user account (Windows: `HKCU\Software\Adobe\CSXS.9` to `CSXS.13`; macOS: `com.adobe.CSXS.<n>` defaults). That setting lets any unsigned CEP panel load. To undo: `uninstall illustrator`, then delete the `PlayerDebugMode` values if no other panel needs them.
@@ -212,13 +213,13 @@ Feature matrix: [COVERAGE-illustrator.md](COVERAGE-illustrator.md).
 
 - **Allow scripts to write files.** In **Edit › Preferences › Scripting & Expressions** (macOS: **After Effects › Settings**), tick **Allow Scripts to Write Files and Access Network**. Results come back through files, so this is required.
 - **Optional: the Adobe MCP panel.** It makes commands about 8× faster (about 100 ms instead of 800 ms) and shows what's running, plus the recent commands with their result. It also works while Media Encoder renders through Dynamic Link.
-  - **Docked:** run `npx -y github:gshudhanshu/adobe-mcp-server install-panel` from a terminal opened **as administrator** (macOS: with `sudo`). Restart After Effects, open **Window › AdobeMCP.jsx**, and dock it anywhere.
+  - **Docked:** run `npx -y adobe-mcp-server@latest install-panel` from a terminal opened **as administrator** (macOS: with `sudo`). Restart After Effects, open **Window › AdobeMCP.jsx**, and dock it anywhere.
   - **Floating, no admin:** **File › Scripts › Run Script File…** › `%USERPROFILE%\.adobe-mcp\AdobeMCP.jsx` (macOS: `~/Library/Application Support/adobe-mcp/AdobeMCP.jsx`). The server writes this file every time it starts.
 
 ### Check it works
 
 ```bash
-npx -y github:gshudhanshu/adobe-mcp-server doctor
+npx -y adobe-mcp-server@latest doctor
 ```
 ```
 After Effects: C:\Program Files\Adobe\Adobe After Effects 2027\Support Files\AfterFX.com (running)
@@ -229,9 +230,9 @@ Round trip: OK in 97 ms via panel (AE 27.0.1x10, project "MyProject.aep")
 
 ## Updating
 
-- **Server:** restart your AI app. `npx` fetches the latest version from GitHub when it starts (the first start after an update takes about a minute while it builds; later starts take a few seconds). If you installed it globally, run `npm install -g github:gshudhanshu/adobe-mcp-server` again.
+- **Server:** restart your AI app. With `adobe-mcp-server@latest` in its config, `npx` fetches the new version from npm when it starts. If you installed it globally, run `npm install -g adobe-mcp-server` again.
 - **Panel:** click **Check for updates** in the Adobe MCP panel, then **Reload panel**. Reload loads the newest panel code without restarting After Effects.
-- **Docked panel in Program Files / Applications:** run `npx -y github:gshudhanshu/adobe-mcp-server update` as administrator. It checks the version and refreshes every installed panel file.
+- **Docked panel in Program Files / Applications:** run `npx -y adobe-mcp-server@latest update` as administrator. It checks the version and refreshes every installed panel file.
 - **Premiere plugin:** click **Update plugin** in the Adobe MCP panel (it appears when your server has a newer plugin), or ask your AI to run `pr_update_plugin`. Then restart Premiere. The plugin installs its own files, so this works even when your AI app runs in a sandbox. **Check for updates** in the panel asks GitHub for a newer server.
 - **Automatic notice:** `ae_status` tells your AI when a new version is out. The check runs at most twice a day, and `ADOBE_MCP_NO_UPDATE_CHECK=1` turns it off.
 
@@ -248,7 +249,7 @@ Round trip: OK in 97 ms via panel (AE 27.0.1x10, project "MyProject.aep")
 | `After Effects did not answer` | Enable **Allow Scripts to Write Files and Access Network** (see above). Close any open dialog in AE. |
 | `After Effects is showing a dialog` | Ask the AI to call `ae_dialogs`. It returns a screenshot of the dialog and can close it. |
 | Timeouts while Media Encoder or Premiere renders an AE comp | Open the Adobe MCP panel. Commands then go straight to your AE window. |
-| `npx` not found (Windows clients) | Use `"command": "cmd", "args": ["/c", "npx", "-y", "github:gshudhanshu/adobe-mcp-server"]`. |
+| `npx` not found (Windows clients) | Use `"command": "cmd", "args": ["/c", "npx", "-y", "adobe-mcp-server@latest"]`. |
 | Wrong After Effects version picked | Set `AE_MCP_EXECUTABLE` to the full path of `AfterFX.com` (Windows) or the `.app` (macOS). |
 | `The Adobe MCP plugin in Premiere Pro is not connected` | Run `install premiere` **from your own terminal** (an AI app may write to a private copy of AppData that Premiere can't see), then restart Premiere. Check **Window › UXP Plugins › Adobe MCP**. |
 | Premiere's Home screen stays in front after the AI opens a project | Close it with the **×** at its top right. Premiere's API can't close it. |

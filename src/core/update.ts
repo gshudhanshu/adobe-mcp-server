@@ -2,8 +2,8 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { bridgeRoot } from "./paths.js";
 
-const REPO = "gshudhanshu/adobe-mcp-server";
-const SOURCE = `https://raw.githubusercontent.com/${REPO}/main/package.json`;
+/** The latest release on npm, which is what `npx -y adobe-mcp-server@latest` installs. */
+const SOURCE = "https://registry.npmjs.org/adobe-mcp-server/latest";
 const CHECK_EVERY_MS = 12 * 3_600_000;
 
 export interface UpdateInfo {
@@ -16,9 +16,7 @@ export interface UpdateInfo {
 }
 
 export const HOW_TO_UPDATE =
-  "Restart your AI app (it fetches the latest version on start), then in After Effects click \"Reload panel\" in the Adobe MCP panel. A docked panel installed in Program Files/Applications also needs `npx -y github:" +
-  REPO +
-  " install-panel` (as administrator).";
+  "Restart your AI app (with `adobe-mcp-server@latest` in its config, npx fetches the new version on start), then in After Effects click \"Reload panel\" in the Adobe MCP panel. To refresh every app's plugin at once, run `npx -y adobe-mcp-server@latest install` (as administrator for the docked After Effects panel).";
 
 /** a > b for dotted numeric versions ("0.10.0" > "0.9.3"). */
 export function isNewer(a: string, b: string): boolean {
@@ -43,7 +41,7 @@ function readCache(): { latest?: string; checkedAt?: string } {
 }
 
 /**
- * Check GitHub for a newer version (at most every 12 h unless forced) and write
+ * Check npm for a newer version (at most every 12 h unless forced) and write
  * the answer to <bridge>/update.json, where the in-app panels read it.
  * Set ADOBE_MCP_NO_UPDATE_CHECK=1 to disable the network request.
  */
