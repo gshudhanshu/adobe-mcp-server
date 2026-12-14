@@ -8,7 +8,7 @@ const uxp = require("uxp");
 const { app, core, action, imaging } = ps;
 const PC = ps.constants || {};
 
-const PLUGIN_VERSION = "0.4.1";
+const PLUGIN_VERSION = "0.5.0";
 const DEFAULT_PORT = 47653;
 
 let socket = null;

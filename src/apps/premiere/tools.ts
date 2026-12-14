@@ -360,7 +360,7 @@ export function registerPremiereTools(server: McpServer, hub: Hub, version: stri
     "pr_markers",
     {
       title: "Sequence markers",
-      description: "Add markers (comment, chapter, web link; name, comment, duration, color 0-15) and/or remove markers by time. Returns the sequence's markers afterwards.",
+      description: "Add markers (comment, chapter, web link; name, comment, duration, color 0-15), edit existing markers in place (by their time; can move them), and/or remove markers by time. Returns the sequence's markers afterwards.",
       inputSchema: {
         sequence,
         add: z
@@ -373,11 +373,141 @@ export function registerPremiereTools(server: McpServer, hub: Hub, version: stri
             color: z.number().int().min(0).max(15).optional(),
           }))
           .optional(),
+        edit: z
+          .array(z.object({
+            time: z.number().min(0).describe("Current time (seconds) of the marker to change."),
+            name: z.string().optional(),
+            comment: z.string().optional(),
+            duration: z.number().min(0).optional(),
+            type: z.enum(["comment", "chapter", "weblink", "segmentation"]).optional(),
+            color: z.number().int().min(0).max(15).optional(),
+            moveTo: z.number().min(0).optional().describe("New time (seconds)."),
+          }))
+          .optional(),
         remove: z.array(z.number().min(0)).optional().describe("Times (seconds) of markers to remove."),
       },
       annotations: WRITE,
     },
-    handle(async (args) => write("markers", args, 60_000)),
+    handle(async (args) => {
+      if (!args.edit?.length) return write("markers", args, 60_000);
+      await ensureConnected(hub);
+      const edited = (await hub.call(APP, "editMarkers", { sequence: args.sequence, edits: args.edit }, 60_000)) as { applied: unknown[]; failed: unknown[] };
+      const rest = (await hub.call(APP, "markers", { sequence: args.sequence, add: args.add, remove: args.remove }, 60_000)) as Record<string, unknown>;
+      const applied = [...edited.applied, ...(rest.added ? [{ added: rest.added }] : []), ...(rest.removed ? [{ removed: rest.removed }] : [])];
+      return receipt({ ...rest, applied, failed: edited.failed, mismatches: (rest.mismatches as unknown[]) ?? [] });
+    }),
+  );
+
+  // ------------------------------------------------ organizing, interchange, media
+  server.registerTool(
+    "pr_bins",
+    {
+      title: "Bins and project items",
+      description: "Organize the Project panel: create a bin (optionally inside another), rename any item, move items into a bin, or delete items. Bins are given by id or path like /Footage/Day 1; '/' is the project root. Deleting a clip used in a sequence removes it from the sequence too.",
+      inputSchema: {
+        op: z.enum(["create", "rename", "move", "delete"]),
+        name: z.string().optional().describe("create: the bin's name. rename: the new name."),
+        parent: z.string().optional().describe("create: parent bin id or path (default: root)."),
+        makeUnique: z.boolean().optional().describe("create: add a number if the name is taken."),
+        itemId: z.string().optional().describe("rename: the item's id."),
+        itemIds: z.array(z.string()).optional().describe("move / delete: item ids."),
+        bin: z.string().optional().describe("move: target bin id or path."),
+      },
+      annotations: { ...WRITE, destructiveHint: true },
+    },
+    handle(async (args) => write("bins", args)),
+  );
+
+  server.registerTool(
+    "pr_tracks",
+    {
+      title: "Mute or rename tracks",
+      description: "Mute or unmute tracks and/or rename them. Tracks are V1, V2, ... and A1, A2, ...",
+      inputSchema: {
+        sequence,
+        tracks: z.array(z.string()).min(1).describe('e.g. ["A2", "A3"]'),
+        mute: z.boolean().optional(),
+        name: z.string().optional(),
+      },
+      annotations: WRITE,
+    },
+    handle(async (args) => write("tracks", args)),
+  );
+
+  server.registerTool(
+    "pr_subsequence",
+    {
+      title: "Sub-sequence from in/out",
+      description: "Make a new sequence from the part of a sequence between its in and out points (Premiere's closest thing to nesting; the original is unchanged). Set in/out first with pr_set_in_out.",
+      inputSchema: {
+        sequence,
+        name: z.string().optional(),
+        ignoreTrackTargeting: z.boolean().optional().describe("Include every track (default true), not only targeted ones."),
+      },
+      annotations: WRITE,
+    },
+    handle(async (args) => write("subsequence", args)),
+  );
+
+  server.registerTool(
+    "pr_metadata",
+    {
+      title: "Clip XMP metadata",
+      description: "Read a project item's XMP metadata (whole packet, or chosen fields), or set fields such as dc:description, dc:title, xmpDM:logComment, xmpDM:scene, xmpDM:shotName. Values are read back.",
+      inputSchema: {
+        itemId: z.string(),
+        fields: z.array(z.string()).optional().describe('Fields to read, e.g. ["dc:description", "xmpDM:logComment"]. Omit for the whole XMP packet.'),
+        set: z.record(z.string()).optional().describe('Fields to write, e.g. { "xmpDM:logComment": "Best take" }.'),
+      },
+      annotations: WRITE,
+    },
+    handle(async (args) => (args.set ? write("metadata", args) : call("metadata", args))),
+  );
+
+  server.registerTool(
+    "pr_export_interchange",
+    {
+      title: "Export FCP XML, OTIO or AAF",
+      description: "Export a sequence as Final Cut Pro XML (for DaVinci Resolve, Final Cut), OpenTimelineIO, or AAF (Avid, Pro Tools; Premiere 26.3+). The file is checked on disk.",
+      inputSchema: {
+        sequence,
+        format: z.enum(["fcpxml", "otio", "aaf"]),
+        path: absPath.describe("Output file (.xml, .otio or .aaf)."),
+        handleFrames: z.number().int().min(0).optional().describe("AAF: handle length in frames."),
+        embedAudio: z.boolean().optional().describe("AAF: embed audio in the file."),
+      },
+      annotations: WRITE,
+    },
+    handle(async (args) => {
+      await ensureConnected(hub);
+      const before = fs.existsSync(args.path) ? fs.statSync(args.path).mtimeMs : 0;
+      const r = (await hub.call(APP, "exportInterchange", args, 300_000)) as Record<string, unknown>;
+      try { await waitForStableFile(args.path, 60_000); } catch { /* checked below */ }
+      const st = fs.existsSync(args.path) ? fs.statSync(args.path) : null;
+      const fresh = !!st && st.size > 0 && st.mtimeMs !== before;
+      return receipt({ ...r, applied: fresh ? [{ file: args.path, bytes: st!.size }] : [], failed: fresh ? [] : [{ file: args.path, problem: "no new file on disk after export" }] });
+    }),
+  );
+
+  server.registerTool(
+    "pr_media",
+    {
+      title: "Relink media and proxies",
+      description: "For a clip in the project: info (media path, offline, proxy), relink to another file (fixes offline media), attach a proxy (or full-res media with hiRes), or refresh media. Relinking and proxies can't be undone in Premiere; the previous path is returned.",
+      inputSchema: {
+        itemId: z.string(),
+        op: z.enum(["info", "relink", "proxy", "refresh"]),
+        path: absPath.optional().describe("relink / proxy: the new file."),
+        hiRes: z.boolean().optional().describe("proxy: attach `path` as the full-resolution media instead."),
+        force: z.boolean().optional().describe("relink: skip Premiere's compatibility check (e.g. different frame rate)."),
+      },
+      annotations: { ...WRITE, destructiveHint: true },
+    },
+    handle(async (args) => {
+      if ((args.op === "relink" || args.op === "proxy") && !args.path) throw new Error(`op "${args.op}" needs path.`);
+      if (args.path && !fs.existsSync(args.path)) throw new Error(`No file at ${args.path}.`);
+      return args.op === "info" ? call("media", args) : write("media", args);
+    }),
   );
 
   // ------------------------------------------------ effects, audio, graphics, export

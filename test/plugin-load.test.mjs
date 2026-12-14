@@ -32,3 +32,34 @@ test("photoshop plugin loads and registers its commands", () => {
   assert.ok(setup && setup.panels, "entrypoints.setup was called with panels");
   for (const c of ["status", "documentInfo", "addLayer", "setLayer", "preview", "installUpdate"]) assert.ok(globalThis.__pscmds.includes(c), `command ${c} registered`);
 });
+
+test("plugin version constants match their manifests", () => {
+  for (const app of ["premiere", "photoshop"]) {
+    const code = readFileSync(new URL(`../plugins/${app}/main.js`, import.meta.url), "utf8");
+    const manifest = JSON.parse(readFileSync(new URL(`../plugins/${app}/manifest.json`, import.meta.url), "utf8"));
+    const m = /const PLUGIN_VERSION = "([^"]+)"/.exec(code);
+    assert.equal(m && m[1], manifest.version, `${app}: PLUGIN_VERSION vs manifest.json`);
+  }
+});
+
+test("premiere XMP field read and write", () => {
+  const code = readFileSync(new URL("../plugins/premiere/main.js", import.meta.url), "utf8");
+  const stubs = { premierepro: { Constants: {} }, uxp: { entrypoints: { setup() {} }, storage: { localFileSystem: {} }, host: { version: "27.0.0" } } };
+  const req = (name) => { if (name in stubs) return stubs[name]; throw new Error("no module " + name); };
+  const document = { getElementById: () => ({ textContent: "", className: "", style: {} }) };
+  const { xmpSet, xmpField } = new Function("require", "document", "WebSocket", "setTimeout", code + "\n;return { xmpSet, xmpField };")(req, document, function () {}, () => 0);
+  const xmp = '<x:xmpmeta><rdf:RDF><rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:xmpDM="http://ns.adobe.com/xmp/1.0/DynamicMedia/" xmpDM:scene="1">' +
+    "<dc:description><rdf:Alt><rdf:li xml:lang=\"x-default\">old</rdf:li></rdf:Alt></dc:description><xmpDM:logComment>note</xmpDM:logComment></rdf:Description></rdf:RDF></x:xmpmeta>";
+  assert.equal(xmpField(xmp, "dc:description"), "old");
+  assert.equal(xmpField(xmp, "xmpDM:scene"), "1");
+  let x = xmpSet(xmp, "dc:description", "New & <better>");
+  assert.equal(xmpField(x, "dc:description"), "New & <better>");
+  assert.match(x, /<rdf:li xml:lang="x-default">New &amp; &lt;better&gt;<\/rdf:li>/);
+  x = xmpSet(x, "xmpDM:logComment", "best take");
+  assert.equal(xmpField(x, "xmpDM:logComment"), "best take");
+  x = xmpSet(x, "xmpDM:scene", "4");
+  assert.equal(xmpField(x, "xmpDM:scene"), "4");
+  x = xmpSet(x, "xmpDM:shotName", "A");
+  assert.equal(xmpField(x, "xmpDM:shotName"), "A");
+  assert.equal(xmpSet(x, "foo:bar", "1"), null, "undeclared namespace is refused");
+});

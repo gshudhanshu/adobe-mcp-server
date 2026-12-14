@@ -6,7 +6,7 @@
 const ppro = require("premierepro");
 const uxp = require("uxp");
 
-const PLUGIN_VERSION = "0.3.1";
+const PLUGIN_VERSION = "0.5.1";
 const DEFAULT_PORT = 47653;
 const C = ppro.Constants || {};
 
@@ -1303,6 +1303,282 @@ Object.assign(COMMANDS, {
     });
     const offset = args.offset || 0, limit = args.limit || 200;
     return { itemId: args.itemId, hasTranscript: true, language: data.language, total: segs.length, nextOffset: offset + limit < segs.length ? offset + limit : undefined, segments: segs.slice(offset, offset + limit), keys: segs.length ? undefined : Object.keys(data).slice(0, 20) };
+  },
+});
+
+// ============================================================ organizing, interchange, media
+// Bins, track mute, marker edits, sub-sequences, XMP metadata, FCP XML / OTIO / AAF export,
+// relink and proxies. All through the official UXP API; each write is read back.
+
+async function binByRef(p, ref) {
+  const root = await p.getRootItem();
+  if (ref === undefined || ref === null || ref === "" || ref === "/") return root;
+  const types = C.ProjectItemType || {};
+  // By id
+  let hit = null;
+  await walkItems(root, (it) => { if (it.getId() === ref && it.type === types.BIN) { hit = it; return false; } });
+  if (hit) return ppro.FolderItem.cast(hit);
+  // By path "/A/B" or a plain name at the top level
+  let folder = root;
+  for (const part of String(ref).split("/").filter(Boolean)) {
+    const kids = await folder.getItems();
+    const next = kids.find((k) => k.type === types.BIN && k.name === part);
+    if (!next) throw fail("No bin \"" + ref + "\".", "Give a bin id from pr_project_overview, or a path like /Footage/Day 1.");
+    folder = ppro.FolderItem.cast(next);
+  }
+  return folder;
+}
+
+// The bin (FolderItem) that holds an item; move/remove actions are created on it.
+async function parentFolderOf(p, id) {
+  const types = C.ProjectItemType || {};
+  async function walk(folder) {
+    for (const it of await folder.getItems()) {
+      if (it.getId() === id) return folder;
+      if (it.type === types.BIN) { const r = await walk(ppro.FolderItem.cast(it)); if (r) return r; }
+    }
+    return null;
+  }
+  return walk(await p.getRootItem());
+}
+
+async function parentPathOf(p, id) {
+  const types = C.ProjectItemType || {};
+  let found = null;
+  async function walk(folder, path) {
+    for (const it of await folder.getItems()) {
+      if (it.getId() === id) { found = path || "/"; return true; }
+      if (it.type === types.BIN) { const sub = ppro.FolderItem.cast(it); if (await walk(sub, (path || "") + "/" + it.name)) return true; }
+    }
+    return false;
+  }
+  await walk(await p.getRootItem(), "");
+  return found;
+}
+
+function xmpField(xmp, key) {
+  const esc = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  let m = new RegExp("<" + esc + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + esc + ">").exec(xmp);
+  if (m) {
+    const li = /<rdf:li[^>]*>([\s\S]*?)<\/rdf:li>/.exec(m[1]);
+    return xmlDecode((li ? li[1] : m[1]).trim());
+  }
+  m = new RegExp("\\s" + esc + "=\"([^\"]*)\"").exec(xmp);
+  return m ? xmlDecode(m[1]) : null;
+}
+function xmlEncode(v) { return String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+function xmlDecode(v) { return String(v).replace(/&quot;/g, "\"").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&"); }
+
+// Set one prefixed field ("dc:description", "xmpDM:logComment") in an XMP packet.
+// Returns the new packet, or null when the prefix's namespace is not declared in it.
+function xmpSet(xmp, key, value) {
+  const esc = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const v = xmlEncode(value);
+  const el = new RegExp("(<" + esc + "(?:\\s[^>]*)?>)([\\s\\S]*?)(</" + esc + ">)");
+  const m = el.exec(xmp);
+  if (m) {
+    const inner = /<rdf:li([^>]*)>[\s\S]*?<\/rdf:li>/.test(m[2]) ? m[2].replace(/(<rdf:li[^>]*>)[\s\S]*?(<\/rdf:li>)/, "$1" + v + "$2") : v;
+    return xmp.replace(el, "$1" + inner + "$3");
+  }
+  const attr = new RegExp("(\\s" + esc + "=\")[^\"]*(\")");
+  if (attr.test(xmp)) return xmp.replace(attr, "$1" + v + "$2");
+  const prefix = key.split(":")[0];
+  if (!new RegExp("xmlns:" + prefix + "=").test(xmp)) return null;
+  // Add it as an attribute of the rdf:Description that declares the namespace.
+  const desc = new RegExp("(<rdf:Description\\b[^>]*xmlns:" + prefix + "=\"[^\"]*\"[^>]*?)(/?>)");
+  if (!desc.test(xmp)) return null;
+  return xmp.replace(desc, "$1 " + key + "=\"" + v + "\"$2");
+}
+
+Object.assign(COMMANDS, {
+  async bins(args) {
+    const p = await project();
+    const out = { applied: [], failed: [] };
+    if (args.op === "create") {
+      const parent = await binByRef(p, args.parent);
+      const before = new Set((await parent.getItems()).map((i) => i.getId()));
+      transact(p, "Create bin", (ca) => ca.addAction(parent.createBinAction(args.name, !!args.makeUnique)));
+      const created = (await parent.getItems()).filter((i) => !before.has(i.getId()));
+      if (!created.length) throw fail("Premiere did not create the bin.", "A bin with that name may already exist there; pass makeUnique: true.");
+      out.applied.push({ op: "create", id: created[0].getId(), name: created[0].name, parent: await parentPathOf(p, created[0].getId()) });
+      return out;
+    }
+    if (args.op === "rename") {
+      const [item] = await itemsById(p, [args.itemId]);
+      transact(p, "Rename item", (ca) => ca.addAction(item.createSetNameAction(args.name)));
+      const [after] = await itemsById(p, [args.itemId]);
+      (after.name === args.name ? out.applied : out.failed).push({ op: "rename", id: args.itemId, name: after.name, requested: args.name });
+      return out;
+    }
+    if (args.op === "move") {
+      const target = await binByRef(p, args.bin);
+      const items = await itemsById(p, args.itemIds || []);
+      const parents = [];
+      for (const it of items) parents.push(await parentFolderOf(p, it.getId()));
+      transact(p, "Move items", (ca) => { items.forEach((it, i) => ca.addAction((parents[i] || target).createMoveItemAction(it, target))); });
+      const targetIds = new Set((await target.getItems()).map((i) => i.getId()));
+      for (const it of items) (targetIds.has(it.getId()) ? out.applied : out.failed).push({ op: "move", id: it.getId(), name: it.name, bin: await parentPathOf(p, it.getId()) });
+      return out;
+    }
+    if (args.op === "delete") {
+      const items = await itemsById(p, args.itemIds || []);
+      const root = await p.getRootItem();
+      // createRemoveItemAction lives on the item's parent bin.
+      const parents = [];
+      for (const it of items) parents.push(await parentFolderOf(p, it.getId()));
+      transact(p, "Remove items", (ca) => { items.forEach((it, i) => ca.addAction((parents[i] || root).createRemoveItemAction(it))); });
+      const still = new Set();
+      await walkItems(root, (it) => { still.add(it.getId()); });
+      for (const it of items) (still.has(it.getId()) ? out.failed : out.applied).push({ op: "delete", id: it.getId(), name: it.name });
+      return out;
+    }
+    throw fail("Unknown op \"" + args.op + "\".");
+  },
+
+  async tracks(args) {
+    const p = await project();
+    const { seq } = await findSequence(p, args.sequence);
+    const out = { applied: [], failed: [] };
+    for (const ref of args.tracks || []) {
+      const t = parseTrack(ref);
+      const tr = await trackOf(seq, t);
+      if (args.mute !== undefined) {
+        await tr.setMute(!!args.mute);
+        const now = await safe(() => tr.isMuted(), null);
+        (now === !!args.mute ? out.applied : out.failed).push({ track: t.label, muted: now });
+      }
+      if (args.name !== undefined) {
+        transact(p, "Rename track", (ca) => ca.addAction(tr.createSetNameAction(args.name)));
+        const again = await trackOf(seq, t);
+        (again.name === args.name ? out.applied : out.failed).push({ track: t.label, name: again.name, requested: args.name });
+      }
+    }
+    return out;
+  },
+
+  async editMarkers(args) {
+    const p = await project();
+    const { seq } = await findSequence(p, args.sequence);
+    const g = await grid(seq);
+    const markers = await ppro.Markers.getMarkers(seq);
+    const types = { comment: ppro.Marker.MARKER_TYPE_COMMENT, chapter: ppro.Marker.MARKER_TYPE_CHAPTER, weblink: ppro.Marker.MARKER_TYPE_WEBLINK, segmentation: ppro.Marker.MARKER_TYPE_SEGMENTATION };
+    const out = { applied: [], failed: [] };
+    for (const e of args.edits || []) {
+      const at = (t) => markers.getMarkers().find((mk) => framesEqual(g, secs(mk.getStart()), tick(g, t).seconds));
+      const mk = at(e.time);
+      if (!mk) { out.failed.push({ time: e.time, problem: "no marker at this time" }); continue; }
+      transact(p, "Edit marker", (ca) => {
+        if (e.name !== undefined) ca.addAction(mk.createSetNameAction(e.name));
+        if (e.comment !== undefined) ca.addAction(mk.createSetCommentsAction(e.comment));
+        if (e.color !== undefined) ca.addAction(mk.createSetColorByIndexAction(e.color));
+        if (e.duration !== undefined) ca.addAction(mk.createSetDurationAction(ppro.TickTime.createWithSeconds(e.duration)));
+        if (e.type !== undefined) ca.addAction(mk.createSetTypeAction(types[e.type]));
+        if (e.moveTo !== undefined) ca.addAction(markers.createMoveMarkerAction(mk, tick(g, e.moveTo)));
+      });
+      const now = at(e.moveTo !== undefined ? e.moveTo : e.time);
+      if (!now) { out.failed.push({ time: e.time, problem: "marker not found after the edit" }); continue; }
+      const got = { name: safe0(() => now.getName()), comment: safe0(() => now.getComments()), color: safe0(() => now.getColorIndex()), duration: secs(safe0(() => now.getDuration())), type: safe0(() => now.getType()) };
+      const bad = [];
+      if (e.name !== undefined && got.name !== e.name) bad.push("name");
+      if (e.comment !== undefined && got.comment !== e.comment) bad.push("comment");
+      if (e.color !== undefined && got.color !== e.color) bad.push("color");
+      if (e.duration !== undefined && !framesEqual(g, got.duration, e.duration)) bad.push("duration");
+      if (e.type !== undefined && got.type !== types[e.type]) bad.push("type");
+      (bad.length ? out.failed : out.applied).push({ time: e.moveTo !== undefined ? e.moveTo : e.time, ...got, ...(bad.length ? { mismatched: bad } : {}) });
+    }
+    return out;
+  },
+
+  async subsequence(args) {
+    const p = await project();
+    const { seq, active } = await findSequence(p, args.sequence);
+    const inPt = mark(await safe(() => seq.getInPoint(), null)), outPt = mark(await safe(() => seq.getOutPoint(), null));
+    if (inPt === null || outPt === null) throw fail("Set the sequence's in and out points first.", "Use pr_set_in_out (or mark them in Premiere), then try again.");
+    const before = new Set((await p.getSequences()).map((s) => s.guid.toString()));
+    const sub = await seq.createSubsequence(args.ignoreTrackTargeting !== false);
+    const created = sub || (await p.getSequences()).find((s) => !before.has(s.guid.toString()));
+    if (!created) throw fail("Premiere did not create a sub-sequence.");
+    if (args.name) transact(p, "Rename sequence", (ca) => ca.addAction(created.createSetNameAction(args.name)));
+    return { applied: [{ id: created.guid.toString(), name: created.name, from: { id: seq.guid.toString(), name: seq.name, inPoint: inPt, outPoint: outPt }, usedActiveSequence: active || undefined }], failed: args.name && created.name !== args.name ? [{ field: "name", requested: args.name, actual: created.name }] : [] };
+  },
+
+  async metadata(args) {
+    const p = await project();
+    const [item] = await itemsById(p, [args.itemId]);
+    const read = () => ppro.Metadata.getXMPMetadata(item);
+    let xmp = String(await read());
+    if (!args.set) {
+      const out = { itemId: args.itemId, name: item.name };
+      if (args.fields) { out.fields = {}; for (const f of args.fields) out.fields[f] = xmpField(xmp, f); }
+      else out.xmp = xmp.length > 20000 ? xmp.slice(0, 20000) + "…" : xmp;
+      return out;
+    }
+    const out = { applied: [], failed: [] };
+    let next = xmp;
+    for (const key of Object.keys(args.set)) {
+      const r = xmpSet(next, key, args.set[key]);
+      if (r === null) out.failed.push({ field: key, problem: "its namespace (" + key.split(":")[0] + ") is not declared in this item's XMP" });
+      else next = r;
+    }
+    if (next !== xmp) transact(p, "Set metadata", (ca) => ca.addAction(ppro.Metadata.createSetXMPMetadataAction(item, next)));
+    xmp = String(await read());
+    for (const key of Object.keys(args.set)) {
+      if (out.failed.some((f) => f.field === key)) continue;
+      const got = xmpField(xmp, key);
+      (got === String(args.set[key]) ? out.applied : out.failed).push({ field: key, value: got, ...(got === String(args.set[key]) ? {} : { requested: args.set[key] }) });
+    }
+    return out;
+  },
+
+  async exportInterchange(args) {
+    const p = await project();
+    const { seq, active } = await findSequence(p, args.sequence);
+    const PC = ppro.ProjectConverter;
+    if (!PC) throw fail("This Premiere version has no interchange export in its plugin API.", "Update Premiere Pro (FCP XML and OTIO need 25.x or newer, AAF 26.3).");
+    let okay;
+    if (args.format === "fcpxml") okay = await PC.exportAsFinalCutProXML(seq, args.path, true);
+    else if (args.format === "otio") okay = await PC.exportAsOpenTimelineIO(seq, args.path, true);
+    else {
+      if (typeof PC.exportAAF !== "function") throw fail("AAF export needs Premiere Pro 26.3 or newer.");
+      let opts;
+      try { opts = new ppro.AAFExportOptions(); if (args.handleFrames !== undefined) opts = opts.setHandleFrames(args.handleFrames); if (args.embedAudio !== undefined) opts = opts.setEmbedAudio(args.embedAudio); } catch (e) { opts = undefined; }
+      okay = await PC.exportAAF(seq, args.path, opts);
+    }
+    if (!okay) throw fail("Premiere could not export " + args.format + ".", "Check that the folder exists and the file is not open elsewhere.");
+    return { sequence: { id: seq.guid.toString(), name: seq.name }, usedActiveSequence: active || undefined, format: args.format, path: args.path };
+  },
+
+  async media(args) {
+    const p = await project();
+    const [item] = await itemsById(p, [args.itemId]);
+    const clip = ppro.ClipProjectItem.cast(item);
+    if (!clip) throw fail("That project item is not a clip.");
+    const state = async () => ({
+      itemId: args.itemId, name: item.name,
+      path: cleanPath(await safe(() => clip.getMediaFilePath(), null)),
+      offline: await safe(() => clip.isOffline(), null),
+      proxy: (await safe(() => clip.hasProxy(), false)) ? cleanPath(await safe(() => clip.getProxyPath(), null)) : null,
+    });
+    const before = await state();
+    if (args.op === "info") return before;
+    const out = { before, applied: [], failed: [] };
+    if (args.op === "relink") {
+      if (!(await safe(() => clip.canChangeMediaPath(), true))) throw fail("Premiere can't change the media path of this item.", "Sequences, graphics and synthetic media can't be relinked.");
+      const okay = await clip.changeMediaFilePath(args.path, !!args.force);
+      const after = await state();
+      (okay && sameFile(after.path || "", args.path) ? out.applied : out.failed).push({ op: "relink", path: after.path, offline: after.offline, ...(okay ? {} : { problem: "Premiere refused it; pass force: true to skip its compatibility check" }) });
+    } else if (args.op === "proxy") {
+      if (!(await safe(() => clip.canProxy(), true))) throw fail("This item can't have a proxy.");
+      const okay = await clip.attachProxy(args.path, !!args.hiRes);
+      const after = await state();
+      (okay && (args.hiRes || (after.proxy && sameFile(after.proxy, args.path))) ? out.applied : out.failed).push({ op: args.hiRes ? "attachHiRes" : "attachProxy", proxy: after.proxy, path: after.path });
+    } else if (args.op === "refresh") {
+      const okay = await clip.refreshMedia();
+      const after = await state();
+      (okay ? out.applied : out.failed).push({ op: "refresh", offline: after.offline });
+    } else throw fail("Unknown op \"" + args.op + "\".");
+    out.note = "Relinking and proxies are not undoable in Premiere. The previous path is in `before`.";
+    return out;
   },
 });
 

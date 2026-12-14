@@ -89,10 +89,14 @@ export class ActivityLog {
   }
 
   private write() {
+    const text = JSON.stringify(this.snapshot());
     try {
       const tmp = `${this.file}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(this.snapshot()), "utf8");
+      fs.writeFileSync(tmp, text, "utf8");
       fs.renameSync(tmp, this.file);
-    } catch { /* a status file must never break a tool */ }
+    } catch {
+      // Windows can refuse the rename while a reader (a panel, antivirus) has the file open.
+      try { fs.writeFileSync(this.file, text, "utf8"); } catch { /* a status file must never break a tool */ }
+    }
   }
 }
