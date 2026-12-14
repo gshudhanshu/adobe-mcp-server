@@ -1,0 +1,29 @@
+name: Bug report
+description: A tool failed, gave a wrong result, or the setup didn't work.
+labels: [bug]
+body:
+  - type: dropdown
+    id: app
+    attributes:
+      label: App
+      options: [After Effects, Premiere Pro, Photoshop, Setup / install, Other]
+    validations: { required: true }
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Adobe app version, adobe-mcp-server version (`--version`), OS, and AI app (Claude Desktop, Cursor, …).
+      placeholder: After Effects 27.0, adobe-mcp 0.3.1, Windows 11, Claude Desktop
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The tool you called (or what you asked the AI), what you expected, and what you got. Paste the tool result if you can; the `outcome` field helps.
+    validations: { required: true }
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Doctor output
+      description: Output of `npx -y github:gshudhanshu/adobe-mcp-server doctor` (remove anything private).
+      render: text

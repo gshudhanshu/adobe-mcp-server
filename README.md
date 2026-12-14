@@ -300,6 +300,10 @@ node test/live/client.mjs '[["ae_status"]]'          # call tools against a runn
 node test/live/client.mjs "$(cat test/live/batch1.json)"  # live write tests (use a blank project)
 ```
 
+## Contributing
+
+Contributions are welcome: bug reports, live-test results on your setup (macOS especially), new tools, and coverage findings. Start with [CONTRIBUTING.md](CONTRIBUTING.md); items marked 🧩 in [COVERAGE.md](COVERAGE.md) make good first pull requests. Report security issues privately ([SECURITY.md](SECURITY.md)).
+
 ## Configuration
 
 | Variable | Purpose |

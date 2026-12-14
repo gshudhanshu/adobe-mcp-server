@@ -1,0 +1,27 @@
+name: Feature or coverage request
+description: Something you want the AI to be able to do in an Adobe app.
+labels: [enhancement]
+body:
+  - type: dropdown
+    id: app
+    attributes:
+      label: App
+      options: [After Effects, Premiere Pro, Photoshop, Illustrator, InDesign, Other]
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes:
+      label: What you want to do
+      description: The task in your own words, and how you do it by hand in the app today.
+    validations: { required: true }
+  - type: textarea
+    id: api
+    attributes:
+      label: How it could work (optional)
+      description: Scripting API, menu command ID, or another project that already does it.
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Contributing
+      options:
+        - label: I'd like to work on this myself.
