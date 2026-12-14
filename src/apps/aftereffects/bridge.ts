@@ -271,7 +271,7 @@ __f.encoding = "UTF-8";
 __f.open("w");
 __f.write(AEMCP.stringify(__res));
 __f.close();
-__f.rename(${jsxLiteral(path.basename(resultFile))});
+__f.rename(${jsxLiteral(resultFile.split(/[\\/]/).pop())});
 })();
 `;
 }
