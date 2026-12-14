@@ -14,6 +14,7 @@ var AEMCP_OPS = (function (A) {
             appVersion: app.version,
             buildName: app.buildName,
             language: String(app.isoLanguage),
+            namesTip: String(app.isoLanguage).indexOf("en") === 0 ? undefined : "After Effects is not in English: property and effect names are localized. Prefer matchNames (shown by ae_layer_info / ae_list_effects), e.g. \"ADBE Transform Group/ADBE Position\".",
             projectPath: p.file ? p.file.fsName : null,
             projectName: p.file ? p.file.name : "Untitled Project",
             numItems: p.numItems,
@@ -26,7 +27,13 @@ var AEMCP_OPS = (function (A) {
     O.projectOverview = function (args) {
         var p = app.project, out = { comps: [], footage: [], folders: [] };
         var include = args.include || "comps";
+        var offset = args.offset || 0, limit = args.limit || 200, seen = 0, more = false;
         for (var i = 1; i <= p.numItems; i++) {
+            var it0 = p.item(i), t0 = A.itemType(it0);
+            if (include !== "all" && t0 !== "comp") continue;
+            seen++;
+            if (seen <= offset) continue;
+            if (seen > offset + limit) { more = true; continue; }
             var it = p.item(i), t = A.itemType(it);
             var parent = it.parentFolder && it.parentFolder !== p.rootFolder ? it.parentFolder.name : null;
             if (t === "comp") {
@@ -43,7 +50,8 @@ var AEMCP_OPS = (function (A) {
                 out.footage.push(f);
             }
         }
-        out.counts = { comps: out.comps.length, items: p.numItems };
+        out.counts = { matching: seen, returned: out.comps.length + out.footage.length + out.folders.length, items: p.numItems };
+        if (more) out.nextOffset = offset + limit;
         return out;
     };
 
@@ -52,7 +60,10 @@ var AEMCP_OPS = (function (A) {
         var info = A.compSummary(c);
         info.time = round(c.time);
         info.layers = [];
-        for (var i = 1; i <= c.numLayers; i++) info.layers.push(A.layerSummary(c.layer(i)));
+        var offset = args.offset || 0, limit = args.limit || 100;
+        var last = Math.min(c.numLayers, offset + limit);
+        for (var i = offset + 1; i <= last; i++) info.layers.push(A.layerSummary(c.layer(i), !!args.brief));
+        if (last < c.numLayers) info.nextOffset = last;
         var sel = c.selectedLayers;
         if (sel.length) { info.selected = []; for (var j = 0; j < sel.length; j++) info.selected.push(sel[j].index); }
         var mk = c.markerProperty;
@@ -117,7 +128,13 @@ var AEMCP_OPS = (function (A) {
         if (s.time !== undefined) c.time = s.time;
         if (s.motionBlur !== undefined) c.motionBlur = s.motionBlur;
         if (s.open) c.openInViewer();
-        return A.compSummary(c);
+        var out = A.compSummary(c), mism = [];
+        var checks = { width: c.width, height: c.height, duration: c.duration, frameRate: c.frameRate, time: c.time };
+        for (var k in checks) if (s[k] !== undefined && !A.same(s[k], checks[k])) mism.push({ setting: k, requested: s[k], actual: round(checks[k]) });
+        if (s.name !== undefined && c.name !== s.name) mism.push({ setting: "name", requested: s.name, actual: c.name });
+        if (mism.length) out.mismatches = mism;
+        out.time = round(c.time);
+        return out;
     };
 
     // ------------------------------------------------------------ layers
@@ -234,7 +251,12 @@ var AEMCP_OPS = (function (A) {
                 if (p.numKeys > 0 && !args.overrideKeyframes) A.fail("\"" + path + "\" has keyframes; setting a static value would be ignored.", "Use ae_keyframes, or pass overrideKeyframes: true to remove them first.");
                 if (p.numKeys > 0) while (p.numKeys > 0) p.removeKey(1);
                 p.setValue(A.toPropValue(p, props[path]));
-                report.applied.push({ property: path, value: A.readValue(p.value) });
+                var got = A.readValue(p.value);
+                if (p.propertyValueType !== PropertyValueType.COLOR && !A.same(props[path], got)) {
+                    report.mismatches = report.mismatches || [];
+                    report.mismatches.push({ property: path, requested: props[path], actual: got, note: "After Effects stored a different value (clamped or out of range?)." });
+                }
+                report.applied.push({ property: path, value: got });
             } catch (e) {
                 report.failed.push({ property: path, error: String(e.message || e), hint: e.hint });
             }
@@ -278,7 +300,17 @@ var AEMCP_OPS = (function (A) {
             }
         }
         for (var j = 1; j <= p.numKeys; j++) done.push({ time: round(p.keyTime(j)), value: A.readValue(p.keyValue(j)) });
-        return { layer: l.name, property: p.name, numKeys: p.numKeys, keyframes: done };
+        var mism = [];
+        for (var m = 0; m < kfs.length; m++) {
+            var ki = p.numKeys ? p.nearestKeyIndex(kfs[m].time) : 0;
+            if (!ki || Math.abs(p.keyTime(ki) - kfs[m].time) > 0.5 / c.frameRate) { mism.push({ time: kfs[m].time, problem: "no keyframe at this time" }); continue; }
+            var kv = A.readValue(p.keyValue(ki));
+            if (p.propertyValueType !== PropertyValueType.COLOR && !A.same(kfs[m].value, kv)) mism.push({ time: kfs[m].time, requested: kfs[m].value, actual: kv });
+        }
+        var res = { layer: l.name, property: p.name, numKeys: p.numKeys, keyframes: done };
+        if (mism.length) res.mismatches = mism;
+        if (p.numKeys > 60) { res.keyframes = done.slice(0, 60); res.keyframesTruncated = p.numKeys; }
+        return res;
     };
 
     O.setExpression = function (args) {
@@ -298,13 +330,16 @@ var AEMCP_OPS = (function (A) {
     O.addMarkers = function (args) {
         var c = A.findComp(args.comp);
         var target = args.layer !== undefined ? A.findLayer(c, args.layer).property("ADBE Marker") : c.markerProperty;
-        var list = args.markers;
+        var list = args.markers, before = target.numKeys;
         for (var i = 0; i < list.length; i++) {
             var m = new MarkerValue(list[i].comment || "");
             if (list[i].duration) m.duration = list[i].duration;
             target.setValueAtTime(list[i].time, m);
         }
-        return { numMarkers: target.numKeys };
+        var out = { numMarkers: target.numKeys, added: target.numKeys - before };
+        // Two markers at the same time replace each other: say so instead of claiming all were added.
+        if (out.added < list.length) out.mismatches = [{ problem: (list.length - out.added) + " marker(s) replaced an existing marker at the same time" }];
+        return out;
     };
 
     // ------------------------------------------------------------ effects
@@ -331,10 +366,14 @@ var AEMCP_OPS = (function (A) {
         for (var key in s) {
             if (!s.hasOwnProperty(key)) continue;
             try {
-                var p = parade.property(fxIndex).property(key);
-                if (!p) A.fail("No parameter \"" + key + "\".");
+                var p = A.findProperty(parade.property(fxIndex), key);
                 p.setValue(A.toPropValue(p, s[key]));
-                report.applied.push({ parameter: key, value: A.readValue(p.value) });
+                var pv = A.readValue(p.value);
+                if (p.propertyValueType !== PropertyValueType.COLOR && !A.same(s[key], pv)) {
+                    report.mismatches = report.mismatches || [];
+                    report.mismatches.push({ parameter: key, requested: s[key], actual: pv });
+                }
+                report.applied.push({ parameter: key, value: pv });
             } catch (e) {
                 report.failed.push({ parameter: key, error: String(e.message || e) });
             }
@@ -402,7 +441,9 @@ var AEMCP_OPS = (function (A) {
         if (args.path) app.project.save(new File(args.path));
         else if (app.project.file) app.project.save();
         else A.fail("The project has never been saved.", "Pass `path` to choose where to save it.");
-        return { saved: app.project.file ? app.project.file.fsName : null };
+        var pf = app.project.file;
+        if (!pf || !pf.exists) A.fail("After Effects reported no error, but the project file is not on disk.");
+        return { saved: pf.fsName, bytes: pf.length, modified: String(pf.modified) };
     };
 
     O.saveFrame = function (args) {
@@ -446,7 +487,11 @@ var AEMCP_OPS = (function (A) {
             rq.render();
             for (var j = 0; j < parked.length; j++) rq.item(parked[j]).render = true;
             out.status = A.enumName(RQItemStatus, item.status);
-            out.rendered = true;
+            var of = item.outputModule(1).file;
+            out.outputPath = of ? of.fsName : out.outputPath;
+            out.fileExists = !!(of && of.exists);
+            out.rendered = out.status === "done" && out.fileExists;
+            if (!out.rendered) out.mismatches = [{ problem: "Render finished with status \"" + out.status + "\"" + (out.fileExists ? "" : " and no output file was found") + "." }];
         }
         return out;
     };

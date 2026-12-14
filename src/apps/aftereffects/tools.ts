@@ -5,7 +5,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { shrinkImage } from "../../core/image.js";
 import { dismissDialogs, getDialogs } from "./dialogs.js";
-import { handle, ok } from "../../core/respond.js";
+import { handle, ok, receipt } from "../../core/respond.js";
 import { checkForUpdate } from "../../core/update.js";
 
 declare const __VERSION__: string;
@@ -57,6 +57,11 @@ export function registerAfterEffectsTools(server: McpServer, bridge = new AfterE
   const call = async (op: string, args: Record<string, unknown>, undo?: string, timeoutMs?: number) => {
     const res = await bridge.call(op, args, { undo, timeoutMs });
     return ok(res.value);
+  };
+  /** Writes: the result carries an outcome (verified / partial / not_applied) from AE's readback. */
+  const write = async (op: string, args: Record<string, unknown>, undo?: string, timeoutMs?: number) => {
+    const res = await bridge.call(op, args, { undo, timeoutMs, label: op });
+    return receipt(res.value);
   };
 
   // ------------------------------------------------------------- status
@@ -115,6 +120,8 @@ export function registerAfterEffectsTools(server: McpServer, bridge = new AfterE
       description: "List compositions (and optionally footage and folders) in the open project with ids, sizes, durations and frame rates.",
       inputSchema: {
         include: z.enum(["comps", "all"]).default("comps").describe("\"all\" also lists footage, solids and folders."),
+        offset: z.number().int().min(0).default(0).describe("Skip this many items (use nextOffset from the previous page)."),
+        limit: z.number().int().min(1).max(1000).default(200),
       },
       annotations: READ,
     },
@@ -125,8 +132,14 @@ export function registerAfterEffectsTools(server: McpServer, bridge = new AfterE
     "ae_comp_info",
     {
       title: "Composition info",
-      description: "Get a composition's settings, its layers (index, id, type, timing, parent, effects, text) and markers.",
-      inputSchema: { comp },
+      description:
+        "Get a composition's settings, its layers (index, id, type, timing, parent, effects, text) and markers. Large comps come in pages: pass nextOffset back as offset. Use brief for a compact layer list.",
+      inputSchema: {
+        comp,
+        offset: z.number().int().min(0).default(0).describe("Skip this many layers."),
+        limit: z.number().int().min(1).max(500).default(100).describe("Layers per page."),
+        brief: z.boolean().default(false).describe("Only index, id, name, type, in/out and enabled per layer."),
+      },
       annotations: READ,
     },
     handle(async (args) => call("compInfo", args)),
@@ -183,7 +196,7 @@ export function registerAfterEffectsTools(server: McpServer, bridge = new AfterE
       },
       annotations: WRITE,
     },
-    handle(async (args) => call("createComp", args, `MCP: Create comp ${args.name}`)),
+    handle(async (args) => write("createComp", args, `MCP: Create comp ${args.name}`)),
   );
 
   server.registerTool(
@@ -208,7 +221,7 @@ export function registerAfterEffectsTools(server: McpServer, bridge = new AfterE
       },
       annotations: WRITE,
     },
-    handle(async (args) => call("setComp", args, "MCP: Composition settings")),
+    handle(async (args) => write("setComp", args, "MCP: Composition settings")),
   );
 
   // --------------------------------------------------------------- layers
@@ -253,7 +266,7 @@ export function registerAfterEffectsTools(server: McpServer, bridge = new AfterE
       },
       annotations: WRITE,
     },
-    handle(async (args) => call("addLayer", args, `MCP: Add ${args.type} layer`)),
+    handle(async (args) => write("addLayer", args, `MCP: Add ${args.type} layer`)),
   );
 
   server.registerTool(
@@ -289,7 +302,7 @@ export function registerAfterEffectsTools(server: McpServer, bridge = new AfterE
       },
       annotations: WRITE,
     },
-    handle(async (args) => call("setLayer", args, "MCP: Set layer")),
+    handle(async (args) => write("setLayer", args, "MCP: Set layer")),
   );
 
   server.registerTool(
@@ -318,7 +331,7 @@ export function registerAfterEffectsTools(server: McpServer, bridge = new AfterE
       },
       annotations: WRITE,
     },
-    handle(async (args) => call("setKeyframes", args, `MCP: Keyframe ${args.property}`)),
+    handle(async (args) => write("setKeyframes", args, `MCP: Keyframe ${args.property}`)),
   );
 
   server.registerTool(
@@ -334,7 +347,7 @@ export function registerAfterEffectsTools(server: McpServer, bridge = new AfterE
       },
       annotations: WRITE,
     },
-    handle(async (args) => call("setExpression", args, `MCP: Expression on ${args.property}`)),
+    handle(async (args) => write("setExpression", args, `MCP: Expression on ${args.property}`)),
   );
 
   server.registerTool(
@@ -353,7 +366,7 @@ export function registerAfterEffectsTools(server: McpServer, bridge = new AfterE
       },
       annotations: WRITE,
     },
-    handle(async (args) => call("addEffect", args, `MCP: Add ${args.effect}`)),
+    handle(async (args) => write("addEffect", args, `MCP: Add ${args.effect}`)),
   );
 
   server.registerTool(
@@ -368,7 +381,7 @@ export function registerAfterEffectsTools(server: McpServer, bridge = new AfterE
       },
       annotations: WRITE,
     },
-    handle(async (args) => call("addMarkers", args, "MCP: Add markers")),
+    handle(async (args) => write("addMarkers", args, "MCP: Add markers")),
   );
 
   server.registerTool(
@@ -389,7 +402,7 @@ export function registerAfterEffectsTools(server: McpServer, bridge = new AfterE
       },
       annotations: DESTRUCTIVE,
     },
-    handle(async (args) => call("layerOps", args, `MCP: ${args.op}`)),
+    handle(async (args) => write("layerOps", args, `MCP: ${args.op}`)),
   );
 
   // --------------------------------------------------------------- project
@@ -405,7 +418,7 @@ export function registerAfterEffectsTools(server: McpServer, bridge = new AfterE
       },
       annotations: WRITE,
     },
-    handle(async (args) => call("importFiles", args, "MCP: Import")),
+    handle(async (args) => write("importFiles", args, "MCP: Import")),
   );
 
   server.registerTool(
@@ -455,7 +468,7 @@ export function registerAfterEffectsTools(server: McpServer, bridge = new AfterE
       },
       annotations: WRITE,
     },
-    handle(async (args) => call("render", args, undefined, args.renderNow ? 3_600_000 : 60_000)),
+    handle(async (args) => write("render", args, undefined, args.renderNow ? 3_600_000 : 60_000)),
   );
 
   server.registerTool(
@@ -466,7 +479,7 @@ export function registerAfterEffectsTools(server: McpServer, bridge = new AfterE
       inputSchema: { path: absPath.optional().describe("Absolute .aep path for Save As.") },
       annotations: WRITE,
     },
-    handle(async (args) => call("saveProject", args)),
+    handle(async (args) => write("saveProject", args)),
   );
 
   server.registerTool(

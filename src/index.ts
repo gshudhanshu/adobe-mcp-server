@@ -14,7 +14,10 @@ const VERSION = typeof __VERSION__ === "string" ? __VERSION__ : "dev";
 const INSTRUCTIONS = `Controls Adobe After Effects running on this computer.
 - Start with ae_status, then ae_project_overview / ae_comp_info to learn the project. Use ids from those results.
 - comp defaults to the active comp; layers can be referenced by index, name or { id } (ids survive reordering).
-- Every change is one undo step ("MCP: ..."); ae_undo reverts it. Write tools read values back: check "failed" in results.
+- Every change is one undo step ("MCP: ..."); ae_undo reverts it.
+- Write results carry "outcome": verified (read back and matches), partial (see "failed"/"mismatches"), not_applied (error, nothing confirmed) or unknown (AE never answered: inspect before retrying). Only report success for verified.
+- Large comps and projects come in pages: pass nextOffset back as offset.
+- If ae_status shows a non-English After Effects, use matchNames in property paths.
 - After visual changes, use ae_preview_frame to look at the result before saying it is done.
 - Prefer the specific tools; use ae_run_script (ExtendScript ES3) only for gaps.`;
 

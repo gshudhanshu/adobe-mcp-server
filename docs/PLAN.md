@@ -154,7 +154,7 @@ Target: about 35 tools, all tested live on Premiere 27.0. Tool names start with 
 
 | # | Milestone | Done when |
 |---|---|---|
-| M0 | **AE hardening** from these lessons | `ae_comp_info` paginated; receipts on AE writes; matchName-first lookups; schema CI test; npm publish |
+| M0 | **AE hardening** from these lessons | ✅ paging (`ae_comp_info`, `ae_project_overview`); outcome receipts on all AE writes; case-insensitive and matchName lookups + non-English tip; schema CI test. Live-tested on AE 27.0. npm publish waits on your npm account |
 | M1 | **Core hub + Premiere read-only** | Hub with token and multi-instance relay; UXP plugin connects; `pr_status`, `pr_project_overview`, `pr_list_sequences`, `pr_sequence_info` and `pr_preview_frame` verified live |
 | M2 | **Premiere editing** | Import, insert/overwrite, move, trim, remove/ripple, enable, markers: all verified live, including linked audio |
 | M3 | **Premiere effects, export, graphics** | Effects + keyframes, transitions, volume, MOGRT text, export with the file verified, transcript; `COVERAGE-premiere.md` |

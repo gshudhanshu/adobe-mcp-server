@@ -98,13 +98,27 @@ export class AfterEffectsBridge {
       const res = JSON.parse(raw.replace(/^\uFEFF/, "")) as {
         ok: boolean; result?: T; error?: { message: string; hint?: string; line?: number };
       };
-      if (!res.ok) throw new HostError(res.error?.message ?? "Unknown After Effects error", res.error?.hint, res.error?.line);
+      if (!res.ok) {
+        const he = new HostError(res.error?.message ?? "Unknown After Effects error", res.error?.hint, res.error?.line);
+        // The job stopped at an error; earlier steps of the same job may have applied.
+        if (opts.undo) {
+          he.outcome = "not_applied";
+          he.hint = (he.hint ? he.hint + " " : "") + `If part of it did apply, it is one undo step named "${opts.undo}"; check before retrying.`;
+        }
+        throw he;
+      }
       if (opts.waitForFile) await this.waitForOutput(opts.waitForFile, opts.waitForFileTimeoutMs ?? 60_000);
       this.log({ id, label: opts.label, transport, ms: Date.now() - started, ok: true });
       return { value: res.result as T, transport, ms: Date.now() - started };
     } catch (e) {
       let err = e;
-      if (e instanceof TimeoutError || e instanceof DialogBlockedError) {
+      if (e instanceof TimeoutError && fs.existsSync(startedFile)) {
+        err = new BridgeError(
+          `After Effects started this command but did not finish within ${Math.round(timeoutMs / 1000)}s. It may still be running (a long render or a dialog it opened) and finish later.`,
+          "Don't repeat it blindly: check the project with ae_comp_info / ae_logs or ae_dialogs first." + (opts.undo ? ` If it applied, it is one undo step named "${opts.undo}".` : ""),
+          opts.undo ? "unknown" : undefined,
+        );
+      } else if (e instanceof TimeoutError || e instanceof DialogBlockedError) {
         // AE may still run the job once it is free: tell the job to skip itself.
         try { fs.writeFileSync(cancelFile, "cancelled"); } catch { /* ignore */ }
         const dialog = e instanceof DialogBlockedError ? e.description : describeDialogs(await getDialogs());

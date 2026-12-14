@@ -162,13 +162,15 @@ var AEMCP = (function () {
         var p = walk(layer, segs);
         if (p) return p;
         // Shortcuts: bare transform names and bare effect names.
-        p = walk(layer.property("ADBE Transform Group"), segs);
+        var tg = child(layer, "ADBE Transform Group"), fx = child(layer, "ADBE Effect Parade");
+        p = walk(tg, segs);
         if (p) return p;
-        p = walk(layer.property("ADBE Effect Parade"), segs);
+        p = walk(fx, segs);
         if (p) return p;
-        if (segs[0] === "Effects") { p = walk(layer.property("ADBE Effect Parade"), segs.slice(1)); if (p) return p; }
+        if (String(segs[0]).toLowerCase() === "effects") { p = walk(fx, segs.slice(1)); if (p) return p; }
         fail("Property \"" + segs.join("/") + "\" not found on layer \"" + layer.name + "\".", "Use ae_layer_info to see the property tree.");
     };
+    function child(g, name) { try { return g.property(name); } catch (e) { return null; } }
     function walk(root, segs) {
         if (!root) return null;
         var p = root;
@@ -177,10 +179,23 @@ var AEMCP = (function () {
             var next = null;
             try { next = p.property(s); } catch (e) { next = null; }
             if (!next && /^\d+$/.test(s)) { try { next = p.property(parseInt(s, 10)); } catch (e2) { next = null; } }
+            if (!next) next = looseChild(p, s);
             if (!next) return null;
             p = next;
         }
         return p;
+    }
+
+    // Fallback: case-insensitive match on display name or matchName (names are localized,
+    // matchNames are not, so agents on non-English AE can always use matchNames).
+    function looseChild(group, seg) {
+        var want = String(seg).toLowerCase(), n = 0;
+        try { n = group.numProperties; } catch (e) { return null; }
+        for (var i = 1; i <= n; i++) {
+            var c = group.property(i);
+            if (String(c.name).toLowerCase() === want || String(c.matchName).toLowerCase() === want) return c;
+        }
+        return null;
     }
 
     // ---------------------------------------------------- value conversion
@@ -253,7 +268,8 @@ var AEMCP = (function () {
         };
     };
 
-    M.layerSummary = function (l) {
+    M.layerSummary = function (l, brief) {
+        if (brief) return { index: l.index, id: l.id, name: l.name, type: layerType(l), inPoint: round(l.inPoint), outPoint: round(l.outPoint), enabled: l.enabled };
         var o = {
             index: l.index, id: l.id, name: l.name, type: layerType(l),
             inPoint: round(l.inPoint), outPoint: round(l.outPoint), startTime: round(l.startTime),
@@ -312,6 +328,21 @@ var AEMCP = (function () {
         }
         return effectsCache;
     };
+
+    // Readback check: does the value AE now holds match what was asked for?
+    // Only numbers and numeric arrays are compared; anything else counts as a match.
+    function same(want, got) {
+        if (typeof want === "number" && typeof got === "number") return Math.abs(want - got) <= Math.max(0.01, Math.abs(want) * 0.0005);
+        if (want instanceof Array && got instanceof Array) {
+            for (var i = 0; i < want.length; i++) {
+                if (typeof want[i] !== "number") continue;
+                if (i >= got.length || !same(want[i], got[i])) return false;
+            }
+            return true;
+        }
+        return true;
+    }
+    M.same = same;
 
     M.round = round;
     M.itemType = itemType;

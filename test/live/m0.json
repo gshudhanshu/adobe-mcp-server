@@ -1,0 +1,13 @@
+[
+ ["ae_run_script", {"code":"app.newProject(); return app.project.numItems;", "undoName":"MCP: new project"}],
+ ["ae_create_comp", {"name":"M0 Test","width":1280,"height":720,"duration":5}],
+ ["ae_add_layer", {"comp":"M0 Test","type":"solid","name":"Box","color":"#3366ff","width":300,"height":300}],
+ ["ae_set_layer", {"comp":"M0 Test","layer":"Box","properties":{"Opacity":150,"transform/rotation":45,"ADBE Transform Group/ADBE Position":[200,200]}}],
+ ["ae_set_layer", {"comp":"M0 Test","layer":"Box","properties":{"Nope/Nothing":1}}],
+ ["ae_keyframes", {"comp":"M0 Test","layer":"Box","property":"Scale","keyframes":[{"time":0,"value":[50,50]},{"time":1,"value":[100,100]}]}],
+ ["ae_add_effect", {"comp":"M0 Test","layer":"Box","effect":"Gaussian Blur","settings":{"blurriness":12},"listParameters":false}],
+ ["ae_markers", {"comp":"M0 Test","markers":[{"time":1,"comment":"a"},{"time":1,"comment":"b"}]}],
+ ["ae_set_comp", {"comp":"M0 Test","settings":{"time":2,"frameRate":24}}],
+ ["ae_add_layer", {"comp":"Does Not Exist","type":"null"}],
+ ["ae_save_project", {"path":"C:\\Users\\Shudhanshu Gunjal\\AppData\\Local\\Temp\\claude\\s\\611500019929\\scratchpad\\m0\\m0.aep"}]
+]

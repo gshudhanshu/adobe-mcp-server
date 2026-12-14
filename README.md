@@ -183,7 +183,7 @@ Round trip: OK in 97 ms via panel (AE 27.0.1x10, project "MyProject.aep")
 |---|---|
 | `ae_status` | Connection, version, open project, active comp |
 | `ae_project_overview` | All comps (and optionally footage and folders) with ids |
-| `ae_comp_info` | Comp settings, layers, markers |
+| `ae_comp_info` | Comp settings, layers, markers (paged for big comps, `brief` mode) |
 | `ae_layer_info` | Property tree with values, keyframes and expressions (filterable) |
 | `ae_list_effects` | Search installed effects, including third-party plug-ins |
 | `ae_create_comp` / `ae_set_comp` | Create or change compositions |
@@ -204,7 +204,7 @@ Round trip: OK in 97 ms via panel (AE 27.0.1x10, project "MyProject.aep")
 
 **Full feature list:** see [COVERAGE.md](COVERAGE.md) for what works with a dedicated tool, what needs `ae_run_script`, and what Adobe's scripting API can't do.
 
-Property paths look like `Position`, `Transform/Opacity`, `Text/Source Text`, or `Effects/Gaussian Blur/Blurriness` (matchNames work too).
+Property paths look like `Position`, `Transform/Opacity`, `Text/Source Text`, or `Effects/Gaussian Blur/Blurriness`. Names are case-insensitive, and matchNames (`ADBE Transform Group/ADBE Position`) work in every language version of After Effects.
 
 ## How it works
 
@@ -214,6 +214,19 @@ MCP client ⇄ adobe-mcp-server (Node) ⇄ job file ⇄ After Effects (ExtendScr
                                          └─ AfterFX -r / AppleScript DoScriptFile (no install)
 ```
 Each call becomes one self-contained job with a unique id, and its result comes back in a file with that id. Results can't be mixed up or stale. Either the panel or the command line claims a job by renaming it, so a job never runs twice. Dialogs are suppressed while a job runs, so a script can't hang After Effects on a modal dialog.
+
+## Results you can trust
+
+Every change is read back from After Effects, and the result says what really happened:
+
+| `outcome` | Meaning |
+|---|---|
+| `verified` | Applied, and the value read back matches the request |
+| `partial` | Some of it applied; `failed` / `mismatches` say what didn't (e.g. a value out of range, a marker that replaced another) |
+| `not_applied` | Nothing was confirmed (reported as an error, never as success) |
+| `unknown` | After Effects started the command but never answered (e.g. a long render). Check before retrying; nothing is re-sent automatically |
+
+Each change is one undo step named `MCP: ...`.
 
 ## Errors and dialogs
 
