@@ -5,6 +5,7 @@ This page lists what the MCP can and can't do in After Effects, and how. It's ke
 | Mark | Meaning |
 |---|---|
 | ✅ | Dedicated tool, **tested live** (AE 27.0, Windows) |
+| 🛠️ | Dedicated tool using a workaround (no direct API). Not yet tested live |
 | ☑️ | Dedicated tool, not yet tested live |
 | 🧩 | Scriptable, but no dedicated tool yet. Works today through `ae_run_script` and is planned as a tool |
 | ⚙️ | Only through an After Effects menu command (`app.executeCommand`). Acts on the current selection, may open a dialog, and command IDs differ between UI languages |
@@ -22,10 +23,10 @@ Sources: [After Effects Scripting Guide](https://ae-scripting.docsforadobe.dev/)
 | New / open / close project | 🧩 | `app.newProject()`, `app.open()`, `project.close()` (tested via `ae_run_script`) |
 | Save a Copy, save as an older version | ⚙️ ❔ | Menu command |
 | Reduce project, consolidate, remove unused footage | 🧩 | `reduceProject`, `consolidateFootage`, `removeUnusedFootage` |
-| Collect Files | ⚙️ | Opens a dialog. No API |
-| Folders, labels, comments | 🧩 | `addFolder`, `parentFolder`, `label`, `comment`. Custom label colors ❌ |
+| Collect Files | 🛠️ | `ae_collect_files` copies footage, relinks it and saves the project into a folder (image sequences are skipped) |
+| Folders, labels, comments | 🧩 | `addFolder`, `parentFolder`, `label`, `comment`. Custom label colors and names 🛠️ `ae_label_colors` (written to preferences; AE may need a restart to show them) |
 | Bit depth, working color space, linear blending | 🧩 | `bitsPerChannel`, `workingSpace`, `linearBlending`, … |
-| OCIO/ACES color management mode | ❌ ❔ | Not exposed |
+| OCIO/ACES color management mode | 🛠️ | `ae_color_settings` (undocumented `colorManagementSystem` / `ocioConfigurationFile`, read back) |
 | Expression engine, time display | 🧩 | `expressionEngine`, `timeDisplayType`, … |
 | GPU, Multi-Frame Rendering | 🧩 | `gpuAccelType`, `setMultiFrameRenderingConfig` (resets after the script) |
 | Undo / redo | ✅ | `ae_undo` (each MCP change is one undo step) |
@@ -69,9 +70,9 @@ Sources: [After Effects Scripting Guide](https://ae-scripting.docsforadobe.dev/)
 | Track mattes | ✅ | `ae_layer_op trackMatte` |
 | Duplicate, delete, reorder, select | ✅ | `ae_layer_op` |
 | Copy layer to another comp | 🧩 | `copyToComp()` |
-| Split layer | ⚙️ | Can be emulated with duplicate plus in/out points (planned) |
-| Sequence Layers assistant | ⚙️ | Opens a dialog. Easy to emulate with `startTime` (planned) |
-| Layer styles (drop shadow, stroke, …) | ⚙️ ❔ | Turning one on needs a menu command. Once on, its values are ✅ through `ae_set_layer` |
+| Split layer | 🛠️ | `ae_split_layer` (duplicate plus in/out points, checked) |
+| Sequence Layers assistant | 🛠️ | `ae_sequence_layers` (sets `startTime`, with overlap) |
+| Layer styles (drop shadow, stroke, …) | 🛠️ | `ae_layer_style` turns one on (scripting first, then the menu command by id) and checks it. Its values are set with `ae_set_layer` |
 
 ## Animation and properties
 
@@ -142,7 +143,7 @@ Sources: [After Effects Scripting Guide](https://ae-scripting.docsforadobe.dev/)
 | Wait for or control the stabilizer / camera tracker analysis | ❌ ❔ | Not exposed |
 | Run the point tracker, face tracking, Mocha | ❌ | No API. Existing tracker data is readable |
 | Roto Brush propagation, Content-Aware Fill | ❌ | No API |
-| Auto-trace, Convert Audio to Keyframes, Create Nulls from Paths | ⚙️ | Work on the selection. Auto-trace opens a dialog |
+| Auto-trace, Convert Audio to Keyframes, Create Nulls from Paths | ⚙️ | Convert Audio to Keyframes and Create Shapes from Vector/Text are 🛠️ `ae_layer_command` (command id, new layers checked). Auto-trace opens a dialog |
 
 ## Audio
 
@@ -150,7 +151,7 @@ Sources: [After Effects Scripting Guide](https://ae-scripting.docsforadobe.dev/)
 |---|---|---|
 | Audio levels and keyframes | ✅ | `ae_set_layer` / `ae_keyframes` with "Audio/Audio Levels" |
 | Mute | ✅ | `ae_set_layer` |
-| Read waveform / loudness data | ❌ | Not exposed. Convert Audio to Keyframes is ⚙️ |
+| Read waveform / loudness data | 🛠️ | `ae_layer_command` audioToKeyframes gives per-frame amplitude keyframes. True loudness (LUFS) is still ❌ in AE: measure a render with ffmpeg |
 
 ## Essential Graphics and MOGRT
 

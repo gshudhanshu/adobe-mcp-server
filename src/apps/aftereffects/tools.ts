@@ -405,6 +405,127 @@ export function registerAfterEffectsTools(server: McpServer, bridge = new AfterE
     handle(async (args) => write("layerOps", args, `MCP: ${args.op}`)),
   );
 
+  // ----------------------------------------------------- workarounds
+  server.registerTool(
+    "ae_split_layer",
+    {
+      title: "Split layer",
+      description: "Split a layer at a time, like Edit > Split Layer: the layer ends there and a duplicate starts there. Both are returned.",
+      inputSchema: {
+        comp,
+        layer,
+        time: z.number().optional().describe("Comp time in seconds (snapped to a frame). Omit for the current time."),
+        name: z.string().optional().describe("Name for the second part."),
+      },
+      annotations: WRITE,
+    },
+    handle(async (args) => write("splitLayer", args, "MCP: split layer")),
+  );
+
+  server.registerTool(
+    "ae_sequence_layers",
+    {
+      title: "Sequence layers",
+      description: "Place layers one after another in the given order (Animation > Keyframe Assistant > Sequence Layers), optionally overlapping.",
+      inputSchema: {
+        comp,
+        layers: z.array(layer).min(1).describe("Layers in playback order."),
+        start: z.number().optional().describe("Start time of the first layer in seconds. Default: where it starts now."),
+        overlap: z.number().min(0).optional().describe("Seconds each layer overlaps the previous one."),
+      },
+      annotations: WRITE,
+    },
+    handle(async (args) => write("sequenceLayers", args, "MCP: sequence layers")),
+  );
+
+  server.registerTool(
+    "ae_layer_style",
+    {
+      title: "Layer style",
+      description:
+        "Turn a Layer Style (drop shadow, stroke, glow, …) on or off. Returns the style's properties; set them with ae_set_layer using the returned path, e.g. \"ADBE Layer Styles/dropShadow/enabled/dropShadow/opacity\".",
+      inputSchema: {
+        comp,
+        layer,
+        style: z.enum(["dropShadow", "innerShadow", "outerGlow", "innerGlow", "bevelEmboss", "satin", "colorOverlay", "gradientOverlay", "stroke"]),
+        enabled: z.boolean().optional().describe("Default true."),
+      },
+      annotations: WRITE,
+    },
+    handle(async (args) => write("layerStyle", args, "MCP: layer style")),
+  );
+
+  server.registerTool(
+    "ae_layer_command",
+    {
+      title: "Layer menu command",
+      description:
+        "Run a layer command that only exists as a menu item, by its language-independent id, and check the new layers it made: audioToKeyframes (Keyframe Assistant > Convert Audio to Keyframes), shapesFromVectorLayer (Create Shapes from Vector Layer), createShapesFromText.",
+      inputSchema: {
+        comp,
+        command: z.enum(["audioToKeyframes", "shapesFromVectorLayer", "createShapesFromText"]),
+        layers: z.array(layer).min(1).describe("Layers to run it on."),
+      },
+      annotations: WRITE,
+    },
+    handle(async (args) => write("layerCommand", args, `MCP: ${args.command}`)),
+  );
+
+  server.registerTool(
+    "ae_collect_files",
+    {
+      title: "Collect files",
+      description:
+        "Copy the project's footage into <folder>/Footage, relink it there and save the project into <folder> (like File > Dependencies > Collect Files). Image sequences are listed as skipped.",
+      inputSchema: {
+        folder: absPath.describe("Destination folder (created if missing)."),
+        projectName: z.string().optional().describe("Project file name. Default: the current name."),
+        usedOnly: z.boolean().optional().describe("Only footage used in a comp."),
+      },
+      annotations: WRITE,
+    },
+    handle(async (args) => write("collectFiles", args, undefined, 600_000)),
+  );
+
+  server.registerTool(
+    "ae_label_colors",
+    {
+      title: "Label colors",
+      description: "Read the 16 label colors and names, or change some. Stored in After Effects preferences; the UI may show changes after a restart.",
+      inputSchema: {
+        set: z
+          .array(z.object({ label: z.number().int().min(1).max(16), color: color.optional(), name: z.string().optional() }))
+          .optional()
+          .describe("Labels to change. Omit to read."),
+      },
+      annotations: WRITE,
+    },
+    handle(async (args) => (args.set?.length ? write("labelColors", args) : call("labelColors", args))),
+  );
+
+  server.registerTool(
+    "ae_color_settings",
+    {
+      title: "Project color settings",
+      description:
+        "Read or change project color management: engine (adobe or ocio, e.g. for ACES), OCIO config file, bit depth, working space, linear blending. Every change is read back.",
+      inputSchema: {
+        engine: z.enum(["adobe", "ocio"]).optional(),
+        ocioConfig: z.string().optional().describe("OCIO config name or path (engine ocio)."),
+        bitsPerChannel: z.union([z.literal(8), z.literal(16), z.literal(32)]).optional(),
+        workingSpace: z.string().optional().describe("Working color profile name; listProfiles shows the choices."),
+        linearBlending: z.boolean().optional(),
+        linearizeWorkingSpace: z.boolean().optional(),
+        listProfiles: z.boolean().optional().describe("Also return the available color profiles."),
+      },
+      annotations: WRITE,
+    },
+    handle(async (args) => {
+      const changes = ["engine", "ocioConfig", "bitsPerChannel", "workingSpace", "linearBlending", "linearizeWorkingSpace"].some((k) => (args as Record<string, unknown>)[k] !== undefined);
+      return changes ? write("colorSettings", args, "MCP: color settings") : call("colorSettings", args);
+    }),
+  );
+
   // --------------------------------------------------------------- project
   server.registerTool(
     "ae_import",

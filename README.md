@@ -215,6 +215,13 @@ Round trip: OK in 97 ms via panel (AE 27.0.1x10, project "MyProject.aep")
 | `ae_add_effect` | Apply an effect by name or matchName and set its parameters |
 | `ae_markers` | Comp or layer markers |
 | `ae_layer_op` | Duplicate, delete, reorder, select, track matte, precompose |
+| `ae_split_layer` | Split a layer at a time |
+| `ae_sequence_layers` | Place layers one after another, with optional overlap |
+| `ae_layer_style` | Turn on drop shadow, stroke, glow and other layer styles |
+| `ae_layer_command` | Convert Audio to Keyframes, Create Shapes from Vector Layer or Text |
+| `ae_collect_files` | Copy footage into a folder, relink it and save the project there |
+| `ae_label_colors` | Read or change label colors and names |
+| `ae_color_settings` | Color management: OCIO/ACES, bit depth, working space, linear blending |
 | `ae_import` | Footage, images, audio, image sequences |
 | `ae_preview_frame` | **Render a frame and return it as an image** |
 | `ae_render` | Add to the Render Queue with templates, and render |

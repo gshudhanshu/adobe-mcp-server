@@ -417,6 +417,227 @@ var AEMCP_OPS = (function (A) {
         return res;
     };
 
+    // ------------------------------------------------- workarounds (no direct API)
+    // Split: what Edit > Split Layer does (the later half lands on top), without the menu.
+    O.splitLayer = function (args) {
+        var c = A.findComp(args.comp), l = A.findLayer(c, args.layer);
+        var t = args.time !== undefined ? args.time : c.time;
+        var fd = c.frameDuration;
+        t = Math.round(t / fd) * fd;
+        if (t <= l.inPoint + fd / 2 || t >= l.outPoint - fd / 2) A.fail("Time " + round(t) + "s is not inside the layer (" + round(l.inPoint) + "s to " + round(l.outPoint) + "s).");
+        var origOut = l.outPoint;
+        var d = l.duplicate();
+        l.outPoint = t;
+        d.inPoint = t;
+        d.outPoint = origOut;
+        if (args.name) d.name = args.name;
+        var mism = [];
+        if (Math.abs(l.outPoint - t) > fd / 2) mism.push({ layer: l.name, field: "outPoint", requested: round(t), actual: round(l.outPoint) });
+        if (Math.abs(d.inPoint - t) > fd / 2) mism.push({ layer: d.name, field: "inPoint", requested: round(t), actual: round(d.inPoint) });
+        if (Math.abs(d.outPoint - origOut) > fd / 2) mism.push({ layer: d.name, field: "outPoint", requested: round(origOut), actual: round(d.outPoint) });
+        var out = { first: A.layerSummary(l, true), second: A.layerSummary(d, true), applied: ["split at " + round(t) + "s"] };
+        if (mism.length) out.mismatches = mism;
+        return out;
+    };
+
+    // Sequence Layers: place layers one after another, optionally overlapping.
+    O.sequenceLayers = function (args) {
+        var c = A.findComp(args.comp), list = [];
+        for (var i = 0; i < args.layers.length; i++) list.push(A.findLayer(c, args.layers[i]));
+        var t = args.start !== undefined ? args.start : list[0].inPoint;
+        var overlap = args.overlap || 0, out = [], mism = [];
+        for (var j = 0; j < list.length; j++) {
+            var l = list[j], len = l.outPoint - l.inPoint;
+            l.startTime += t - l.inPoint;   // moves in and out points together
+            if (Math.abs(l.inPoint - t) > c.frameDuration / 2) mism.push({ layer: l.name, requested: round(t), actual: round(l.inPoint) });
+            out.push({ index: l.index, name: l.name, inPoint: round(l.inPoint), outPoint: round(l.outPoint) });
+            t += len - overlap;
+        }
+        var res = { layers: out, applied: ["sequenced " + list.length + " layers"] };
+        if (mism.length) res.mismatches = mism;
+        return res;
+    };
+
+    // Layer styles: turn one on (the scripting route first, then the menu command by its
+    // language-independent id) and return its properties so they can be set with ae_set_layer.
+    var STYLES = { dropShadow: 9000, innerShadow: 9001, outerGlow: 9002, innerGlow: 9003, bevelEmboss: 9004, satin: 9005, colorOverlay: 9006, gradientOverlay: 9007, stroke: 9008 };
+    var STYLE_KEYS = { dropShadow: "dropShadow", innerShadow: "innerShadow", outerGlow: "outerGlow", innerGlow: "innerGlow", bevelEmboss: "bevelEmboss", satin: "chromeFX", colorOverlay: "solidFill", gradientOverlay: "gradientFill", stroke: "frameFX" };
+    function styleGroup(l, key) {
+        var g = l.property("ADBE Layer Styles");
+        if (!g) return null;
+        try { return g.property(key + "/enabled"); } catch (e) { return null; }
+    }
+    function styleProps(sg) {
+        var out = [];
+        if (!sg) return out;
+        for (var i = 1; i <= sg.numProperties; i++) {
+            var p = sg.property(i), o = { name: p.name, matchName: p.matchName };
+            try { if (p.propertyValueType !== PropertyValueType.NO_VALUE) o.value = A.readValue ? A.readValue(p.value) : p.value; } catch (e) {}
+            out.push(o);
+        }
+        return out;
+    }
+    O.layerStyle = function (args) {
+        var c = A.findComp(args.comp), l = A.findLayer(c, args.layer);
+        var key = STYLE_KEYS[args.style];
+        if (!key) A.fail("Unknown style \"" + args.style + "\".");
+        var on = args.enabled !== false, how = null;
+        var sg = styleGroup(l, key);
+        if (on) {
+            try { if (sg && sg.canSetEnabled) { sg.enabled = true; how = "enabled"; } } catch (e) {}
+            sg = styleGroup(l, key);
+            if (!sg || !sg.enabled || sg.numProperties === 0) {
+                // Menu command: needs the comp open and only this layer selected.
+                c.openInViewer();
+                for (var i = 1; i <= c.numLayers; i++) c.layer(i).selected = false;
+                l.selected = true;
+                app.executeCommand(STYLES[args.style]);
+                how = "menu command " + STYLES[args.style];
+                sg = styleGroup(l, key);
+            }
+        } else if (sg && sg.canSetEnabled) { sg.enabled = false; how = "disabled"; }
+        var active = !!(sg && sg.enabled && sg.numProperties > 0);
+        var res = { layer: A.layerSummary(l, true), style: args.style, active: active, via: how, path: "ADBE Layer Styles/" + key + "/enabled", properties: on ? styleProps(sg) : undefined };
+        if (active === on) res.applied = [(on ? "on: " : "off: ") + args.style];
+        else res.mismatches = [{ style: args.style, requested: on, actual: active, problem: on ? "After Effects did not add the style (is the layer a type that supports styles?)" : "the style is still on" }];
+        return res;
+    };
+
+    // Layer commands that only exist as menu items. Command ids are the same in every
+    // language; the result is checked by counting layers, since executeCommand never errors.
+    var LAYER_COMMANDS = { audioToKeyframes: { id: 4218, adds: 1 }, shapesFromVectorLayer: { id: 3973, adds: "perLayer" }, createShapesFromText: { id: 3781, adds: "perLayer" } };
+    O.layerCommand = function (args) {
+        var c = A.findComp(args.comp), cmd = LAYER_COMMANDS[args.command];
+        if (!cmd) A.fail("Unknown command \"" + args.command + "\".");
+        var targets = [];
+        for (var i = 0; i < args.layers.length; i++) targets.push(A.findLayer(c, args.layers[i]));
+        c.openInViewer();
+        for (var j = 1; j <= c.numLayers; j++) c.layer(j).selected = false;
+        for (var k = 0; k < targets.length; k++) targets[k].selected = true;
+        var before = c.numLayers, ids0 = {};
+        for (var m = 1; m <= c.numLayers; m++) ids0[c.layer(m).id] = true;
+        app.executeCommand(cmd.id);
+        var added = [];
+        for (var n = 1; n <= c.numLayers; n++) if (!ids0[c.layer(n).id]) added.push(A.layerSummary(c.layer(n), true));
+        var want = cmd.adds === "perLayer" ? targets.length : cmd.adds;
+        var res = { command: args.command, newLayers: added };
+        if (added.length === want) res.applied = [args.command];
+        else res.mismatches = [{ problem: "expected " + want + " new layer(s), got " + added.length + ". After Effects ignores the command when the layer type doesn't fit (e.g. no audio) or the comp isn't focused." }];
+        if (args.command === "audioToKeyframes" && added.length) {
+            var amp = c.layer(added[0].index), fx = amp.property("ADBE Effect Parade"), keys = [];
+            for (var q = 1; q <= fx.numProperties; q++) keys.push({ effect: fx.property(q).name, keyframes: fx.property(q).property(1).numKeys });
+            res.amplitude = keys;
+        }
+        return res;
+    };
+
+    // Collect Files: copy every footage file into <folder>/Footage, relink, save the project there.
+    O.collectFiles = function (args) {
+        var p = app.project, root = new Folder(args.folder), foot = new Folder(args.folder + "/Footage");
+        if (!root.exists && !root.create()) A.fail("Cannot create " + root.fsName + ".");
+        if (!foot.exists && !foot.create()) A.fail("Cannot create " + foot.fsName + ".");
+        var copied = [], skipped = [], failed = [], used = {};
+        for (var i = 1; i <= p.numItems; i++) {
+            var it = p.item(i);
+            if (!(it instanceof FootageItem) || !it.file) continue;
+            if (args.usedOnly && it.usedIn.length === 0) { skipped.push({ name: it.name, reason: "unused" }); continue; }
+            var src = it.file;
+            if (!src.exists) { failed.push({ name: it.name, reason: "missing file " + src.fsName }); continue; }
+            if (!it.mainSource.isStill && /\[\d+-\d+\]|_\d{3,}\./.test(it.name)) { skipped.push({ name: it.name, reason: "image sequence (copy the folder yourself)" }); continue; }
+            var base = src.name, nm = base, n = 1;
+            while (used[nm.toLowerCase()]) nm = base.replace(/(\.[^.]*)?$/, "_" + (n++) + "$1");
+            used[nm.toLowerCase()] = true;
+            var dst = new File(foot.fsName + "/" + nm);
+            if (!(dst.exists && dst.length === src.length) && !src.copy(dst.fsName)) { failed.push({ name: it.name, reason: "copy failed" }); continue; }
+            it.replace(dst);
+            if (it.file && it.file.fsName === dst.fsName) copied.push({ name: it.name, file: dst.fsName });
+            else failed.push({ name: it.name, reason: "relink failed" });
+        }
+        var projName = args.projectName || (p.file ? p.file.name : "Collected.aep");
+        if (!/\.aepx?$/i.test(projName)) projName += ".aep";
+        var pf = new File(root.fsName + "/" + projName);
+        p.save(pf);
+        var res = { project: pf.fsName, saved: pf.exists, footageFolder: foot.fsName, copied: copied, skipped: skipped, failed: failed, applied: copied.length ? ["copied " + copied.length + " files"] : [] };
+        if (!pf.exists) failed.push({ name: projName, reason: "project file not on disk after save" });
+        return res;
+    };
+
+    // Label colors live in preferences (no DOM API). Values are hex strings.
+    O.labelColors = function (args) {
+        var COL = "Label Preference Color Section 5", TXT = "Label Preference Text Section 7", T = PREFType.PREF_Type_MACHINE_INDEPENDENT;
+        function read() {
+            var out = [];
+            for (var i = 1; i <= 16; i++) {
+                var o = { label: i };
+                try { o.color = app.preferences.getPrefAsString(COL, "Label Color ID 2 # " + i, T); } catch (e) {}
+                try { o.name = app.preferences.getPrefAsString(TXT, "Label Text ID 2 # " + i, T); } catch (e) {}
+                out.push(o);
+            }
+            return out;
+        }
+        var before = read();
+        if (!args.set || !args.set.length) return { labels: before };
+        var mism = [], applied = [];
+        for (var k = 0; k < args.set.length; k++) {
+            var s = args.set[k];
+            if (s.color) {
+                var old = before[s.label - 1].color || "";
+                var rgb = A.color(s.color), hex = "";
+                for (var q = 0; q < 3; q++) { var h = Math.round(rgb[q] * 255).toString(16).toUpperCase(); hex += h.length < 2 ? "0" + h : h; }
+                // Keep the stored format: AARRGGBB (8 chars) or RRGGBB.
+                var val = old.length === 8 ? old.substr(0, 2) + hex : hex;
+                app.preferences.savePrefAsString(COL, "Label Color ID 2 # " + s.label, val, T);
+            }
+            if (s.name !== undefined) app.preferences.savePrefAsString(TXT, "Label Text ID 2 # " + s.label, s.name, T);
+        }
+        app.preferences.saveToDisk();
+        try { app.preferences.reload(); } catch (e) {}
+        var after = read();
+        for (var m = 0; m < args.set.length; m++) {
+            var w = args.set[m], got = after[w.label - 1];
+            if (w.name !== undefined && got.name !== w.name) mism.push({ label: w.label, field: "name", requested: w.name, actual: got.name });
+            else if (w.color && got.color === before[w.label - 1].color && before[w.label - 1].color) mism.push({ label: w.label, field: "color", problem: "unchanged", actual: got.color });
+            else applied.push("label " + w.label);
+        }
+        var res = { labels: after, applied: applied, note: "After Effects may show new label colors only after a restart." };
+        if (mism.length) res.mismatches = mism;
+        return res;
+    };
+
+    // Color management (some of these are undocumented; each is read back).
+    O.colorSettings = function (args) {
+        var p = app.project;
+        function read() {
+            var o = {};
+            try { o.bitsPerChannel = p.bitsPerChannel; } catch (e) {}
+            try { o.engine = p.colorManagementSystem === 1 ? "ocio" : (p.colorManagementSystem === 0 ? "adobe" : p.colorManagementSystem); } catch (e) {}
+            try { o.ocioConfig = p.ocioConfigurationFile; } catch (e) {}
+            try { o.workingSpace = p.workingSpace; } catch (e) {}
+            try { o.linearBlending = p.linearBlending; } catch (e) {}
+            try { o.linearizeWorkingSpace = p.linearizeWorkingSpace; } catch (e) {}
+            try { o.compensateForSceneReferredProfiles = p.compensateForSceneReferredProfiles; } catch (e) {}
+            return o;
+        }
+        var applied = [], failed = [];
+        function set(field, fn) { try { fn(); applied.push(field); } catch (e) { failed.push({ field: field, error: e.toString() }); } }
+        if (args.engine !== undefined) set("engine", function () { p.colorManagementSystem = args.engine === "ocio" ? 1 : 0; });
+        if (args.ocioConfig !== undefined) set("ocioConfig", function () { p.ocioConfigurationFile = args.ocioConfig; });
+        if (args.bitsPerChannel !== undefined) set("bitsPerChannel", function () { p.bitsPerChannel = args.bitsPerChannel; });
+        if (args.workingSpace !== undefined) set("workingSpace", function () { p.workingSpace = args.workingSpace; });
+        if (args.linearBlending !== undefined) set("linearBlending", function () { p.linearBlending = args.linearBlending; });
+        if (args.linearizeWorkingSpace !== undefined) set("linearizeWorkingSpace", function () { p.linearizeWorkingSpace = args.linearizeWorkingSpace; });
+        var now = read(), mism = [];
+        var keys = ["engine", "ocioConfig", "bitsPerChannel", "workingSpace", "linearBlending", "linearizeWorkingSpace"];
+        for (var i = 0; i < keys.length; i++) {
+            var k = keys[i];
+            if (args[k] !== undefined && now[k] !== undefined && String(now[k]) !== String(args[k])) mism.push({ field: k, requested: args[k], actual: now[k] });
+        }
+        var res = { settings: now, applied: applied, failed: failed };
+        if (args.listProfiles) { try { res.profiles = p.listColorProfiles(); } catch (e) { res.profiles = "not available in this version"; } }
+        if (mism.length) res.mismatches = mism;
+        return res;
+    };
+
     // ------------------------------------------------------------ project
     O.importFiles = function (args) {
         var out = [];
