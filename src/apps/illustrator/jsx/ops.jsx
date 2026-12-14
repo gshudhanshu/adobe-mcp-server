@@ -318,12 +318,38 @@ var AIMCP_OPS = (function () {
         if (a.fill !== undefined) attempt(rc, "fill", function () { if (a.fill === null || a.fill === "none") p.filled = false; else { p.filled = true; p.fillColor = A.colorIn(d, a.fill); } });
         if (a.stroke !== undefined) attempt(rc, "stroke", function () { if (a.stroke === null || a.stroke === "none") p.stroked = false; else { p.stroked = true; p.strokeColor = A.colorIn(d, a.stroke); } });
         if (a.strokeWidth !== undefined) attempt(rc, "strokeWidth", function () { p.stroked = true; p.strokeWidth = a.strokeWidth; });
+        strokeStyle(p, a, rc, "");
         if (a.opacity !== undefined) attempt(rc, "opacity", function () { item.opacity = a.opacity; });
         if (a.name) attempt(rc, "name", function () { item.name = a.name; });
         // read back
         if (a.fill !== undefined && !A.sameColor(a.fill, p.filled ? A.colorOut(p.fillColor) : null)) rc.mismatches.push({ what: "fill", want: a.fill, got: p.filled ? A.colorOut(p.fillColor) : null });
         if (a.stroke !== undefined && !A.sameColor(a.stroke, p.stroked ? A.colorOut(p.strokeColor) : null)) rc.mismatches.push({ what: "stroke", want: a.stroke, got: p.stroked ? A.colorOut(p.strokeColor) : null });
         if (a.strokeWidth !== undefined && !A.near(p.strokeWidth, a.strokeWidth, 0.01)) rc.mismatches.push({ what: "strokeWidth", want: a.strokeWidth, got: p.strokeWidth });
+    }
+
+    var CAPS = { butt: "BUTTENDCAP", round: "ROUNDENDCAP", projecting: "PROJECTINGENDCAP" };
+    var JOINS = { miter: "MITERENDJOIN", round: "ROUNDENDJOIN", bevel: "BEVELENDJOIN" };
+    function hasStrokeStyle(a) {
+        return a.dashes !== undefined || a.dashOffset !== undefined || a.cap !== undefined || a.join !== undefined || a.miterLimit !== undefined;
+    }
+    // Dashes, caps, joins and miter limit, each read back.
+    function strokeStyle(p, a, rc, tag) {
+        if (!hasStrokeStyle(a)) return;
+        if (a.dashes !== undefined) attempt(rc, tag + "dashes", function () { p.strokeDashes = a.dashes || []; });
+        if (a.dashOffset !== undefined) attempt(rc, tag + "dashOffset", function () { p.strokeDashOffset = a.dashOffset; });
+        if (a.cap !== undefined) attempt(rc, tag + "cap", function () { p.strokeCap = StrokeCap[CAPS[a.cap]]; });
+        if (a.join !== undefined) attempt(rc, tag + "join", function () { p.strokeJoin = StrokeJoin[JOINS[a.join]]; });
+        if (a.miterLimit !== undefined) attempt(rc, tag + "miterLimit", function () { p.strokeMiterLimit = a.miterLimit; });
+        var got = A.strokeStyleOut(p);
+        if (a.dashes !== undefined) {
+            var want = a.dashes || [], have = got.dashes || [], same = want.length === have.length;
+            for (var i = 0; same && i < want.length; i++) same = A.near(want[i], have[i], 0.01);
+            if (!same) rc.mismatches.push({ what: tag + "dashes", want: want, got: have });
+        }
+        if (a.dashOffset !== undefined && !A.near(got.dashOffset || 0, a.dashOffset, 0.01)) rc.mismatches.push({ what: tag + "dashOffset", want: a.dashOffset, got: got.dashOffset || 0 });
+        if (a.cap !== undefined && got.cap !== a.cap) rc.mismatches.push({ what: tag + "cap", want: a.cap, got: got.cap });
+        if (a.join !== undefined && got.join !== a.join) rc.mismatches.push({ what: tag + "join", want: a.join, got: got.join });
+        if (a.miterLimit !== undefined && !A.near(got.miterLimit, a.miterLimit, 0.01)) rc.mismatches.push({ what: tag + "miterLimit", want: a.miterLimit, got: got.miterLimit });
     }
 
     function container(d, a) {
@@ -359,7 +385,8 @@ var AIMCP_OPS = (function () {
         // New paths take Illustrator's current style (the last thing drawn): set every
         // part explicitly. Defaults: black fill, no stroke; lines: 1 pt black stroke.
         var none = function (c) { return c === null || c === "none"; };
-        var st = { fill: a.fill, stroke: a.stroke, strokeWidth: a.strokeWidth, opacity: a.opacity === undefined ? 100 : a.opacity, name: a.name };
+        var st = { fill: a.fill, stroke: a.stroke, strokeWidth: a.strokeWidth, opacity: a.opacity === undefined ? 100 : a.opacity, name: a.name,
+            dashes: a.dashes, dashOffset: a.dashOffset, cap: a.cap, join: a.join, miterLimit: a.miterLimit };
         if (s === "line") { st.fill = null; if (st.stroke === undefined) st.stroke = "#000000"; }
         else {
             if (st.fill === undefined) st.fill = st.stroke !== undefined && !none(st.stroke) ? null : "#000000";
@@ -375,20 +402,87 @@ var AIMCP_OPS = (function () {
         return rc;
     };
 
+    // Bezier paths: a.subpaths = [{ points: [{ a:[x,y], l:[x,y], r:[x,y] }], closed }], y down.
+    // One subpath makes a path; several make a compound path.
+    O.drawPath = function (a) {
+        var d = A.use(a.doc), rc = receipt();
+        A.setArtboard(d, a.artboard);
+        var c = container(d, a);
+        if (c.locked) fail("Layer \"" + c.name + "\" is locked.", "Unlock it with ai_layers op unlock, or pass another layer.");
+        var subs = a.subpaths, compound = subs.length > 1, holder = compound ? c.compoundPathItems.add() : null, made = [];
+        function flip(p) { return [p[0], -p[1]]; }
+        for (var i = 0; i < subs.length; i++) {
+            var sp = subs[i], path = compound ? holder.pathItems.add() : c.pathItems.add(), anchors = [];
+            for (var k = 0; k < sp.points.length; k++) anchors.push(flip(sp.points[k].a));
+            path.setEntirePath(anchors);
+            for (var j = 0; j < sp.points.length; j++) {
+                var src = sp.points[j], pp = path.pathPoints[j];
+                pp.leftDirection = flip(src.l);
+                pp.rightDirection = flip(src.r);
+                // Smooth when both handles are out and in line with the anchor.
+                var lx = src.l[0] - src.a[0], ly = src.l[1] - src.a[1], rx = src.r[0] - src.a[0], ry = src.r[1] - src.a[1];
+                var smooth = (lx || ly) && (rx || ry) && Math.abs(lx * ry - ly * rx) < 0.01 * Math.sqrt((lx * lx + ly * ly) * (rx * rx + ry * ry)) && (lx * rx + ly * ry) < 0;
+                pp.pointType = smooth ? PointType.SMOOTH : PointType.CORNER;
+            }
+            path.closed = sp.closed === true;
+            if (a.evenOdd) path.evenodd = true;
+            made.push(path);
+        }
+        var it = compound ? holder : made[0];
+        rc.applied.push(compound ? "created compound path (" + subs.length + " subpaths)" : "created path");
+        var none = function (x) { return x === null || x === "none"; };
+        var st = { fill: a.fill, stroke: a.stroke, strokeWidth: a.strokeWidth, opacity: a.opacity === undefined ? 100 : a.opacity, name: a.name,
+            dashes: a.dashes, dashOffset: a.dashOffset, cap: a.cap, join: a.join, miterLimit: a.miterLimit };
+        if (st.fill === undefined) st.fill = st.stroke !== undefined && !none(st.stroke) ? null : "#000000";
+        if (st.stroke === undefined) st.stroke = null;
+        if (!none(st.stroke) && st.strokeWidth === undefined) st.strokeWidth = 1;
+        // Members of a compound path share its look: style each so none keeps the default.
+        for (var m = 0; m < made.length; m++) styleNew(d, made[m], { fill: st.fill, stroke: st.stroke, strokeWidth: st.strokeWidth,
+            dashes: st.dashes, dashOffset: st.dashOffset, cap: st.cap, join: st.join, miterLimit: st.miterLimit }, rc);
+        if (st.opacity !== undefined) attempt(rc, "opacity", function () { it.opacity = st.opacity; });
+        if (st.name) attempt(rc, "name", function () { it.name = st.name; });
+        // read back the anchor counts
+        for (var q = 0; q < made.length; q++) {
+            if (made[q].pathPoints.length !== subs[q].points.length) rc.mismatches.push({ what: "subpath " + q + " points", want: subs[q].points.length, got: made[q].pathPoints.length });
+            if (made[q].closed !== (subs[q].closed === true)) rc.mismatches.push({ what: "subpath " + q + " closed", want: subs[q].closed === true, got: made[q].closed });
+        }
+        rc.item = A.info(it);
+        rc.item.subpaths = made.length;
+        return rc;
+    };
+
     O.addText = function (a) {
         var d = A.use(a.doc), rc = receipt();
         A.setArtboard(d, a.artboard);
         var c = container(d, a);
         if (c.locked) fail("Layer \"" + c.name + "\" is locked.", "Unlock it with ai_layers op unlock, or pass another layer.");
         var font = a.font ? A.font(a.font) : null; // fail before creating anything
-        var t, x = a.x || 0, y = a.y || 0;
-        if (a.width && a.height) {
-            var box = c.pathItems.rectangle(-y, x, a.width, a.height);
-            t = c.textFrames.areaText(box);
+        var t, x = a.x || 0, y = a.y || 0, mode = "point";
+        // Shapes the text goes along or inside become the text's path, as in Illustrator.
+        function shapeRef(ref, what) {
+            var it = A.item(d, ref);
+            if (it.typename !== "PathItem") fail("The " + what + " must be a single path (got " + A.kind(it) + ").", "Draw one with ai_add_shape or ai_draw_path; release compound paths first.");
+            return it;
+        }
+        var base = null;
+        if (a.threadFrom !== undefined) {
+            base = A.item(d, a.threadFrom);
+            if (base.typename !== "TextFrame" || base.kind !== TextType.AREATEXT) fail("threadFrom must be an area text frame.", "Thread from text made with width/height or inShape.");
+        }
+        if (a.onPath !== undefined) {
+            var tp = shapeRef(a.onPath, "path for onPath");
+            t = c.textFrames.pathText(tp, a.start === undefined ? 0 : a.start, tp.pathPoints.length - (tp.closed ? 0 : 1), TextOrientation.HORIZONTAL);
+            mode = "path";
+        } else if (a.inShape !== undefined || (a.width && a.height)) {
+            var box = a.inShape !== undefined ? shapeRef(a.inShape, "shape for inShape") : c.pathItems.rectangle(-y, x, a.width, a.height);
+            t = base ? c.textFrames.areaText(box, TextOrientation.HORIZONTAL, base) : c.textFrames.areaText(box);
+            mode = "area";
         } else {
+            if (base) fail("A threaded frame needs a box.", "Pass width and height, or inShape.");
             t = c.textFrames.pointText([x, -y]);
         }
-        t.contents = String(a.text);
+        if (!base) t.contents = String(a.text);
+        else if (a.text !== undefined) fail("A threaded frame shows the overflow of threadFrom; it has no text of its own.", "Leave out text.");
         var ca = t.textRange.characterAttributes;
         if (font) attempt(rc, "font", function () { ca.textFont = font; });
         if (a.size) attempt(rc, "size", function () { ca.size = a.size; });
@@ -398,11 +492,17 @@ var AIMCP_OPS = (function () {
         if (a.tracking !== undefined) attempt(rc, "tracking", function () { ca.tracking = a.tracking; });
         if (a.name) attempt(rc, "name", function () { t.name = a.name; });
         // Point text is anchored at its baseline: move it so x, y is its top-left, like other items.
-        if (!(a.width && a.height)) A.moveTo(t, x, y);
-        rc.applied.push("created text");
+        if (mode === "point") A.moveTo(t, x, y);
+        rc.applied.push(mode === "path" ? "created text on a path" : base ? "created a frame threaded from " + base.uuid : mode === "area" ? "created area text" : "created text");
         rc.item = A.info(t);
         var ti = rc.item.text;
-        if (ti.contents !== String(a.text).replace(/\n/g, "\r")) rc.mismatches.push({ what: "contents", want: a.text, got: ti.contents });
+        var wantKind = { point: "pointtext", area: "areatext", path: "pathtext" }[mode];
+        if (ti.kind !== wantKind) rc.mismatches.push({ what: "kind", want: wantKind, got: ti.kind });
+        if (base) {
+            var prev = null; try { prev = t.previousFrame; } catch (e) {}
+            if (!prev || prev.uuid !== base.uuid) rc.mismatches.push({ what: "thread", want: base.uuid, got: prev ? prev.uuid : null });
+            else ti.threadedFrom = base.uuid;
+        } else if (ti.contents !== String(a.text).replace(/\n/g, "\r")) rc.mismatches.push({ what: "contents", want: a.text, got: ti.contents });
         if (font && ti.font !== font.name) rc.mismatches.push({ what: "font", want: font.name, got: ti.font });
         if (a.size && !A.near(ti.size, a.size, 0.05)) rc.mismatches.push({ what: "size", want: a.size, got: ti.size });
         if (a.color !== undefined && !A.sameColor(a.color, ti.color)) rc.mismatches.push({ what: "color", want: a.color, got: ti.color });
@@ -475,7 +575,7 @@ var AIMCP_OPS = (function () {
                 it.zOrder(z);
             });
             // Fill and stroke apply to paths, compound paths and (as character color) text.
-            if (a.fill !== undefined || a.stroke !== undefined || a.strokeWidth !== undefined) {
+            if (a.fill !== undefined || a.stroke !== undefined || a.strokeWidth !== undefined || hasStrokeStyle(a)) {
                 var paths = [];
                 if (it.typename === "PathItem") paths.push(it);
                 else if (it.typename === "CompoundPathItem") paths.push(it.pathItems[0]);
@@ -491,7 +591,8 @@ var AIMCP_OPS = (function () {
                 } else if (!paths.length) {
                     rc.failed.push({ what: tag + "fill/stroke", error: A.kind(it) + " items have no fill or stroke of their own." });
                 } else {
-                    for (var pi = 0; pi < paths.length; pi++) styleNew(d, paths[pi], { fill: a.fill, stroke: a.stroke, strokeWidth: a.strokeWidth }, rc);
+                    for (var pi = 0; pi < paths.length; pi++) styleNew(d, paths[pi], { fill: a.fill, stroke: a.stroke, strokeWidth: a.strokeWidth,
+                        dashes: a.dashes, dashOffset: a.dashOffset, cap: a.cap, join: a.join, miterLimit: a.miterLimit }, rc);
                 }
             }
             if (it.typename === "TextFrame") {

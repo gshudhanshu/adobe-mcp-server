@@ -8,20 +8,21 @@ import { shrinkImage } from "../../core/image.js";
 import { handle, ok, receipt } from "../../core/respond.js";
 import { AI_WINDOWS, IllustratorBridge } from "./bridge.js";
 import { findIllustrator, launchIllustrator } from "./host.js";
+import { anchorsFrom, bezierBounds, parseSvgPath, transformSubpaths, type AnchorInput, type Subpath } from "./svgpath.js";
 
 // ------------------------------------------------------------ shared schemas
 const doc = z.union([z.string(), z.number().int().min(0)]).optional()
-  .describe("Document name or 0-based index. Omit for the active document.");
+  .describe("Document name or 0-based index; omit for the active one.");
 
 const itemRef = z.union([z.string(), z.number().int()]);
 const items = z.union([itemRef, z.array(itemRef).min(1)])
   .describe('Item uuid(s) from ai_list_items, name(s), or "selection".');
 
 const color = z.union([z.string(), z.null(), z.record(z.union([z.string(), z.number()]))])
-  .describe('"#rrggbb", "none", {c,m,y,k} (0-100), {gray}, {swatch:"name"} or {spot:"name",tint}.');
+  .describe('"#rrggbb", "none", {c,m,y,k}, {gray}, {swatch} or {spot,tint}.');
 
 const absPath = z.string().refine((p) => path.isAbsolute(p), { message: "Use an absolute path." });
-const artboard = z.number().int().min(0).optional().describe("0-based artboard to work on (becomes the active one). Coordinates are relative to it.");
+const artboard = z.number().int().min(0).optional().describe("0-based artboard (made active); coordinates are relative to it.");
 const xy = "Points, from the top-left of the active artboard; y grows downward.";
 
 const READ = { readOnlyHint: true, destructiveHint: false, openWorldHint: false } as const;
@@ -266,9 +267,19 @@ export function registerIllustratorTools(server: McpServer, bridge = new Illustr
     fill: color.optional(),
     stroke: color.optional(),
     strokeWidth: z.number().min(0).optional(),
+    strokeStyle: z.object({
+      dashes: z.array(z.number().min(0)).max(6).nullable().optional(),
+      dashOffset: z.number().optional(),
+      cap: z.enum(["butt", "round", "projecting"]).optional(),
+      join: z.enum(["miter", "round", "bevel"]).optional(),
+      miterLimit: z.number().min(1).max(500).optional(),
+    }).optional().describe("dashes in pt, e.g. [6,3]; [] = solid."),
     opacity: z.number().min(0).max(100).optional(),
     name: z.string().optional(),
   };
+  const pt = z.tuple([z.number(), z.number()]);
+  // The JSX reads dashes, cap, join... at the top level.
+  const flatStroke = <T extends { strokeStyle?: object }>(a: T) => { const { strokeStyle, ...rest } = a; return { ...rest, ...(strokeStyle ?? {}) }; };
 
   server.registerTool(
     "ai_add_shape",
@@ -297,7 +308,43 @@ export function registerIllustratorTools(server: McpServer, bridge = new Illustr
       const args: Record<string, unknown> = { ...a };
       if (a.shape === "star" && typeof a.points === "number") { args.points = a.points; }
       if (a.shape === "path" && typeof a.points === "number") throw new Error("For a path, points is a list of [x, y] pairs.");
-      return write("addShape", args);
+      return write("addShape", flatStroke(args));
+    }),
+  );
+
+  server.registerTool(
+    "ai_draw_path",
+    {
+      title: "Draw a Bezier path",
+      description: `Draw curves from SVG path data (all commands; several subpaths make a compound path) or anchor points with handles. ${xy} Coordinates are multiplied by scale, then offset by x, y. Anchors and bounds are read back.`,
+      inputSchema: {
+        doc, artboard,
+        d: z.string().min(1).optional().describe('SVG path data, e.g. "M0 0 C 30 -40 70 -40 100 0 Z".'),
+        points: z.array(z.union([pt, z.object({ anchor: pt, in: pt.optional(), out: pt.optional() })])).min(2).optional()
+          .describe("Instead of d: [x,y] corners or {anchor, in, out} with absolute handle positions."),
+        closed: z.boolean().default(false).describe("With points: close the path."),
+        scale: z.number().positive().default(1), x: z.number().default(0), y: z.number().default(0),
+        evenOdd: z.boolean().default(false).describe("Even-odd fill (SVG fill-rule=evenodd)."),
+        layer: z.union([z.string(), z.number().int()]).optional(),
+        group: itemRef.optional(),
+        ...style,
+      },
+      annotations: WRITE,
+    },
+    handle(async (a) => {
+      if (!a.d === !a.points) throw new Error("Pass either d (SVG path data) or points.");
+      let subs: Subpath[] = a.d ? parseSvgPath(a.d) : [{ points: anchorsFrom(a.points as AnchorInput[]), closed: a.closed }];
+      subs = transformSubpaths(subs, a.scale, a.x, a.y);
+      const total = subs.reduce((n, s) => n + s.points.length, 0);
+      if (total > 20_000) throw new Error(`That is ${total} anchor points; split it into several paths (20,000 at most).`);
+      const { d: _d, points: _p, closed: _c, scale: _s, x: _x, y: _y, ...rest } = a;
+      const res = await bridge.call<Record<string, any>>("drawPath", { ...flatStroke(rest), subpaths: subs }, { write: true });
+      // Bounds of the curves as given, against what Illustrator reports.
+      const want = bezierBounds(subs), got = res?.item?.bounds;
+      if (got && ["x", "y", "width", "height"].some((k) => Math.abs((got as any)[k] - (want as any)[k]) > 0.5)) {
+        (res.mismatches ??= []).push({ what: "bounds", want, got });
+      }
+      return receipt(res);
     }),
   );
 
@@ -305,10 +352,14 @@ export function registerIllustratorTools(server: McpServer, bridge = new Illustr
     "ai_add_text",
     {
       title: "Add text",
-      description: `Add point text at x, y (its top-left), or area text in a width x height box. ${xy} Fonts use PostScript names (e.g. "MyriadPro-Bold"); an unknown font is refused with close matches.`,
+      description: `Add point text at x, y (top-left), area text in a width x height box or inside a path (inShape), text along a path (onPath), or a frame taking another's overflow (threadFrom). ${xy} That path becomes the text's path. Fonts use PostScript names ("MyriadPro-Bold"); unknown ones are refused with close matches.`,
       inputSchema: {
         doc, artboard,
-        text: z.string(),
+        text: z.string().optional().describe("Required, except for a threaded frame."),
+        onPath: itemRef.optional().describe("Path item: the text runs along it."),
+        start: z.number().min(0).optional().describe("onPath: start, in segments from the first anchor (1.5 = mid second segment)."),
+        inShape: itemRef.optional().describe("Closed path item: the text fills it."),
+        threadFrom: itemRef.optional().describe("Area text whose overflow flows into this frame."),
         x: z.number().optional(), y: z.number().optional(),
         width: z.number().positive().optional(), height: z.number().positive().optional(),
         font: z.string().optional(), size: z.number().positive().optional(),
@@ -321,14 +372,19 @@ export function registerIllustratorTools(server: McpServer, bridge = new Illustr
       },
       annotations: WRITE,
     },
-    handle(async (a) => write("addText", a)),
+    handle(async (a) => {
+      if (a.onPath !== undefined && a.inShape !== undefined) throw new Error("Use onPath or inShape, not both.");
+      if (a.text === undefined && a.threadFrom === undefined) throw new Error("Pass text.");
+      if (a.onPath !== undefined && a.threadFrom !== undefined) throw new Error("Only area text can be threaded.");
+      return write("addText", a);
+    }),
   );
 
   server.registerTool(
     "ai_set_item",
     {
       title: "Change items",
-      description: `Change position (x, y or dx, dy), size (width/height/scale %), rotation (degrees, clockwise), opacity, blend mode, fill, stroke, name, hidden, locked, stacking, and for text its contents, font, size and alignment. ${xy} A group's fill reaches every path in it. Every change is read back.`,
+      description: `Change position (x, y or dx, dy), size (width/height/scale %), rotation (degrees, clockwise), opacity, blend mode, fill, stroke (width, dashes, cap, join, miter limit), name, hidden, locked, stacking, and for text its contents, font, size and alignment. ${xy} A group's fill reaches every path in it. Every change is read back.`,
       inputSchema: {
         doc, items,
         x: z.number().optional(), y: z.number().optional(), dx: z.number().optional(), dy: z.number().optional(),
@@ -346,7 +402,7 @@ export function registerIllustratorTools(server: McpServer, bridge = new Illustr
       },
       annotations: WRITE,
     },
-    handle(async (a) => write("setItem", a)),
+    handle(async (a) => write("setItem", flatStroke(a))),
   );
 
   server.registerTool(

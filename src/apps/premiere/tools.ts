@@ -21,7 +21,7 @@ const absPath = z
 const sequence = z
   .string()
   .optional()
-  .describe("Sequence id (from pr_list_sequences) or exact name. Omit to use the open sequence; the result then says usedActiveSequence.");
+  .describe("Sequence id or exact name; omit for the open sequence.");
 
 export function registerPremiereTools(server: McpServer, hub: Hub, version: string) {
   // Update info for the panel (sent when it connects, and on "Check for updates").
@@ -234,9 +234,9 @@ export function registerPremiereTools(server: McpServer, hub: Hub, version: stri
   const clip = z
     .object({
       track: z.string().regex(/^[VAva]\d+$/).describe("Track: V1, V2, ... or A1, A2, ..."),
-      start: z.number().optional().describe("The clip's start on the timeline in seconds (as listed by pr_sequence_info)."),
-      index: z.number().int().positive().optional().describe("Or: the clip's position on its track, 1 = first."),
-      name: z.string().optional().describe("Optional safety check: fail if the clip there has another name."),
+      start: z.number().optional().describe("Clip start in seconds (from pr_sequence_info)."),
+      index: z.number().int().positive().optional().describe("Or its 1-based position on the track."),
+      name: z.string().optional().describe("Optional check of the clip's name."),
     })
     .describe("A clip on the timeline, e.g. { track: \"V1\", start: 4 }.");
   const linked = z.boolean().default(true).describe("Also apply to the linked audio/video part of the clip (same source and timing).");

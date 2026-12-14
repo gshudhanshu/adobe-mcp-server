@@ -183,6 +183,17 @@ var AIMCP = (function () {
     }
     M.firstPath = firstPath;
 
+    M.strokeStyleOut = function (p) {
+        var o = {}, dashes = [];
+        try { for (var i = 0; i < p.strokeDashes.length; i++) dashes.push(r2(p.strokeDashes[i])); } catch (e) {}
+        if (dashes.length) { o.dashes = dashes; try { if (p.strokeDashOffset) o.dashOffset = r2(p.strokeDashOffset); } catch (e0) {} }
+        var cap = String(p.strokeCap), join = String(p.strokeJoin);
+        o.cap = /ROUND/.test(cap) ? "round" : /PROJECTING/.test(cap) ? "projecting" : "butt";
+        o.join = /ROUND/.test(join) ? "round" : /BEVEL/.test(join) ? "bevel" : "miter";
+        try { o.miterLimit = r2(p.strokeMiterLimit); } catch (e1) {}
+        return o;
+    };
+
     M.info = function (item, deep) {
         var o = { uuid: item.uuid, name: item.name || undefined, type: kind(item), bounds: M.boundsOf(item) };
         try { o.layer = item.layer.name; } catch (e) {}
@@ -194,7 +205,13 @@ var AIMCP = (function () {
         if (p) {
             o.fill = p.filled ? M.colorOut(p.fillColor) : null;
             o.stroke = p.stroked ? M.colorOut(p.strokeColor) : null;
-            if (p.stroked) o.strokeWidth = r2(p.strokeWidth);
+            if (p.stroked) {
+                o.strokeWidth = r2(p.strokeWidth);
+                var ss = M.strokeStyleOut(p);
+                if (ss.dashes) o.dashes = ss.dashes;
+                if (ss.cap !== "butt") o.cap = ss.cap;
+                if (ss.join !== "miter") o.join = ss.join;
+            }
             if (item.typename === "PathItem") { o.closed = p.closed; o.points = p.pathPoints.length; }
         }
         if (item.typename === "TextFrame") {
