@@ -62,6 +62,10 @@ function tokenOk(given: string | null, want: string): boolean {
 }
 
 export class Hub {
+  /** Extra fields for the welcome frame a plugin gets when it connects (e.g. update info). */
+  welcome?: (app: string, hello: Record<string, unknown>) => Record<string, unknown>;
+  /** Answers requests a plugin's panel sends (buttons such as "Check for updates"). */
+  requests?: (app: string, what: string, msg: Frame) => unknown;
   private cfg = hubConfig();
   private role: "none" | "owner" | "relay" = "none";
   private wss?: WebSocketServer;
@@ -198,12 +202,20 @@ export class Hub {
         if (old && old.ws !== ws) old.ws.close(4000, "replaced");
         const { type: _t, ...rest } = msg;
         this.apps.set(appName, { ws, info: { ...rest, app: appName, connectedAt: Date.now() } as AppInfo });
-        ws.send(JSON.stringify({ type: "welcome", protocol: PROTOCOL }));
+        const extra = this.welcome ? safeObj(() => this.welcome!(appName!, rest as Record<string, unknown>)) : {};
+        ws.send(JSON.stringify({ ...extra, type: "welcome", protocol: PROTOCOL }));
       } else if (msg.type === "result" && msg.id) {
         this.settle(String(msg.id), msg);
       } else if (msg.type === "started" && msg.id) {
         const p = this.pending.get(String(msg.id));
         if (p) p.started = true;
+      } else if (msg.type === "request" && msg.rid && appName && this.requests) {
+        // The panel asks the server for something (e.g. "checkUpdate", "updatePlugin").
+        const rid = msg.rid, app = appName;
+        Promise.resolve()
+          .then(() => this.requests!(app, String(msg.what), msg))
+          .then((result) => ws.send(JSON.stringify({ type: "reply", rid, ok: true, result })))
+          .catch((e: Error) => ws.send(JSON.stringify({ type: "reply", rid, ok: false, error: { message: e.message, hint: (e as { hint?: string }).hint } })));
       }
     });
     ws.on("close", () => {
@@ -304,4 +316,8 @@ function notConnected(app: string): BridgeError {
     `The Adobe MCP plugin in ${pretty} is not connected.`,
     `Open ${pretty}, then Window > UXP Plugins > Adobe MCP (once; it reconnects on its own after that). Not installed yet? Run: npx -y github:gshudhanshu/adobe-mcp-server install premiere`,
   );
+}
+
+function safeObj(fn: () => Record<string, unknown>): Record<string, unknown> {
+  try { return fn() ?? {}; } catch { return {}; }
 }

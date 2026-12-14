@@ -34,7 +34,7 @@ async function serve() {
   if (apps.has("pr")) {
     const hub = new Hub();
     void hub.start(); // listen early so the Premiere plugin can connect before the first call
-    registerPremiereTools(server, hub);
+    registerPremiereTools(server, hub, VERSION);
   }
   await server.connect(new StdioServerTransport());
 }

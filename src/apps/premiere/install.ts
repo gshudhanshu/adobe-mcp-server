@@ -75,6 +75,25 @@ export function installPremierePlugin(): InstallResult {
   return { folder: dest, registry, removed };
 }
 
+/** The bundled plugin's manifest version (what this server would install). */
+export function bundledPluginVersion(): string | null {
+  try { return (JSON.parse(fs.readFileSync(path.join(pluginSource(), "manifest.json"), "utf8")) as Manifest).version; } catch { return null; }
+}
+
+/**
+ * The plugin as data, for the running plugin to install itself from inside Premiere.
+ * (The server may run in a sandboxed AI app whose writes to AppData Premiere can't see.)
+ */
+export function pluginPackage() {
+  const src = pluginSource();
+  const manifest = JSON.parse(fs.readFileSync(path.join(src, "manifest.json"), "utf8")) as Manifest;
+  const files: Record<string, string> = {};
+  for (const f of fs.readdirSync(src)) files[f] = fs.readFileSync(path.join(src, f), "utf8");
+  const cfg = hubConfig();
+  files["hub.json"] = JSON.stringify({ port: cfg.port, token: cfg.token });
+  return { id: manifest.id, name: manifest.name, version: manifest.version, hostMinVersion: manifest.host.minVersion, hostKeys: HOST_KEYS, files };
+}
+
 export function uninstallPremierePlugin(): string[] {
   const manifest = JSON.parse(fs.readFileSync(path.join(pluginSource(), "manifest.json"), "utf8")) as Manifest;
   const out: string[] = [];

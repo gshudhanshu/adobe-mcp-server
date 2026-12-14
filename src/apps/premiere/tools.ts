@@ -7,6 +7,8 @@ import type { Hub } from "../../core/hub.js";
 import { shrinkImage, waitForStableFile } from "../../core/image.js";
 import { bridgeRoot } from "../../core/paths.js";
 import { handle, ok, receipt } from "../../core/respond.js";
+import { checkForUpdate, isNewer } from "../../core/update.js";
+import { bundledPluginVersion, pluginPackage } from "./install.js";
 
 const APP = "premiere";
 const READ = { readOnlyHint: true, destructiveHint: false, openWorldHint: false } as const;
@@ -21,7 +23,39 @@ const sequence = z
   .optional()
   .describe("Sequence id (from pr_list_sequences) or exact name. Omit to use the open sequence; the result then says usedActiveSequence.");
 
-export function registerPremiereTools(server: McpServer, hub: Hub) {
+export function registerPremiereTools(server: McpServer, hub: Hub, version: string) {
+  // Update info for the panel (sent when it connects, and on "Check for updates").
+  const updateInfo = async (pluginVersion: unknown, force: boolean) => {
+    const u = await checkForUpdate(version, force).catch(() => null);
+    const bundled = bundledPluginVersion();
+    const pv = typeof pluginVersion === "string" ? pluginVersion : "0";
+    return {
+      server: version,
+      latest: u?.latest ?? null,
+      serverUpdate: !!u?.available,
+      pluginUpdate: bundled && isNewer(bundled, pv) ? bundled : null,
+      howTo: "Restart your AI app to get the newest server (it downloads it on start), then click Update plugin in this panel.",
+    };
+  };
+  let cached: Awaited<ReturnType<typeof updateInfo>> | null = null;
+  void updateInfo("0", false).then((u) => { cached = u; });
+  hub.welcome = (_app, hello) => {
+    const bundled = bundledPluginVersion();
+    const pv = typeof hello.pluginVersion === "string" ? hello.pluginVersion : "0";
+    return { update: { ...(cached ?? { server: version, latest: null, serverUpdate: false, howTo: "" }), pluginUpdate: bundled && isNewer(bundled, pv) ? bundled : null } };
+  };
+  const updatePlugin = async () => {
+    const pkg = pluginPackage();
+    return await hub.call(APP, "installUpdate", pkg, 60_000);
+  };
+  hub.requests = async (app, what) => {
+    if (app !== APP) throw new Error("Unknown app.");
+    const info = (await hub.connected()).find((a) => a.app === APP);
+    if (what === "checkUpdate") return await updateInfo(info?.pluginVersion, true);
+    if (what === "updatePlugin") return await updatePlugin();
+    throw new Error(`Unknown request "${what}".`);
+  };
+
   const call = async (cmd: string, args: Record<string, unknown>, timeoutMs?: number) => {
     await ensureConnected(hub);
     return ok(await hub.call(APP, cmd, args, timeoutMs));
@@ -45,9 +79,24 @@ export function registerPremiereTools(server: McpServer, hub: Hub) {
         });
       }
       const t0 = Date.now();
-      const res = (await hub.call(APP, "status", {}, 15_000)) as object;
-      return ok({ connected: true, roundTripMs: Date.now() - t0, hub: hub.mode, ...res });
+      const res = (await hub.call(APP, "status", {}, 15_000)) as Record<string, unknown>;
+      const u = await updateInfo(res.pluginVersion, false);
+      const update = u.serverUpdate || u.pluginUpdate
+        ? { ...(u.serverUpdate ? { server: `v${u.latest} is available: restart your AI app.` } : {}), ...(u.pluginUpdate ? { plugin: `Plugin v${u.pluginUpdate} is ready: call pr_update_plugin (or click Update plugin in the panel), then restart Premiere.` } : {}) }
+        : undefined;
+      return ok({ connected: true, roundTripMs: Date.now() - t0, hub: hub.mode, ...res, update });
     }),
+  );
+
+  server.registerTool(
+    "pr_update_plugin",
+    {
+      title: "Update the Premiere plugin",
+      description: "Install the plugin version bundled with this server into Premiere (the plugin writes its own files, so it works from sandboxed AI apps too). Restart Premiere afterwards to load it.",
+      inputSchema: {},
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    },
+    handle(async () => { await ensureConnected(hub); return receipt((await updatePlugin()) as Record<string, unknown>); }),
   );
 
   server.registerTool(

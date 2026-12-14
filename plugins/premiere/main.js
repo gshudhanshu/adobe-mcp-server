@@ -6,7 +6,7 @@
 const ppro = require("premierepro");
 const uxp = require("uxp");
 
-const PLUGIN_VERSION = "0.3.0";
+const PLUGIN_VERSION = "0.3.1";
 const DEFAULT_PORT = 47653;
 const C = ppro.Constants || {};
 
@@ -80,6 +80,8 @@ let queue = Promise.resolve();
 function onMessage(raw) {
   let msg;
   try { msg = JSON.parse(raw); } catch (e) { return; }
+  if (msg.type === "welcome") { if (msg.update) showUpdate(msg.update, false); return; }
+  if (msg.type === "reply") { const r = replies.get(msg.rid); if (r) { replies.delete(msg.rid); r(msg); } return; }
   if (msg.type !== "call") return;
   // Status never waits behind other work, so "is it alive?" always gets an answer.
   if (msg.cmd === "status") { run(msg); return; }
@@ -104,6 +106,116 @@ async function run(msg) {
     log(msg.cmd + " failed: " + String((e && e.message) || e));
   }
   $("count").textContent = String(++count);
+}
+
+// --------------------------------------------------------------- updates
+// The panel asks the server (over the same socket) whether a newer server or plugin exists.
+// The plugin installs its own update from inside Premiere, so it also works when the server
+// runs inside a sandboxed AI app that can't write to Premiere's AppData.
+const replies = new Map();
+let rid = 0;
+function ask(what) {
+  return new Promise((resolve, reject) => {
+    if (!socket || socket.readyState !== 1) return reject(new Error("Not connected to the MCP server. Start your AI app."));
+    const id = "r" + (++rid);
+    const timer = setTimeout(() => { replies.delete(id); reject(new Error("The server did not answer.")); }, 60000);
+    replies.set(id, (m) => { clearTimeout(timer); m.ok ? resolve(m.result) : reject(new Error((m.error && m.error.message) || "Failed")); });
+    send({ type: "request", rid: id, what });
+  });
+}
+function showUpdate(u, verbose) {
+  const el = $("update"), btn = $("install");
+  const lines = [];
+  if (u.pluginUpdate) lines.push("Plugin v" + u.pluginUpdate + " is ready to install (you have v" + PLUGIN_VERSION + ").");
+  if (u.serverUpdate) lines.push("Adobe MCP v" + u.latest + " is out (server is v" + u.server + "): restart your AI app to get it.");
+  if (!lines.length && verbose) lines.push("Up to date (plugin v" + PLUGIN_VERSION + ", server v" + u.server + ").");
+  el.textContent = lines.join(" ");
+  el.className = lines.length && (u.pluginUpdate || u.serverUpdate) ? "ready" : "";
+  btn.style.display = u.pluginUpdate ? "" : "none";
+}
+function wireButtons() {
+  $("check").onclick = async () => {
+    $("update").textContent = "Checking…";
+    try { showUpdate(await ask("checkUpdate"), true); } catch (e) { $("update").textContent = e.message; }
+  };
+  $("install").onclick = async () => {
+    $("update").textContent = "Updating…";
+    try {
+      const r = await ask("updatePlugin");
+      $("update").textContent = "Installed v" + r.version + ". Restart Premiere Pro to load it.";
+      $("install").style.display = "none";
+    } catch (e) { $("update").textContent = "Update failed: " + e.message; }
+  };
+}
+
+// UXP's fs takes native paths with fullAccess; some builds want a file: URL instead.
+const ufs = (() => { try { return require("fs"); } catch (e) { return null; } })();
+// Calls ufs[method](path, ...) with a native path, then with a file: URL (builds differ).
+function fsTry(method, p, ...rest) {
+  const forms = [p, "file:" + (p.startsWith("/") ? "" : "/") + p.replace(/\\/g, "/"), "file:" + p];
+  let last;
+  for (const f of forms) {
+    try { return ufs[method](f, ...rest); } catch (e) { last = e; }
+  }
+  throw last;
+}
+function mkdirp(p) {
+  try { fsTry("mkdirSync", p, { recursive: true }); return; } catch (e) { /* try plain */ }
+  try { fsTry("mkdirSync", p); } catch (e) { /* exists */ }
+}
+// Read/write a text file by native path: UXP fs first, then the storage API.
+async function entryFolder(dir, create) {
+  const lfs = uxp.storage.localFileSystem;
+  const urls = ["file:" + dir.replace(/\\/g, "/"), "file:/" + dir.replace(/\\/g, "/").replace(/^\//, ""), "file:" + dir];
+  for (const u of urls) { try { const e = await lfs.getEntryWithUrl(u); if (e && e.isFolder) return e; } catch (e) { /* next */ } }
+  if (!create) throw fail("Can't open folder " + dir);
+  const parent = await entryFolder(parentOf(dir), true);
+  return parent.createFolder(dir.split(sepOf(dir)).pop());
+}
+async function writeText(file, text) {
+  try { if (ufs) { fsTry("writeFileSync", file, text, { encoding: "utf-8" }); return "fs"; } } catch (e) { /* fall back */ }
+  const folder = await entryFolder(parentOf(file), true);
+  const f = await folder.createFile(file.split(sepOf(file)).pop(), { overwrite: true });
+  await f.write(text);
+  return "storage";
+}
+async function readText(file) {
+  try { if (ufs) return String(fsTry("readFileSync", file, { encoding: "utf-8" })); } catch (e) { /* fall back */ }
+  const folder = await entryFolder(parentOf(file), false);
+  const f = await folder.getEntry(file.split(sepOf(file)).pop());
+  return String(await f.read());
+}
+function sepOf(p) { return p.includes("\\") ? "\\" : "/"; }
+function parentOf(p) { const s = sepOf(p); return p.replace(/[\\/]+$/, "").split(s).slice(0, -1).join(s); }
+
+async function installUpdate(pkg) {
+  const here = (await uxp.storage.localFileSystem.getPluginFolder()).nativePath;
+  const sep = sepOf(here);
+  const external = parentOf(here);                 // .../UXP/Plugins/External
+  const uxpRoot = parentOf(parentOf(external));    // .../UXP
+  const folderName = pkg.id + "_" + pkg.version;
+  const dest = external + sep + folderName;
+  if (ufs) mkdirp(dest);
+  const written = [], via = new Set();
+  for (const name of Object.keys(pkg.files)) {
+    via.add(await writeText(dest + sep + name, pkg.files[name]));
+    if ((await readText(dest + sep + name)) !== pkg.files[name]) throw fail("Could not write " + name + " into " + dest + ".");
+    written.push(name);
+  }
+  const registries = [];
+  for (const key of pkg.hostKeys) {
+    const file = uxpRoot + sep + "PluginsInfo" + sep + "v1" + sep + key + ".json";
+    let data = { plugins: [] };
+    try { data = JSON.parse(await readText(file)); if (!Array.isArray(data.plugins)) data.plugins = []; } catch (e) { /* new */ }
+    data.plugins = data.plugins.filter((p) => p.pluginId !== pkg.id);
+    data.plugins.push({ hostMinVersion: pkg.hostMinVersion, name: pkg.name, path: "$localPlugins" + sep + "External" + sep + folderName, pluginId: pkg.id, status: "enabled", type: "uxp", versionString: pkg.version });
+    await writeText(file, JSON.stringify(data));
+    const check = JSON.parse(await readText(file));
+    if (!check.plugins.some((p) => p.pluginId === pkg.id && p.versionString === pkg.version)) throw fail("Could not register the plugin in " + file + ".");
+    registries.push(file);
+  }
+  log("installed v" + pkg.version + "; restart Premiere");
+  return { version: pkg.version, folder: dest, files: written, registry: registries, via: [...via], applied: ["plugin v" + pkg.version + " installed"], restartNeeded: true, hint: "Restart Premiere Pro to load the new plugin. The old version's folder is removed by the next update or install." };
 }
 
 // -------------------------------------------------------------- helpers
@@ -1171,6 +1283,8 @@ Object.assign(COMMANDS, {
   },
 });
 
+COMMANDS.installUpdate = installUpdate;
+
 function safe0(fn) { try { return fn(); } catch (e) { return null; } }
 
 // --------------------------------------------------------------- start
@@ -1178,7 +1292,7 @@ const { entrypoints } = uxp;
 entrypoints.setup({
   panels: {
     adobeMcpPanel: {
-      show() { $("ver").textContent = "Plugin " + PLUGIN_VERSION + " · Premiere " + (hostVersion() || "?"); },
+      show() { $("ver").textContent = "Plugin " + PLUGIN_VERSION + " · Premiere " + (hostVersion() || "?"); wireButtons(); },
     },
   },
 });
