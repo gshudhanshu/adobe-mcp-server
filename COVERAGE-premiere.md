@@ -48,13 +48,21 @@ Last reviewed 2026-12-14.
 
 | Feature | Status | Notes |
 |---|---|---|
-| Apply / remove effects, set parameters and keyframes | 🔜 | Matched by matchName, so it works in every language |
-| Video transitions | 🔜 | |
-| Audio transitions | ❌ ❔ | Not found in the UXP API |
-| Volume and keyframes, track mute | 🔜 | |
+| List installed video/audio effects and transitions | ✅ | `pr_list_effects` (video with matchNames) |
+| Read a clip's effects and every parameter value | ✅ | `pr_clip_effects` |
+| Add / remove video effects (by matchName) | ✅ | `pr_effect`, read back with its parameters |
+| Add / remove audio effects (by name) | ☑️ | `pr_effect` on an audio clip. Untested live |
+| Set parameters: Motion (position, scale, rotation), Opacity, any effect | ✅ | `pr_set_params`. Numbers, points, colors, booleans. Read back |
+| Keyframes with linear / hold / bezier | ✅ | `pr_set_params`. Times are seconds from the clip's start |
+| Clip volume in dB, volume keyframes (fades) | ✅ | `pr_volume`, exact to 0.01 dB |
+| Video transitions (add at start/end with duration and alignment, remove) | ✅ | `pr_transition`. Premiere's API returns empty objects for transitions, so only that one appeared or disappeared is checked, not its exact timing |
+| Audio transitions | ❌ | Not in the UXP API |
+| Track mute | 🔜 | |
 | Markers (add with name, comment, type, color; remove) | ✅ | `pr_markers` |
 | Edit an existing marker in place | 🔜 | Remove and re-add works today |
-| Motion Graphics Templates (insert, set text) | 🔜 | Text values need Premiere 27.0 |
+| Insert a Motion Graphics Template (.mogrt) | ✅ | `pr_insert_mogrt` |
+| Set a template's text | ❔ | `pr_insert_mogrt` text: on 27.0 neither Premiere- nor After Effects-made templates expose their text controls to plugins, so this reports "no such control". Waiting on Adobe |
+| Preview/export a sequence with an After Effects-made template | ⚠️ | Renders through After Effects (Dynamic Link). On the test machine it stalled; tools time out cleanly and keep working |
 | Masks | ❌ | No API |
 | Lumetri Color | ❔ | Should work as an effect by matchName. Untested |
 
@@ -62,9 +70,10 @@ Last reviewed 2026-12-14.
 
 | Feature | Status | Notes |
 |---|---|---|
-| Transcribe a clip, export transcript | 🔜 | Premiere 26.5+ |
+| Read a clip's transcript; transcribe with speech-to-text | ☑️ | `pr_transcript`. "No transcript yet" tested; transcribing needs the language pack and is untested |
 | Create a caption track | ❌ ❔ | Not in UXP |
-| Export a sequence (Media Encoder or in-app), file checked on disk | 🔜 | |
+| Export a sequence with a preset (name or .epr), file checked on disk + duration via ffprobe | ✅ | `pr_export`. Long renders return "rendering"; `pr_export_status` checks later |
+| Queue in Media Encoder | ☑️ | `pr_export` queue: true. Untested |
 | Export FCP XML / OTIO / AAF | 🔜 | |
 
 ## Platform notes

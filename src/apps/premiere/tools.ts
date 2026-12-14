@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -319,6 +320,206 @@ export function registerPremiereTools(server: McpServer, hub: Hub) {
     handle(async (args) => write("markers", args, 60_000)),
   );
 
+  // ------------------------------------------------ effects, audio, graphics, export
+  const component = z.string().describe("Effect matchName (e.g. AE.ADBE Gaussian Blur 2, AE.ADBE Motion) or its display name, as listed by pr_clip_effects.");
+  const value = z
+    .union([z.number(), z.boolean(), z.string(), z.array(z.number()).length(2), z.object({ r: z.number(), g: z.number(), b: z.number(), a: z.number().optional() })])
+    .describe("Number, boolean, text, [x, y] point (Motion position is 0-1 of the frame), or { r, g, b, a } color.");
+
+  server.registerTool(
+    "pr_list_effects",
+    {
+      title: "Available effects and transitions",
+      description: "Search Premiere's installed video effects (with matchNames), audio effects (by name) or video transitions. Use the matchName with pr_effect and pr_transition; it works in every UI language.",
+      inputSchema: {
+        kind: z.enum(["video", "audio", "transition"]).default("video"),
+        filter: z.string().optional().describe("Case-insensitive text to match, e.g. blur."),
+        offset: z.number().int().min(0).default(0),
+        limit: z.number().int().min(1).max(500).default(100),
+      },
+      annotations: READ,
+    },
+    handle(async (args) => call("listEffects", args, 60_000)),
+  );
+
+  server.registerTool(
+    "pr_clip_effects",
+    {
+      title: "A clip's effects and values",
+      description: "List a clip's effects (Motion, Opacity, Volume and added ones) with every parameter's current value and keyframe count.",
+      inputSchema: { sequence, clip },
+      annotations: READ,
+    },
+    handle(async (args) => call("clipEffects", args, 60_000)),
+  );
+
+  server.registerTool(
+    "pr_effect",
+    {
+      title: "Add or remove an effect",
+      description: "Add a video effect (by matchName) or audio effect (by name) to a clip, or remove one. Added effects are read back with all their parameters.",
+      inputSchema: {
+        sequence, clip,
+        action: z.enum(["add", "remove"]).default("add"),
+        component,
+        index: z.number().int().min(0).optional().describe("add: position in the effect stack (default: last)."),
+        occurrence: z.number().int().min(1).optional().describe("remove: which one if the clip has several (1 = first)."),
+      },
+      annotations: WRITE,
+    },
+    handle(async (args) => write("effect", args, 60_000)),
+  );
+
+  server.registerTool(
+    "pr_set_params",
+    {
+      title: "Set effect parameters / keyframes",
+      description:
+        "Set parameters of one effect on a clip: a fixed value, or keyframes (time = seconds from the clip's start). Works for Motion (Position, Scale, Rotation), Opacity, and added effects. Every value is read back.",
+      inputSchema: {
+        sequence, clip, component,
+        occurrence: z.number().int().min(1).optional(),
+        params: z
+          .array(z.object({
+            param: z.union([z.string(), z.number().int().min(0)]).describe("Parameter display name (e.g. Scale) or index."),
+            value: value.optional(),
+            keyframes: z.array(z.object({ time: z.number().min(0), value })).optional(),
+            interpolation: z.enum(["linear", "hold", "bezier"]).optional(),
+          }))
+          .min(1),
+      },
+      annotations: WRITE,
+    },
+    handle(async (args) => write("setParams", args, 60_000)),
+  );
+
+  server.registerTool(
+    "pr_volume",
+    {
+      title: "Clip volume",
+      description: "Set an audio clip's volume in dB (0 = unchanged), or volume keyframes for fades. Address the audio part, e.g. { track: \"A1\", start: 0 }.",
+      inputSchema: {
+        sequence, clip,
+        db: z.number().min(-96).max(15).optional(),
+        keyframes: z.array(z.object({ time: z.number().min(0).describe("Seconds from the clip's start."), db: z.number().min(-96).max(15) })).optional(),
+      },
+      annotations: WRITE,
+    },
+    handle(async (args) => {
+      if (args.db === undefined && !args.keyframes?.length) throw new Error("Give db or keyframes.");
+      return write("volume", args, 60_000);
+    }),
+  );
+
+  server.registerTool(
+    "pr_transition",
+    {
+      title: "Video transitions",
+      description: "Add a video transition at a clip's start or end (default Cross Dissolve, 1 s), or remove one. Use pr_list_effects kind=transition for others.",
+      inputSchema: {
+        sequence, clip,
+        action: z.enum(["add", "remove"]).default("add"),
+        at: z.enum(["start", "end"]).default("end"),
+        name: z.string().optional().describe("Transition matchName, e.g. AE.ADBE Cross Dissolve New, AE.ADBE Dip To Black."),
+        duration: z.number().min(0.01).max(60).optional().describe("Seconds (default 1)."),
+        alignment: z.enum(["center", "start", "end"]).optional().describe("Where the transition sits on the cut."),
+        singleSided: z.boolean().optional(),
+      },
+      annotations: WRITE,
+    },
+    handle(async (args) => write("transition", args, 60_000)),
+  );
+
+  server.registerTool(
+    "pr_insert_mogrt",
+    {
+      title: "Insert a Motion Graphics template (titles)",
+      description:
+        "Insert a .mogrt (title, lower third, caption style) on the timeline and optionally set its text controls, e.g. text: { \"Title\": \"Hello\" }. Returns the template's controls and values.",
+      inputSchema: {
+        sequence,
+        path: absPath.describe("Absolute path to a .mogrt file."),
+        time: z.number().min(0),
+        videoTrack: z.string().regex(/^[Vv]\d+$/).default("V2"),
+        audioTrack: z.string().regex(/^[Aa]\d+$/).default("A1"),
+        text: z.record(z.string()).optional().describe("Control name (or 0-based text-control number) -> text."),
+      },
+      annotations: WRITE,
+    },
+    handle(async (args) => {
+      if (!fs.existsSync(args.path)) throw new Error(`No file at ${args.path}`);
+      return write("insertMogrt", args, 120_000);
+    }),
+  );
+
+  server.registerTool(
+    "pr_export",
+    {
+      title: "Export a sequence",
+      description:
+        "Render a sequence to a file with an export preset (name or .epr path; default H.264 Match Source - High bitrate) and wait until the file is written. The file is checked on disk (and its duration with ffprobe when installed). queue: true sends it to Media Encoder instead.",
+      inputSchema: {
+        sequence,
+        output: absPath.describe("Output file, e.g. C:\\Exports\\cut.mp4."),
+        preset: z.string().optional().describe("Preset name (e.g. YouTube 1080p HD, High Quality 1080 HD) or absolute .epr path."),
+        workArea: z.boolean().default(false).describe("Export only the in/out range instead of the whole sequence."),
+        queue: z.boolean().default(false),
+        waitSec: z.number().int().min(5).max(7200).default(50).describe("How long to wait for the file. Longer renders keep going; check them with pr_export_status. Most AI apps cancel a tool call after about 60 s."),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    },
+    handle(async (args) => {
+      const preset = findPreset(args.preset);
+      fs.mkdirSync(path.dirname(args.output), { recursive: true });
+      const before = Date.now();
+      try { fs.unlinkSync(args.output); } catch { /* not there */ }
+      await ensureConnected(hub);
+      const res = (await hub.call(APP, "exportSequence", { sequence: args.sequence, output: args.output, preset, full: !args.workArea, queue: args.queue }, 120_000)) as Record<string, unknown>;
+      if (args.queue) return receipt({ ...res, preset, applied: ["queued in Media Encoder"], hint: "Media Encoder renders it; the file is not checked." });
+      exportsStarted.set(path.resolve(args.output).toLowerCase(), { since: before, duration: args.workArea ? null : (res.duration as number | null) });
+      const file = await waitForExport(args.output, before, args.waitSec * 1000);
+      if (!file) return ok({ ...res, preset, status: "rendering", hint: "Premiere is still rendering. Call pr_export_status with the same output path to check." });
+      return receipt(checkExport(file, args.workArea ? null : (res.duration as number | null), { ...res, preset }));
+    }),
+  );
+
+  server.registerTool(
+    "pr_export_status",
+    {
+      title: "Check an export",
+      description: "Check whether a pr_export file has finished rendering, and verify it (size, and duration with ffprobe when installed).",
+      inputSchema: { output: absPath, waitSec: z.number().int().min(0).max(300).default(20) },
+      annotations: READ,
+    },
+    handle(async (args) => {
+      const known = exportsStarted.get(path.resolve(args.output).toLowerCase());
+      const file = await waitForExport(args.output, known?.since ?? 0, args.waitSec * 1000);
+      if (!file) {
+        const temps = fs.existsSync(path.dirname(args.output)) ? fs.readdirSync(path.dirname(args.output)).filter((f) => f.toLowerCase().startsWith(stemOf(args.output)) && f.toLowerCase() !== path.basename(args.output).toLowerCase()) : [];
+        return ok({ status: "rendering", output: args.output, tempFiles: temps.length || undefined, hint: "Not finished yet. If it never finishes, check Premiere for a dialog; templates made in After Effects render through After Effects and can be slow." });
+      }
+      return receipt(checkExport(file, known?.duration ?? null, {}));
+    }),
+  );
+
+  server.registerTool(
+    "pr_transcript",
+    {
+      title: "Clip transcript",
+      description:
+        "Read a clip's speech transcript (segments with times and text), or create one with Premiere's speech-to-text (transcribe: true; needs the language pack and can take a while). Paged.",
+      inputSchema: {
+        itemId: z.string().describe("Project item id of the clip."),
+        transcribe: z.boolean().default(false),
+        language: z.string().optional().describe("e.g. en-us"),
+        offset: z.number().int().min(0).default(0),
+        limit: z.number().int().min(1).max(1000).default(200),
+      },
+      annotations: WRITE,
+    },
+    handle(async (args) => call("transcript", args, args.transcribe ? 1_800_000 : 60_000)),
+  );
+
   server.registerTool(
     "pr_preview_frame",
     {
@@ -351,6 +552,101 @@ export function registerPremiereTools(server: McpServer, hub: Hub) {
       }
     }),
   );
+}
+
+/** An absolute .epr path, or a preset name searched in Premiere's and Media Encoder's preset folders. */
+function findPreset(want?: string): string {
+  const name = (want ?? "01 - Match Source - High bitrate").replace(/\.epr$/i, "");
+  if (path.isAbsolute(name + ".epr") && fs.existsSync(name + ".epr")) return name + ".epr";
+  if (want && path.isAbsolute(want)) {
+    if (fs.existsSync(want)) return want;
+    throw new Error(`No preset file at ${want}`);
+  }
+  const roots: string[] = [];
+  const add = (dir: string, sub: string[]) => {
+    try { for (const d of fs.readdirSync(dir)) if (/premiere pro|media encoder/i.test(d)) roots.push(path.join(dir, d, ...sub)); } catch { /* none */ }
+  };
+  if (process.platform === "win32") {
+    add(path.join(process.env.ProgramFiles ?? "C:\\Program Files", "Adobe"), ["MediaIO", "systempresets"]);
+    add(path.join(process.env.USERPROFILE ?? "", "Documents", "Adobe"), []);
+  } else {
+    try { for (const d of fs.readdirSync("/Applications")) if (/premiere pro/i.test(d)) roots.push(path.join("/Applications", d, `${d}.app`, "Contents", "MediaIO", "systempresets")); } catch { /* none */ }
+    add(path.join(process.env.HOME ?? "", "Documents", "Adobe"), []);
+  }
+  const found: string[] = [];
+  const walk = (dir: string, depth: number) => {
+    if (depth > 4) return;
+    let entries: fs.Dirent[] = [];
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const e of entries) {
+      const full = path.join(dir, e.name);
+      if (e.isDirectory()) walk(full, depth + 1);
+      else if (e.name.toLowerCase().endsWith(".epr")) found.push(full);
+    }
+  };
+  for (const r of roots) walk(r, 0);
+  const base = (f: string) => path.basename(f, ".epr").toLowerCase();
+  const n = name.toLowerCase();
+  // Prefer H.264 (MP4) presets when several share a name.
+  const rank = (f: string) => (/48323634/.test(f) ? 0 : 1);
+  const exact = found.filter((f) => base(f) === n).sort((a, b) => rank(a) - rank(b));
+  if (exact.length) return exact[0];
+  const near = found.filter((f) => base(f).includes(n)).sort((a, b) => rank(a) - rank(b));
+  if (near.length) return near[0];
+  const sample = [...new Set(found.filter((f) => /48323634/.test(f)).map((f) => path.basename(f, ".epr")))].slice(0, 15);
+  throw new Error(`No export preset named "${want}". H.264 presets include: ${sample.join(", ")}. You can also pass an absolute .epr path.`);
+}
+
+const exportsStarted = new Map<string, { since: number; duration: number | null }>();
+const stemOf = (output: string) => path.basename(output).replace(/\.[^.]+$/, "").toLowerCase();
+
+function checkExport(file: { path: string; bytes: number }, want: number | null, extra: Record<string, unknown>) {
+  const out: Record<string, unknown> = { ...extra, file: file.path, bytes: file.bytes };
+  const dur = probeDuration(file.path);
+  if (dur !== null) {
+    out.fileDuration = dur;
+    if (typeof want === "number" && Math.abs(dur - want) > 0.25) out.mismatches = [{ field: "duration", expected: want, actual: dur }];
+  }
+  return out;
+}
+
+/**
+ * Wait until the export file exists and stops growing. Premiere may add the preset's extension
+ * (cut -> cut.mp4) and writes temp files like cut<guid>.m4v while rendering; those don't count.
+ * Returns null if it isn't finished in time.
+ */
+async function waitForExport(output: string, since: number, timeoutMs: number): Promise<{ path: string; bytes: number } | null> {
+  const dir = path.dirname(output), stem = stemOf(output);
+  const named = new RegExp("^" + stem.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(\\.[a-z0-9]{2,5})+$", "i");
+  const end = Date.now() + timeoutMs;
+  let last = -1, stableSince = 0;
+  for (;;) {
+    const hit = fs.readdirSync(dir).find((f) => {
+      const full = path.join(dir, f);
+      return named.test(f) && !/\.(xmp|tmp|part)$/i.test(f) && fs.statSync(full).mtimeMs >= since - 2000;
+    });
+    if (hit) {
+      const full = path.join(dir, hit);
+      const size = fs.statSync(full).size;
+      let locked = false;
+      try { fs.closeSync(fs.openSync(full, "r+")); } catch { locked = true; }
+      if (size > 0 && size === last && !locked) {
+        if (Date.now() - stableSince > 2500) return { path: full, bytes: size };
+      } else { last = size; stableSince = Date.now(); }
+    }
+    if (Date.now() >= end) return null;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+}
+
+function probeDuration(file: string): number | null {
+  try {
+    const out = execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file], { encoding: "utf8", timeout: 20_000, windowsHide: true });
+    const d = Number(out.trim());
+    return Number.isFinite(d) ? Math.round(d * 1000) / 1000 : null;
+  } catch {
+    return null;
+  }
 }
 
 async function ensureConnected(hub: Hub) {

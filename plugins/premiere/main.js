@@ -6,7 +6,7 @@
 const ppro = require("premierepro");
 const uxp = require("uxp");
 
-const PLUGIN_VERSION = "0.2.0";
+const PLUGIN_VERSION = "0.3.0";
 const DEFAULT_PORT = 47653;
 const C = ppro.Constants || {};
 
@@ -81,8 +81,13 @@ function onMessage(raw) {
   let msg;
   try { msg = JSON.parse(raw); } catch (e) { return; }
   if (msg.type !== "call") return;
+  // Status never waits behind other work, so "is it alive?" always gets an answer.
+  if (msg.cmd === "status") { run(msg); return; }
   // One command at a time: Premiere state (playhead, selection, active sequence) is shared.
-  queue = queue.then(() => run(msg)).catch(() => {});
+  // A command that never finishes (e.g. a render Premiere hangs on) releases the queue
+  // when the server has given up on it, so later commands still run.
+  const limit = Math.max(5000, Number(msg.timeoutMs) || 120000);
+  queue = queue.then(() => Promise.race([run(msg), new Promise((r) => setTimeout(r, limit))])).catch(() => {});
 }
 
 async function run(msg) {
@@ -327,11 +332,18 @@ function sameFile(a, b) { return String(a).replace(/\\/g, "/").toLowerCase() ===
 
 Object.assign(COMMANDS, {
   async openProject(args) {
-    const p = args.create ? await ppro.Project.createProject(args.path) : await ppro.Project.open(args.path);
+    let opts;
+    try { opts = new ppro.OpenProjectOptions().setShowConvertProjectDialog(false).setShowLocateFileDialog(false).setShowWarningDialog(false).setAddToMRUList(true); } catch (e) { opts = undefined; }
+    const p = args.create ? await ppro.Project.createProject(args.path) : await ppro.Project.open(args.path, opts);
     if (!p) throw fail("Premiere did not open " + args.path + ".", args.create ? "Check that the folder exists and the file does not." : "Check the path. Projects from a newer Premiere can't be opened.");
     const active = await ppro.Project.getActiveProject();
     const out = { project: { name: p.name, path: cleanPath(p.path) }, created: !!args.create };
     if (!active || !sameFile(active.path, p.path)) out.mismatches = [{ problem: "The project opened but is not the active project." }];
+    // Opening a sequence brings the editor forward (otherwise the Home screen can stay on top).
+    const seqs = await safe(() => p.getSequences(), []);
+    const show = (await safe(() => p.getActiveSequence(), null)) || seqs[0];
+    if (show) await safe(() => p.openSequence(show), false);
+    out.note = "If Premiere's Home screen is still in front, close it with the x at its top right. Premiere's API can't close it.";
     return out;
   },
 
@@ -384,6 +396,7 @@ Object.assign(COMMANDS, {
     if (!made) throw fail("Premiere did not create the sequence.");
     const out = await seqSummary(made, await activeId(p));
     if (seq && seq.guid && seq.guid.toString() !== out.id) out.mismatches = [{ problem: "Returned sequence differs from the new one." }];
+    await safe(() => p.openSequence(made), false);
     if (made.name !== args.name) (out.mismatches = out.mismatches || []).push({ problem: "Named \"" + made.name + "\" instead of \"" + args.name + "\"." });
     return out;
   },
@@ -767,6 +780,394 @@ Object.assign(COMMANDS, {
     out.markers = list().slice(0, 200);
     if (mism.length) { out.mismatches = mism; }
     return out;
+  },
+});
+
+// ============================================================ effects, audio, graphics, export
+// Components (effects) are found by matchName or display name, params by display name or index.
+// Values: number, boolean, string, [x, y] (point; Motion position is 0-1 of the frame),
+// { r, g, b, a } (color). Keyframe times are seconds from the clip's start on the timeline.
+
+function lower(s) { return String(s || "").toLowerCase(); }
+
+async function chainOf(item) {
+  const chain = await item.getComponentChain();
+  if (!chain) throw fail("This clip has no effect chain.");
+  return chain;
+}
+
+function readable(v) {
+  if (v === null || v === undefined) return null;
+  if (typeof v !== "object") return typeof v === "number" ? Math.round(v * 1e6) / 1e6 : v;
+  if (typeof v.getText === "function") return safe0(() => v.getText());
+  if ("value" in v) return readable(v.value);
+  if (Array.isArray(v)) return v.map(readable);
+  if ("x" in v && "y" in v) return [round(v.x), round(v.y)];
+  if ("red" in v || "r" in v) return { r: round(v.red ?? v.r), g: round(v.green ?? v.g), b: round(v.blue ?? v.b), a: round(v.alpha ?? v.a) };
+  return String(v);
+}
+
+async function paramValue(param, at, exact) {
+  if (exact && at) {
+    const kf = safe0(() => param.getKeyframePtr(at));
+    if (kf) { const v = readable(safe0(() => kf.value)); if (v !== null) return v; }
+  }
+  if (at && safe0(() => param.isTimeVarying())) {
+    const r = await safe(() => param.getValueAtTime(at), null);
+    if (r) return readable(r);
+  }
+  return readable(await safe(() => param.getStartValue(), null));
+}
+
+async function describeComponent(comp, k, item, withParams) {
+  const out = { index: k, matchName: await safe(() => comp.getMatchName(), null), name: await safe(() => comp.getDisplayName(), null) };
+  if (!withParams) return out;
+  const n = safe0(() => comp.getParamCount()) || 0;
+  out.params = [];
+  const inPt = item ? await safe(() => item.getInPoint(), null) : null;
+  for (let i = 0; i < n; i++) {
+    const p = safe0(() => comp.getParam(i));
+    if (!p) continue;
+    const d = { index: i, name: p.displayName || null, value: await paramValue(p, inPt) };
+    if (safe0(() => p.isTimeVarying())) {
+      d.keyframes = (safe0(() => p.getKeyframeListAsTickTimes()) || []).length;
+    }
+    out.params.push(d);
+  }
+  return out;
+}
+
+async function findComponent(chain, ref) {
+  const n = chain.getComponentCount();
+  const want = lower(ref.component);
+  const hits = [];
+  for (let k = 0; k < n; k++) {
+    const c = chain.getComponentAtIndex(k);
+    const mn = lower(await safe(() => c.getMatchName(), ""));
+    const dn = lower(await safe(() => c.getDisplayName(), ""));
+    if (mn === want || dn === want || mn === "ae." + want) hits.push({ comp: c, index: k });
+  }
+  if (!hits.length) throw fail("The clip has no effect \"" + ref.component + "\".", "Use pr_clip_effects to list the clip's effects and their matchNames.");
+  const nth = ref.occurrence ? ref.occurrence - 1 : 0;
+  if (!hits[nth]) throw fail("The clip has " + hits.length + " \"" + ref.component + "\" effects, not " + ref.occurrence + ".");
+  return hits[nth];
+}
+
+function findParam(comp, ref) {
+  const n = comp.getParamCount();
+  if (typeof ref === "number") {
+    const p = ref >= 0 && ref < n ? comp.getParam(ref) : null;
+    if (!p) throw fail("This effect has " + n + " params, no param " + ref + ".");
+    return p;
+  }
+  const names = [];
+  for (let i = 0; i < n; i++) {
+    const p = comp.getParam(i);
+    if (lower(p.displayName) === lower(ref)) return p;
+    names.push(p.displayName);
+  }
+  throw fail("No param \"" + ref + "\" on this effect.", "Params: " + names.filter(Boolean).join(", "));
+}
+
+function toValue(v) {
+  if (Array.isArray(v)) return new ppro.PointF(v[0], v[1]);
+  if (v && typeof v === "object" && "r" in v) return new ppro.Color(v.r, v.g, v.b, v.a === undefined ? 1 : v.a);
+  return v;
+}
+
+function sameValue(want, got) {
+  if (Array.isArray(want)) return Array.isArray(got) && want.every((w, i) => sameValue(w, got[i]));
+  if (want && typeof want === "object") return got && ["r", "g", "b"].every((k) => sameValue(want[k], got[k]));
+  if (typeof want === "number") return typeof got === "number" && Math.abs(want - got) <= Math.max(0.01, Math.abs(want) * 0.0005);
+  return want === got;
+}
+
+const INTERP = () => ({ linear: C.InterpolationMode ? C.InterpolationMode.LINEAR : 2, hold: C.InterpolationMode ? C.InterpolationMode.HOLD : 1, bezier: C.InterpolationMode ? C.InterpolationMode.BEZIER : 0 });
+
+// Volume: Premiere stores clip Level as linear gain where 0 dB = 0.1778 (10^(-15/20)).
+function dbToLevel(db) { return Math.pow(10, (db - 15) / 20); }
+function levelToDb(l) { return l > 0 ? round(20 * Math.log10(l) + 15) : -Infinity; }
+
+async function clipCtx(args) {
+  const p = await project();
+  const { seq } = await findSequence(p, args.sequence);
+  const g = await grid(seq);
+  const found = await findClip(seq, g, args.clip);
+  return { p, seq, g, found };
+}
+
+Object.assign(COMMANDS, {
+  async listEffects(args) {
+    const kind = args.kind || "video";
+    const filter = lower(args.filter);
+    let list = [];
+    if (kind === "video") {
+      const mn = await ppro.VideoFilterFactory.getMatchNames();
+      const dn = await safe(() => ppro.VideoFilterFactory.getDisplayNames(), []);
+      list = mn.map((m, i) => ({ matchName: m, name: dn[i] || null }));
+    } else if (kind === "audio") {
+      list = (await ppro.AudioFilterFactory.getDisplayNames()).map((n) => ({ name: n }));
+    } else {
+      list = (await ppro.TransitionFactory.getVideoTransitionMatchNames()).map((m) => ({ matchName: m }));
+    }
+    if (filter) list = list.filter((e) => lower(e.matchName).includes(filter) || lower(e.name).includes(filter));
+    const offset = args.offset || 0, limit = args.limit || 100;
+    const page = list.slice(offset, offset + limit);
+    return { kind, total: list.length, returned: page.length, nextOffset: offset + limit < list.length ? offset + limit : undefined, effects: page };
+  },
+
+  async clipEffects(args) {
+    const { found } = await clipCtx(args);
+    const chain = await chainOf(found.item);
+    const out = [];
+    for (let k = 0; k < chain.getComponentCount(); k++) out.push(await describeComponent(chain.getComponentAtIndex(k), k, found.item, true));
+    return { clip: await describeClip(found.item, found.track.label), effects: out };
+  },
+
+  async effect(args) {
+    const { p, found } = await clipCtx(args);
+    const chain = await chainOf(found.item);
+    const before = chain.getComponentCount();
+    if (args.action === "remove") {
+      const hit = await findComponent(chain, args);
+      const desc = await describeComponent(hit.comp, hit.index, null, false);
+      transact(p, "Remove effect", (ca) => ca.addAction(chain.createRemoveComponentAction(hit.comp)));
+      const after = (await chainOf(found.item)).getComponentCount();
+      const out = { removed: desc };
+      if (after !== before - 1) out.mismatches = [{ problem: "the effect is still on the clip (Premiere may not allow removing built-in effects)" }];
+      return out;
+    }
+    let comp;
+    if (found.track.kind === "video") {
+      comp = await ppro.VideoFilterFactory.createComponent(args.component).catch(() => null);
+      if (!comp) throw fail("Premiere has no video effect with matchName \"" + args.component + "\".", "Use pr_list_effects to find matchNames (e.g. AE.ADBE Gaussian Blur 2).");
+    } else {
+      comp = await ppro.AudioFilterFactory.createComponentByDisplayName(args.component, found.item).catch(() => null);
+      if (!comp) throw fail("Premiere has no audio effect named \"" + args.component + "\".", "Use pr_list_effects with kind audio.");
+    }
+    transact(p, "Add effect", (ca) => ca.addAction(args.index !== undefined ? chain.createInsertComponentAction(comp, args.index) : chain.createAppendComponentAction(comp)));
+    const chain2 = await chainOf(found.item);
+    const n = chain2.getComponentCount();
+    const out = {};
+    if (n !== before + 1) { out.mismatches = [{ problem: "the effect count did not grow" }]; return out; }
+    const k = args.index !== undefined ? args.index : n - 1;
+    out.added = await describeComponent(chain2.getComponentAtIndex(k), k, found.item, true);
+    return out;
+  },
+
+  async setParams(args) {
+    const { p, g, found } = await clipCtx(args);
+    const chain = await chainOf(found.item);
+    const { comp } = await findComponent(chain, args);
+    const inPt = await found.item.getInPoint();
+    const start = await found.item.getStartTime();
+    // Keyframe times are given from the clip's start; Premiere keys them in media time.
+    const kfTime = (s) => tick(g, s + inPt.seconds);
+    const interp = INTERP();
+    const jobs = args.params.map((pr) => ({ pr, param: findParam(comp, pr.param) }));
+    transact(p, "Set effect params", (ca) => {
+      for (const { pr, param } of jobs) {
+        if (pr.keyframes && pr.keyframes.length) {
+          if (!param.isTimeVarying()) ca.addAction(param.createSetTimeVaryingAction(true));
+          for (const k of pr.keyframes) {
+            const kf = param.createKeyframe(toValue(k.value));
+            kf.position = kfTime(k.time);
+            ca.addAction(param.createAddKeyframeAction(kf));
+          }
+        } else if (pr.value !== undefined) {
+          if (param.isTimeVarying()) ca.addAction(param.createSetTimeVaryingAction(false));
+          ca.addAction(param.createSetValueAction(param.createKeyframe(toValue(pr.value)), true));
+        }
+      }
+    });
+    const withInterp = jobs.filter((j) => j.pr.keyframes && j.pr.keyframes.length && j.pr.interpolation);
+    if (withInterp.length) {
+      transact(p, "Keyframe interpolation", (ca) => {
+        for (const { pr, param } of withInterp) for (const k of pr.keyframes) ca.addAction(param.createSetInterpolationAtKeyframeAction(kfTime(k.time), interp[pr.interpolation], true));
+      });
+    }
+    const results = [], mism = [];
+    for (const { pr, param } of jobs) {
+      const r = { param: param.displayName };
+      if (pr.keyframes && pr.keyframes.length) {
+        const times = (param.getKeyframeListAsTickTimes() || []).map((t) => round(t.seconds - inPt.seconds));
+        r.keyframes = [];
+        for (const k of pr.keyframes) {
+          const got = await paramValue(param, kfTime(k.time), true);
+          r.keyframes.push({ time: k.time, value: got });
+          if (!times.some((t) => framesEqual(g, t, k.time))) mism.push({ param: param.displayName, time: k.time, problem: "no keyframe at this time" });
+          else if (!sameValue(k.value, got)) mism.push({ param: param.displayName, time: k.time, requested: k.value, actual: got });
+        }
+        r.keyframeTimes = times;
+      } else if (pr.value !== undefined) {
+        r.value = await paramValue(param, null);
+        if (!sameValue(pr.value, r.value)) mism.push({ param: param.displayName, requested: pr.value, actual: r.value });
+      }
+      results.push(r);
+    }
+    const out = { clip: await describeClip(found.item, found.track.label), params: results };
+    void start;
+    if (mism.length) out.mismatches = mism;
+    return out;
+  },
+
+  async volume(args) {
+    const { p, g, found } = await clipCtx(args);
+    if (found.track.kind !== "audio") throw fail("Volume is set on audio clips (A1, A2, ...).", "Address the clip's audio part, e.g. { track: \"A1\", start: 0 }.");
+    const chain = await chainOf(found.item);
+    let level = null;
+    for (let k = 0; k < chain.getComponentCount() && !level; k++) {
+      const c = chain.getComponentAtIndex(k);
+      const names = lower(await safe(() => c.getMatchName(), "")) + " " + lower(await safe(() => c.getDisplayName(), ""));
+      if (!names.includes("volume")) continue;
+      for (let i = 0; i < c.getParamCount(); i++) if (lower(c.getParam(i).displayName) === "level") level = c.getParam(i);
+    }
+    if (!level) throw fail("Could not find the clip's Volume > Level control.");
+    const inPt = await found.item.getInPoint();
+    const kfTime = (s) => tick(g, s + inPt.seconds);
+    transact(p, "Set volume", (ca) => {
+      if (args.keyframes && args.keyframes.length) {
+        if (!level.isTimeVarying()) ca.addAction(level.createSetTimeVaryingAction(true));
+        for (const k of args.keyframes) {
+          const kf = level.createKeyframe(dbToLevel(k.db));
+          kf.position = kfTime(k.time);
+          ca.addAction(level.createAddKeyframeAction(kf));
+        }
+      } else {
+        if (level.isTimeVarying()) ca.addAction(level.createSetTimeVaryingAction(false));
+        ca.addAction(level.createSetValueAction(level.createKeyframe(dbToLevel(args.db)), true));
+      }
+    });
+    const mism = [], out = { clip: await describeClip(found.item, found.track.label) };
+    if (args.keyframes && args.keyframes.length) {
+      out.keyframes = [];
+      for (const k of args.keyframes) {
+        const db = levelToDb(await paramValue(level, kfTime(k.time), true));
+        out.keyframes.push({ time: k.time, db });
+        if (Math.abs(db - k.db) > 0.05) mism.push({ time: k.time, requested: k.db, actual: db });
+      }
+    } else {
+      out.db = levelToDb(await paramValue(level, null));
+      if (Math.abs(out.db - args.db) > 0.05) mism.push({ requested: args.db, actual: out.db });
+    }
+    if (mism.length) out.mismatches = mism;
+    return out;
+  },
+
+  async transition(args) {
+    const { p, seq, g, found } = await clipCtx(args);
+    if (found.track.kind !== "video") throw fail("Premiere's API only adds video transitions.", "Audio transitions are not available to plugins yet.");
+    const tr = await trackOf(seq, found.track);
+    const TT = C.TrackItemType ? C.TrackItemType.TRANSITION : 2;
+    // Premiere 27.0 returns empty placeholders for transition items, so only their number is readable.
+    const count = async () => ((await safe(() => tr.getTrackItems(TT, false), [])) || []).length;
+    const before = await count();
+    const atStart = args.at === "start";
+    if (args.action === "remove") {
+      const pos = C.TransitionPosition ? (atStart ? C.TransitionPosition.START : C.TransitionPosition.END) : (atStart ? 0 : 1);
+      transact(p, "Remove transition", (ca) => ca.addAction(found.item.createRemoveVideoTransitionAction(pos)));
+      const after = await count();
+      const out = { track: found.track.label, transitionsOnTrack: after };
+      if (after >= before) out.mismatches = [{ problem: "no transition was removed (is there one at the clip's " + args.at + "?)" }];
+      return out;
+    }
+    let t;
+    try { t = ppro.TransitionFactory.createVideoTransition(args.name || "AE.ADBE Cross Dissolve New"); } catch (e) { t = null; }
+    if (!t) throw fail("Premiere has no video transition \"" + args.name + "\".", "Use pr_list_effects with kind transition.");
+    const align = { center: 0, start: 1, end: 2 };
+    const opts = new ppro.AddTransitionOptions().setApplyToStart(atStart).setDuration(tick(g, args.duration || 1));
+    if (args.alignment) opts.setTransitionAlignment(align[args.alignment]);
+    if (args.singleSided) opts.setForceSingleSided(true);
+    transact(p, "Add transition", (ca) => ca.addAction(found.item.createAddVideoTransitionAction(t, opts)));
+    const after = await count();
+    const out = { track: found.track.label, transitionsOnTrack: after, note: "Premiere's API can't read a transition's exact timing back; check it with pr_preview_frame if it matters." };
+    if (after <= before) out.mismatches = [{ problem: "no new transition appeared on " + found.track.label + " (an existing one may have been replaced)" }];
+    return out;
+  },
+
+  async insertMogrt(args) {
+    const p = await project();
+    const { seq } = await findSequence(p, args.sequence);
+    const g = await grid(seq);
+    const v = parseTrack(args.videoTrack || "V2"), a = parseTrack(args.audioTrack || "A1");
+    const editor = ppro.SequenceEditor.getEditor(seq);
+    let items = null, err = null;
+    p.lockedAccess(() => { try { items = editor.insertMogrtFromPath(args.path, tick(g, args.time), v.index, a.index); } catch (e) { err = e; } });
+    if (err) throw err;
+    if (!items || !items.length) throw fail("Premiere did not insert the template.", "Check that the .mogrt file exists and is a Premiere-compatible template.");
+    const video = items[0];
+    const out = { clip: await describeClip(video, v.label) };
+    // Text and other template controls live on the "Graphic Parameters" component.
+    const chain = await chainOf(video);
+    const controls = [];
+    for (let k = 0; k < chain.getComponentCount(); k++) {
+      const c = chain.getComponentAtIndex(k);
+      for (let i = 0; i < c.getParamCount(); i++) {
+        const prm = c.getParam(i);
+        const val = await safe(() => prm.getStartValue(), null);
+        controls.push({ comp: c, k, param: prm, raw: val, name: prm.displayName, value: readable(val) });
+      }
+    }
+    const mism = [];
+    if (args.text && Object.keys(args.text).length) {
+      const jobs = [];
+      for (const key of Object.keys(args.text)) {
+        const hit = controls.find((c) => lower(c.name) === lower(key)) || (/^\d+$/.test(key) ? controls.filter((c) => c.raw && typeof c.raw.getText === "function")[Number(key)] : null);
+        if (!hit) { mism.push({ control: key, problem: "no such control" }); continue; }
+        if (hit.raw && typeof hit.raw.setText === "function") { hit.raw.setText(args.text[key]); jobs.push({ hit, value: hit.raw }); }
+        else jobs.push({ hit, value: args.text[key] });
+      }
+      if (jobs.length) transact(p, "Template text", (ca) => { for (const j of jobs) ca.addAction(j.hit.param.createSetValueAction(j.hit.param.createKeyframe(j.value), true)); });
+      for (const j of jobs) {
+        const now = readable(await safe(() => j.hit.param.getStartValue(), null));
+        const want = args.text[Object.keys(args.text).find((k) => lower(k) === lower(j.hit.name)) || ""] ?? (typeof j.value === "string" ? j.value : j.value.getText());
+        if (now !== want) mism.push({ control: j.hit.name, requested: want, actual: now });
+      }
+    }
+    out.controls = controls.filter((c) => c.name).map((c) => ({ effect: c.k, name: c.name, value: c.value })).slice(0, 60);
+    if (mism.length) out.mismatches = mism;
+    return out;
+  },
+
+  async exportSequence(args) {
+    const p = await project();
+    const { seq, active } = await findSequence(p, args.sequence);
+    const mgr = ppro.EncoderManager.getManager();
+    const type = args.queue ? (C.ExportType ? C.ExportType.QUEUE_TO_AME : 0) : (C.ExportType ? C.ExportType.IMMEDIATELY : 2);
+    const ext = await safe(() => ppro.EncoderManager.getExportFileExtension(seq, args.preset), null);
+    // exportSequence only resolves when the render ends, which can take minutes (or never, if a
+    // template made in After Effects stalls). Give it a few seconds to fail fast, then let the
+    // server watch the output file.
+    const started = mgr.exportSequence(seq, type, args.output, args.preset, args.full !== false);
+    const ok = await Promise.race([started, new Promise((r) => setTimeout(() => r("running"), 4000))]);
+    if (ok === false) throw fail("Premiere did not start the export.", "Check the preset file and that the output folder exists.");
+    return { sequence: { id: seq.guid.toString(), name: seq.name }, usedActiveSequence: active || undefined, output: args.output, extension: ext, queued: !!args.queue, duration: secs(await safe(() => seq.getEndTime(), null)) };
+  },
+
+  async transcript(args) {
+    const p = await project();
+    const item = await projectItemFor(p, args.itemId);
+    const clip = ppro.ClipProjectItem.cast(item);
+    if (!clip) throw fail("That project item is not a clip.");
+    let has = await safe(() => ppro.Transcript.hasTranscript(clip), false);
+    if (!has && args.transcribe) {
+      const ok = await ppro.Transcript.transcribeClipProjectItem(clip, args.language ? { language: args.language } : undefined);
+      if (!ok) throw fail("Premiere could not transcribe this clip.", "The speech-to-text language pack may need to be installed (Window > Text > Transcript).");
+      has = await safe(() => ppro.Transcript.hasTranscript(clip), false);
+    }
+    if (!has) return { itemId: args.itemId, hasTranscript: false, hint: "Set transcribe: true to create one." };
+    const raw = await ppro.Transcript.exportToJSON(clip);
+    let data = null;
+    try { data = JSON.parse(raw); } catch (e) { return { itemId: args.itemId, hasTranscript: true, raw: String(raw).slice(0, 20000) }; }
+    const segs = (data.segments || data.Segments || []).map((s) => {
+      const words = s.words || s.Words || [];
+      const text = s.text || words.map((w) => w.text || w.Text || "").join(" ").replace(/\s+([,.!?])/g, "$1");
+      const start = s.start ?? s.Start ?? (words[0] && (words[0].start ?? words[0].Start));
+      const dur = s.duration ?? s.Duration;
+      return { start: start !== undefined ? round(Number(start)) : null, end: dur !== undefined && start !== undefined ? round(Number(start) + Number(dur)) : undefined, speaker: s.speaker ?? s.Speaker, text };
+    });
+    const offset = args.offset || 0, limit = args.limit || 200;
+    return { itemId: args.itemId, hasTranscript: true, language: data.language, total: segs.length, nextOffset: offset + limit < segs.length ? offset + limit : undefined, segments: segs.slice(offset, offset + limit), keys: segs.length ? undefined : Object.keys(data).slice(0, 20) };
   },
 });
 

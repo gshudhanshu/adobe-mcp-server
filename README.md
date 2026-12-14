@@ -5,7 +5,7 @@
 
 Let AI agents (Claude, Cursor, Codex, VS Code…) drive **Adobe After Effects** and **Premiere Pro**: build comps, animate layers, apply effects, write expressions, read timelines, and **look at the rendered frame** to check their own work.
 
-**Premiere Pro support is new (preview):** read projects and timelines, import media, build sequences, insert/overwrite, move, trim, ripple delete, duplicate and enable clips (linked audio included), markers, and preview frames. Effects, transitions, audio and export are next. Photoshop, Illustrator and InDesign follow, on the same core.
+**Premiere Pro support is new (preview):** read projects and timelines, import media, build sequences, insert/overwrite, move, trim, ripple delete, duplicate and enable clips (linked audio included), markers, effects and keyframes, transitions, volume, Motion Graphics templates, export (file checked on disk) and transcripts. Photoshop, Illustrator and InDesign follow, on the same core.
 
 - **No plugin required for After Effects.** It talks to the After Effects that's already open. There's nothing to sign and no CEP debug mode to turn on. Premiere Pro needs a small plugin, installed with one command, no signing or developer mode.
 - **Sees its own work.** `ae_preview_frame` returns the rendered frame as an image, so the agent can check what it built before saying it's done.
@@ -194,6 +194,8 @@ Round trip: OK in 97 ms via panel (AE 27.0.1x10, project "MyProject.aep")
 | `npx` not found (Windows clients) | Use `"command": "cmd", "args": ["/c", "npx", "-y", "github:gshudhanshu/adobe-mcp-server"]`. |
 | Wrong After Effects version picked | Set `AE_MCP_EXECUTABLE` to the full path of `AfterFX.com` (Windows) or the `.app` (macOS). |
 | `The Adobe MCP plugin in Premiere Pro is not connected` | Run `install premiere` **from your own terminal** (an AI app may write to a private copy of AppData that Premiere can't see), then restart Premiere. Check **Window › UXP Plugins › Adobe MCP**. |
+| Premiere's Home screen stays in front after the AI opens a project | Close it with the **×** at its top right. Premiere's API can't close it. |
+| A Premiere export or preview never finishes | Templates made in After Effects render through After Effects in the background and can stall. `pr_export` returns "rendering" instead of hanging; check later with `pr_export_status`. Other tools keep working. |
 | Anything else | Ask the AI to call `ae_logs`, or run `doctor`, and [open an issue](https://github.com/gshudhanshu/adobe-mcp-server/issues). |
 
 ## Tools
@@ -242,6 +244,15 @@ Round trip: OK in 97 ms via panel (AE 27.0.1x10, project "MyProject.aep")
 | `pr_duplicate_clip` | Copy a clip along the timeline or to another track |
 | `pr_razor` | Split at a time (Premiere 27.1+) |
 | `pr_markers` | Add (name, comment, chapter, color) and remove markers |
+| `pr_list_effects` | Search installed video/audio effects and transitions (matchNames) |
+| `pr_clip_effects` | A clip's effects with every parameter value |
+| `pr_effect` | Add or remove an effect |
+| `pr_set_params` | Set effect values or keyframes (Motion, Opacity, any effect) |
+| `pr_volume` | Clip volume in dB, or volume keyframes for fades |
+| `pr_transition` | Add or remove video transitions |
+| `pr_insert_mogrt` | Insert a Motion Graphics template (.mogrt) |
+| `pr_export` / `pr_export_status` | Render with a preset; the file is checked on disk (and with ffprobe if installed) |
+| `pr_transcript` | Read or create a clip's speech transcript |
 
 Sequences are picked by id or name. If you leave it out, the open sequence is used, and the result says so (`usedActiveSequence`). That way the AI never edits the wrong timeline without knowing.
 
@@ -305,7 +316,7 @@ If commands time out, enable **Preferences › Scripting & Expressions › Allow
 - [ ] One-command setup for every MCP client, plus a `.mcpb` bundle
 - [x] Premiere Pro: plugin, connection hub, project and timeline reading, import, sequences, frame preview
 - [x] Premiere Pro editing: insert/overwrite, move, trim, ripple delete, duplicate, enable, markers (razor on 27.1+)
-- [ ] Premiere Pro: effects, transitions, audio levels, MOGRTs, export
+- [x] Premiere Pro: effects and keyframes, transitions, volume, MOGRTs, export, transcripts
 - [ ] Photoshop, Illustrator, InDesign (no plugin needed: COM / AppleScript)
 - [ ] UXP bridge for After Effects once UXP leaves beta
 

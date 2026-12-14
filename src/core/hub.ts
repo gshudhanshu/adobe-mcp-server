@@ -249,7 +249,7 @@ export class Hub {
           : new BridgeError(`${app} did not answer "${cmd}" within ${Math.round(timeoutMs / 1000)}s.`, "A dialog may be open in the app, or it is busy. Check the app, then retry."));
       }, timeoutMs);
       this.pending.set(id, { resolve, reject, timer, app } as Pending & { app: string });
-      conn.ws.send(JSON.stringify({ type: "call", id, cmd, args }), (err) => {
+      conn.ws.send(JSON.stringify({ type: "call", id, cmd, args, timeoutMs }), (err) => {
         if (err) this.settle(id, { type: "result", ok: false, error: { message: `Could not reach the ${app} plugin: ${err.message}` } });
       });
     });
