@@ -256,9 +256,10 @@ export class Hub {
       const timer = setTimeout(() => {
         const p = this.pending.get(id);
         this.pending.delete(id);
+        const name = APP_NAMES[app] ?? app;
         reject(p?.started
-          ? new BridgeError(`${app} started "${cmd}" but did not finish within ${Math.round(timeoutMs / 1000)}s.`, "It may still finish. Check the state before retrying.", "unknown")
-          : new BridgeError(`${app} did not answer "${cmd}" within ${Math.round(timeoutMs / 1000)}s.`, "A dialog may be open in the app, or it is busy. Check the app, then retry."));
+          ? new BridgeError(`${name} started "${cmd}" but did not finish within ${Math.round(timeoutMs / 1000)}s.`, "It may still finish. Check the state before retrying.", "unknown")
+          : new BridgeError(`${name} did not answer "${cmd}" within ${Math.round(timeoutMs / 1000)}s.`, "A dialog may be open in the app, or it is busy. Check the app, then retry."));
       }, timeoutMs);
       this.pending.set(id, { resolve, reject, timer, app } as Pending & { app: string });
       conn.ws.send(JSON.stringify({ type: "call", id, cmd, args, timeoutMs }), (err) => {
@@ -309,6 +310,8 @@ export class Hub {
     }
   }
 }
+
+const APP_NAMES: Record<string, string> = { premiere: "Premiere Pro", photoshop: "Photoshop" };
 
 function notConnected(app: string): BridgeError {
   if (app === "photoshop") {

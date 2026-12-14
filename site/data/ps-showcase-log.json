@@ -1,0 +1,176 @@
+[
+ {
+  "tool": "ps_open",
+  "args": {
+   "path": "vase.png"
+  },
+  "outcome": "verified"
+ },
+ {
+  "tool": "ps_canvas",
+  "args": {
+   "doc": 118,
+   "op": "resizeImage",
+   "width": 1600,
+   "height": 1000
+  },
+  "outcome": "verified"
+ },
+ {
+  "tool": "ps_document_info",
+  "args": {
+   "doc": 118
+  },
+  "outcome": "read"
+ },
+ {
+  "tool": "ps_layer_op",
+  "args": {
+   "doc": 118,
+   "op": "duplicate",
+   "layer": 1,
+   "name": "Vase"
+  },
+  "outcome": "verified"
+ },
+ {
+  "tool": "ps_selection",
+  "args": {
+   "doc": 118,
+   "op": "subject",
+   "layer": "Vase"
+  },
+  "outcome": "verified"
+ },
+ {
+  "tool": "ps_mask",
+  "args": {
+   "doc": 118,
+   "layer": "Vase",
+   "op": "add"
+  },
+  "outcome": "verified"
+ },
+ {
+  "tool": "ps_selection",
+  "args": {
+   "doc": 118,
+   "op": "none"
+  },
+  "outcome": "verified"
+ },
+ {
+  "tool": "ps_add_layer",
+  "args": {
+   "doc": 118,
+   "type": "solid",
+   "name": "Backdrop",
+   "color": "#ecdcc8"
+  },
+  "outcome": "verified"
+ },
+ {
+  "tool": "ps_layer_op",
+  "args": {
+   "doc": 118,
+   "op": "moveTo",
+   "layer": "Backdrop",
+   "target": "Vase",
+   "placement": "below"
+  },
+  "outcome": "verified"
+ },
+ {
+  "tool": "ps_set_layer",
+  "args": {
+   "doc": 118,
+   "layer": 1,
+   "visible": false
+  },
+  "outcome": "verified"
+ },
+ {
+  "tool": "ps_layer_style",
+  "args": {
+   "doc": 118,
+   "layer": "Vase",
+   "style": "dropShadow",
+   "params": {
+    "color": "#4a2f1c",
+    "opacity": 40,
+    "size": 45,
+    "distance": 35,
+    "angle": 120
+   }
+  },
+  "outcome": "verified"
+ },
+ {
+  "tool": "ps_set_layer",
+  "args": {
+   "doc": 118,
+   "layer": "Vase",
+   "scale": [
+    85
+   ],
+   "position": [
+    930,
+    110
+   ]
+  },
+  "outcome": "verified"
+ },
+ {
+  "tool": "ps_add_layer",
+  "args": {
+   "doc": 118,
+   "type": "text",
+   "name": "Title",
+   "text": "Vessel",
+   "fontSize": 150,
+   "color": "#173f44",
+   "position": [
+    110,
+    470
+   ]
+  },
+  "outcome": "verified"
+ },
+ {
+  "tool": "ps_add_layer",
+  "args": {
+   "doc": 118,
+   "type": "text",
+   "name": "Caption",
+   "text": "Cut out, shadowed and set by an AI agent",
+   "fontSize": 30,
+   "color": "#4a2f1c",
+   "position": [
+    116,
+    540
+   ]
+  },
+  "outcome": "verified"
+ },
+ {
+  "tool": "ps_add_layer",
+  "args": {
+   "doc": 118,
+   "type": "adjustment",
+   "adjustment": "vibrance",
+   "params": {
+    "vibrance": 25
+   },
+   "name": "Vibrance"
+  },
+  "outcome": "verified"
+ },
+ {
+  "tool": "ps_preview",
+  "args": {
+   "doc": 118,
+   "maxSize": 1600
+  },
+  "outcome": "read"
+ }
+]

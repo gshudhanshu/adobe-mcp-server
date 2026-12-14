@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adobe MCP Server: AI agents in After Effects, Premiere Pro and Photoshop</title>
+<meta name="description" content="Open-source MCP server that lets Claude, Cursor, Codex and other AI agents work inside After Effects, Premiere Pro and Photoshop. Every change is read back from the app.">
+<meta property="og:title" content="Adobe MCP Server">
+<meta property="og:description" content="Let AI agents work inside After Effects, Premiere Pro and Photoshop. Every change is read back from the app.">
+<meta property="og:image" content="img/ps-showcase.jpg">
+<meta name="theme-color" content="#e8edef">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <a class="mark" href="./" aria-label="Adobe MCP Server, home">
+    <svg class="reg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><path d="M12 1v22M1 12h22"/></svg>
+    <span>Adobe MCP Server</span>
+  </a>
+  <nav aria-label="Main">
+    <a href="#apps">Apps</a>
+    <a href="#install">Install</a>
+    <a href="#tools">Tools</a>
+    <a class="gh" href="https://github.com/gshudhanshu/adobe-mcp-server">GitHub</a>
+  </nav>
+</header>
+
+<main id="main">
+
+<section class="hero">
+  <div class="hero-copy">
+    <h1>Your AI agent, working inside After&nbsp;Effects, Premiere&nbsp;Pro and Photoshop.</h1>
+    <p class="lede">An open-source MCP server for Claude, Cursor, Codex and other AI apps. The agent builds comps, edits timelines and retouches images in the app you already have open. Every change is read back from the app, so the agent knows what really happened.</p>
+    <div class="cmd" data-copy="npx -y github:gshudhanshu/adobe-mcp-server">
+      <code>npx -y github:gshudhanshu/adobe-mcp-server</code>
+      <button type="button" class="copy">Copy</button>
+    </div>
+    <p class="actions">
+      <a class="btn" href="#install">Set it up in your AI app</a>
+      <a class="btn ghost" href="https://github.com/gshudhanshu/adobe-mcp-server">Star it on GitHub</a>
+    </p>
+    <p class="fine">Free and MIT licensed. Windows and macOS. No extension signing, no developer mode.</p>
+  </div>
+
+  <figure class="hero-proof">
+    <div class="proof">
+      <img src="img/ps-showcase.jpg" width="1600" height="1000" alt="A teal ceramic vase cut out from a busy background, with a soft drop shadow, on a plain beige backdrop next to the title Vessel.">
+    </div>
+    <figcaption>
+      <p class="tape-head">Made in Photoshop through 16 tool calls, the same ones an agent makes. Every change came back verified.</p>
+      <ol class="tape" id="tape" aria-label="Tool calls that made this image"></ol>
+    </figcaption>
+  </figure>
+</section>
+
+<section id="apps" class="apps">
+  <h2>Three apps today. Illustrator and InDesign are next.</h2>
+  <p class="section-lede">Each app is reached the way it allows, with the least setup we could manage. The coverage pages list every feature that works, works partly, or can't be done, and why.</p>
+
+  <div class="app-list">
+    <article class="app" data-app="ae">
+      <header>
+        <h3>After Effects</h3>
+        <p class="how">Talks to the After Effects that is already open. No plugin.</p>
+      </header>
+      <p>Build comps and layers, keyframe and ease any property, write expressions, apply effects and presets, edit text, work with masks, shapes and 3D, queue renders. The agent can look at a rendered frame to check its own work.</p>
+      <dl class="meta"><div><dt>Versions</dt><dd>2024 to 2027</dd></div><div><dt>Tools</dt><dd class="n-tools">23</dd></div></dl>
+      <div class="cov" aria-label="Feature coverage"></div>
+      <a href="https://github.com/gshudhanshu/adobe-mcp-server/blob/main/COVERAGE.md">After Effects coverage</a>
+    </article>
+
+    <article class="app" data-app="pr">
+      <header>
+        <h3>Premiere Pro</h3>
+        <p class="how">A small plugin, installed with one command.</p>
+      </header>
+      <p>Read projects and timelines, import media, build sequences, insert, overwrite, trim and ripple delete, markers, effects and keyframes, transitions, volume, Motion Graphics templates, transcripts, and exports checked on disk.</p>
+      <dl class="meta"><div><dt>Versions</dt><dd>25.6 and newer</dd></div><div><dt>Tools</dt><dd class="n-tools">28</dd></div></dl>
+      <div class="cov" aria-label="Feature coverage"></div>
+      <a href="https://github.com/gshudhanshu/adobe-mcp-server/blob/main/COVERAGE-premiere.md">Premiere Pro coverage</a>
+    </article>
+
+    <article class="app" data-app="ps">
+      <header>
+        <h3>Photoshop</h3>
+        <p class="how">A small plugin that loads with Photoshop.</p>
+      </header>
+      <p>Documents and layers of every kind, text, adjustments, filters, Select Subject and Select Sky, Remove Background, layer masks and styles, canvas and crop, placed images, previews. Each change is one history step.</p>
+      <dl class="meta"><div><dt>Versions</dt><dd>24.2 and newer</dd></div><div><dt>Tools</dt><dd class="n-tools">19</dd></div></dl>
+      <div class="cov" aria-label="Feature coverage"></div>
+      <a href="https://github.com/gshudhanshu/adobe-mcp-server/blob/main/COVERAGE-photoshop.md">Photoshop coverage</a>
+    </article>
+  </div>
+  <p class="next">Coming next: <strong>Illustrator</strong> and <strong>InDesign</strong>, on the same core. Research on the existing servers for both is in <a href="https://github.com/gshudhanshu/adobe-mcp-server/tree/main/docs">docs</a>.</p>
+</section>
+
+<section class="see" aria-labelledby="see-h">
+  <h2 id="see-h">What it looks like</h2>
+
+  <figure class="compare">
+    <div class="proof">
+      <div class="ba" id="ba" style="--pos:50%">
+        <img src="img/ps-showcase.jpg" width="1600" height="1000" alt="After: the vase cut out on a plain backdrop with a shadow and a title.">
+        <div class="ba-before"><img src="img/ps-before.jpg" width="1600" height="1000" alt="Before: the same vase in front of a cluttered, colourful background."></div>
+        <span class="ba-line" aria-hidden="true"></span>
+        <label class="sr" for="ba-range">Drag to compare before and after</label>
+        <input id="ba-range" type="range" min="0" max="100" value="50">
+      </div>
+    </div>
+    <figcaption>Drag to compare. Left, the photo the agent was given. Right, its result: Select Subject, a layer mask, a backdrop, a drop shadow and two text layers. The <a href="https://github.com/gshudhanshu/adobe-mcp-server/blob/main/scripts/showcase-photoshop.mjs">script that made it</a> is in the repo.</figcaption>
+  </figure>
+
+  <figure class="workspace">
+    <div class="proof">
+      <img src="img/ps-workspace.jpg" width="1400" height="639" alt="The Photoshop window with the finished vase document open.">
+    </div>
+    <div class="layers">
+      <div class="proof tight">
+        <img src="img/ps-layers.png" width="534" height="676" alt="Photoshop's Layers panel: Vibrance adjustment, Caption and Title text layers, the Vase layer with a mask and a Drop Shadow effect, a Backdrop color fill, and the hidden original Background.">
+      </div>
+      <p>Real layers, not a flattened picture. The mask, the shadow and the text stay editable, and every step is in Photoshop's History, named <q>MCP: …</q>.</p>
+    </div>
+  </figure>
+</section>
+
+<section class="honest" aria-labelledby="honest-h">
+  <h2 id="honest-h">It tells the agent what really happened</h2>
+  <p class="section-lede">Most automation reports success as soon as a script runs. This server reads each change back from the app and says what applied, what didn't, and what to do next. These are real replies from Photoshop.</p>
+
+  <div class="replies">
+    <div class="reply">
+      <h3>A change that worked</h3>
+      <p>Added a white stroke to a text layer. The reply carries the style as Photoshop now has it.</p>
+      <pre><code>{
+  "outcome": "verified",
+  "layer": { "name": "Caption", "kind": "text" },
+  "styles": {
+    "stroke": { "enabled": true, "size": 2,
+                "opacity": 100, "color": "#ffffff" }
+  },
+  "applied": ["on: stroke"]
+}</code></pre>
+    </div>
+    <div class="reply">
+      <h3>A change that can't be made</h3>
+      <p>Asked for a second mask on a layer that has one. The reply says why and how to go on.</p>
+      <pre><code>Error: The layer already has a mask.
+Hint: Delete it first (op delete) or apply it.</code></pre>
+    </div>
+    <div class="reply">
+      <h3>An app that is stuck</h3>
+      <p>If the app is busy or a dialog is open, the call stops waiting instead of hanging, and the agent is told not to repeat a change blindly.</p>
+      <pre><code>Photoshop started "layerStyle" but did not finish within 30s.
+Hint: It may still finish. Check the state before retrying.</code></pre>
+    </div>
+  </div>
+
+  <ul class="facts">
+    <li><strong>One undo per action.</strong> Each change is a single <q>MCP: …</q> step in Edit › Undo or History, and a failed change is rolled back.</li>
+    <li><strong>Sees its own work.</strong> Preview tools return the rendered frame or document as an image.</li>
+    <li><strong>Names, not just numbers.</strong> Refer to comps, sequences and layers by name, index or a stable id.</li>
+    <li><strong>Stays on your computer.</strong> Plugins talk to the server on 127.0.0.1 with a private token. Nothing is sent anywhere else.</li>
+  </ul>
+</section>
+
+<section id="install" class="install" aria-labelledby="install-h">
+  <h2 id="install-h">Set it up</h2>
+  <p class="section-lede">You need <a href="https://nodejs.org">Node.js 20 or newer</a>. Add the server to your AI app, then ask it to <q>check the After Effects connection</q>.</p>
+
+  <div class="tabs" role="tablist" aria-label="AI app">
+    <button role="tab" aria-selected="true" aria-controls="p-cc" id="t-cc">Claude Code</button>
+    <button role="tab" aria-selected="false" aria-controls="p-cd" id="t-cd" tabindex="-1">Claude Desktop</button>
+    <button role="tab" aria-selected="false" aria-controls="p-cu" id="t-cu" tabindex="-1">Cursor</button>
+    <button role="tab" aria-selected="false" aria-controls="p-vs" id="t-vs" tabindex="-1">VS Code</button>
+    <button role="tab" aria-selected="false" aria-controls="p-ws" id="t-ws" tabindex="-1">Windsurf</button>
+    <button role="tab" aria-selected="false" aria-controls="p-cx" id="t-cx" tabindex="-1">Codex CLI</button>
+    <button role="tab" aria-selected="false" aria-controls="p-ge" id="t-ge" tabindex="-1">Gemini CLI</button>
+  </div>
+
+  <div class="panel" role="tabpanel" id="p-cc" aria-labelledby="t-cc">
+    <p>Run this once. <code>-s user</code> makes it available in every project.</p>
+    <div class="cmd block" data-copy="claude mcp add adobe -s user -- npx -y github:gshudhanshu/adobe-mcp-server"><pre><code>claude mcp add adobe -s user -- npx -y github:gshudhanshu/adobe-mcp-server</code></pre><button type="button" class="copy">Copy</button></div>
+  </div>
+  <div class="panel" role="tabpanel" id="p-cd" aria-labelledby="t-cd" hidden>
+    <p>Open Settings › Developer › Edit Config, add this, then quit Claude Desktop from the tray and reopen it.</p>
+    <div class="cmd block"><pre><code>{
+  "mcpServers": {
+    "adobe": {
+      "command": "npx",
+      "args": ["-y", "github:gshudhanshu/adobe-mcp-server"]
+    }
+  }
+}</code></pre><button type="button" class="copy">Copy</button></div>
+  </div>
+  <div class="panel" role="tabpanel" id="p-cu" aria-labelledby="t-cu" hidden>
+    <p>Settings › MCP › Add new global MCP server, or edit <code>~/.cursor/mcp.json</code>.</p>
+    <div class="cmd block"><pre><code>{
+  "mcpServers": {
+    "adobe": { "command": "npx", "args": ["-y", "github:gshudhanshu/adobe-mcp-server"] }
+  }
+}</code></pre><button type="button" class="copy">Copy</button></div>
+  </div>
+  <div class="panel" role="tabpanel" id="p-vs" aria-labelledby="t-vs" hidden>
+    <p>For GitHub Copilot agent mode, add it to <code>.vscode/mcp.json</code>.</p>
+    <div class="cmd block"><pre><code>{
+  "servers": {
+    "adobe": { "type": "stdio", "command": "npx", "args": ["-y", "github:gshudhanshu/adobe-mcp-server"] }
+  }
+}</code></pre><button type="button" class="copy">Copy</button></div>
+  </div>
+  <div class="panel" role="tabpanel" id="p-ws" aria-labelledby="t-ws" hidden>
+    <p>Edit <code>~/.codeium/windsurf/mcp_config.json</code>.</p>
+    <div class="cmd block"><pre><code>{
+  "mcpServers": {
+    "adobe": { "command": "npx", "args": ["-y", "github:gshudhanshu/adobe-mcp-server"] }
+  }
+}</code></pre><button type="button" class="copy">Copy</button></div>
+  </div>
+  <div class="panel" role="tabpanel" id="p-cx" aria-labelledby="t-cx" hidden>
+    <p>Edit <code>~/.codex/config.toml</code>.</p>
+    <div class="cmd block"><pre><code>[mcp_servers.adobe]
+command = "npx"
+args = ["-y", "github:gshudhanshu/adobe-mcp-server"]</code></pre><button type="button" class="copy">Copy</button></div>
+  </div>
+  <div class="panel" role="tabpanel" id="p-ge" aria-labelledby="t-ge" hidden>
+    <p>Edit <code>~/.gemini/settings.json</code>.</p>
+    <div class="cmd block"><pre><code>{
+  "mcpServers": {
+    "adobe": { "command": "npx", "args": ["-y", "github:gshudhanshu/adobe-mcp-server"] }
+  }
+}</code></pre><button type="button" class="copy">Copy</button></div>
+  </div>
+
+  <h3 class="plug-h">For Premiere Pro and Photoshop, add the plugin</h3>
+  <ol class="steps">
+    <li>
+      <p>Run this in your own terminal (PowerShell or Terminal), not inside the AI app. Use <code>premiere</code> or <code>photoshop</code>.</p>
+      <div class="cmd" data-copy="npx -y github:gshudhanshu/adobe-mcp-server install photoshop"><code>npx -y github:gshudhanshu/adobe-mcp-server install photoshop</code><button type="button" class="copy">Copy</button></div>
+    </li>
+    <li><p>Restart the app. The plugin loads with it and connects by itself.</p></li>
+    <li><p>Ask your AI to <q>check the Photoshop connection</q>. Later versions of the plugin update themselves from the panel.</p></li>
+  </ol>
+</section>
+
+<section id="tools" class="tools" aria-labelledby="tools-h">
+  <h2 id="tools-h">Every tool</h2>
+  <p class="section-lede" id="tools-lede">Generated from the server itself, so this list always matches the code.</p>
+  <div class="filters">
+    <label class="search"><span class="sr">Search tools</span><input id="q" type="search" placeholder="Search, for example mask, keyframe, export" autocomplete="off"></label>
+    <div class="seg" role="group" aria-label="Filter by app">
+      <button type="button" aria-pressed="true" data-f="all">All</button>
+      <button type="button" aria-pressed="false" data-f="ae">After Effects</button>
+      <button type="button" aria-pressed="false" data-f="pr">Premiere Pro</button>
+      <button type="button" aria-pressed="false" data-f="ps">Photoshop</button>
+    </div>
+  </div>
+  <p class="count" id="count" aria-live="polite"></p>
+  <ul class="tool-list" id="tool-list"></ul>
+</section>
+
+<section class="contribute" aria-labelledby="contrib-h">
+  <h2 id="contrib-h">Help build it</h2>
+  <p>Bug reports with your app version and the tool's reply are the most useful thing you can send. Missing a feature? Check the coverage pages first: some things can't be scripted in a given app, and those are listed with the reason.</p>
+  <p class="actions">
+    <a class="btn ghost" href="https://github.com/gshudhanshu/adobe-mcp-server/issues/new/choose">Report a bug or ask for a feature</a>
+    <a class="btn ghost" href="https://github.com/gshudhanshu/adobe-mcp-server/blob/main/CONTRIBUTING.md">Read the contributing guide</a>
+  </p>
+</section>
+
+</main>
+
+<footer class="foot">
+  <p>MIT licensed. <a href="https://github.com/gshudhanshu/adobe-mcp-server">Source on GitHub</a>. <a href="https://github.com/gshudhanshu/adobe-mcp-server/blob/main/SECURITY.md">Security policy</a>.</p>
+  <p class="tm">An independent open-source project, not affiliated with or endorsed by Adobe. Adobe, After Effects, Premiere Pro, Photoshop, Illustrator and InDesign are trademarks of Adobe Inc. Images on this page were made by the server's own test scripts.</p>
+</footer>
+
+<script src="app.js" defer></script>
+</body>
+</html>

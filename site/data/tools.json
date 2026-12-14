@@ -1,0 +1,455 @@
+{
+ "version": "0.4.1",
+ "generated": "2026-12-14",
+ "apps": [
+  {
+   "key": "ae",
+   "name": "After Effects",
+   "coverage": {
+    "works": 34,
+    "script": 52,
+    "missing": 14
+   }
+  },
+  {
+   "key": "pr",
+   "name": "Premiere Pro",
+   "coverage": {
+    "works": 28,
+    "script": 1,
+    "missing": 6
+   }
+  },
+  {
+   "key": "ps",
+   "name": "Photoshop",
+   "coverage": {
+    "works": 25,
+    "script": 13,
+    "missing": 2
+   }
+  }
+ ],
+ "tools": [
+  {
+   "name": "ae_status",
+   "app": "ae",
+   "summary": "Check the connection to After Effects and get the version, open project, active comp and which bridge is in use.",
+   "readOnly": true
+  },
+  {
+   "name": "ae_launch",
+   "app": "ae",
+   "summary": "Start After Effects (optionally opening a .aep project).",
+   "readOnly": false
+  },
+  {
+   "name": "ae_project_overview",
+   "app": "ae",
+   "summary": "List compositions (and optionally footage and folders) in the open project with ids, sizes, durations and frame rates.",
+   "readOnly": true
+  },
+  {
+   "name": "ae_comp_info",
+   "app": "ae",
+   "summary": "Get a composition's settings, its layers (index, id, type, timing, parent, effects, text) and markers.",
+   "readOnly": true
+  },
+  {
+   "name": "ae_layer_info",
+   "app": "ae",
+   "summary": "Get a layer's property tree with current values, keyframes and expressions.",
+   "readOnly": true
+  },
+  {
+   "name": "ae_list_effects",
+   "app": "ae",
+   "summary": "Search the effects installed in After Effects (including third-party plug-ins) by name or category.",
+   "readOnly": true
+  },
+  {
+   "name": "ae_create_comp",
+   "app": "ae",
+   "summary": "Create a composition and open it in the viewer.",
+   "readOnly": false
+  },
+  {
+   "name": "ae_set_comp",
+   "app": "ae",
+   "summary": "Change a composition's name, size, duration, frame rate, background, work area, current time or motion blur switch.",
+   "readOnly": false
+  },
+  {
+   "name": "ae_add_layer",
+   "app": "ae",
+   "summary": "Add a text, solid, adjustment, shape (rect/ellipse/polygon/star), null, camera, light or footage layer.",
+   "readOnly": false
+  },
+  {
+   "name": "ae_set_layer",
+   "app": "ae",
+   "summary": "Set layer switches/timing/parent and any property values in one undo step.",
+   "readOnly": false
+  },
+  {
+   "name": "ae_keyframes",
+   "app": "ae",
+   "summary": "Add keyframes to one property.",
+   "readOnly": false
+  },
+  {
+   "name": "ae_expression",
+   "app": "ae",
+   "summary": "Set (or clear with \"\") an expression on a property.",
+   "readOnly": false
+  },
+  {
+   "name": "ae_add_effect",
+   "app": "ae",
+   "summary": "Apply an installed effect by display name (\"Gaussian Blur\") or matchName (\"ADBE Gaussian Blur 2\") and set its parameters.",
+   "readOnly": false
+  },
+  {
+   "name": "ae_markers",
+   "app": "ae",
+   "summary": "Add comp markers, or layer markers when `layer` is given.",
+   "readOnly": false
+  },
+  {
+   "name": "ae_layer_op",
+   "app": "ae",
+   "summary": "Duplicate, delete, reorder, select, set a track matte, or precompose layers.",
+   "readOnly": false
+  },
+  {
+   "name": "ae_import",
+   "app": "ae",
+   "summary": "Import footage, images, audio or image sequences into the project, optionally adding them to a comp.",
+   "readOnly": false
+  },
+  {
+   "name": "ae_preview_frame",
+   "app": "ae",
+   "summary": "Render one frame of a comp and return it as an image so you can check your work visually.",
+   "readOnly": true
+  },
+  {
+   "name": "ae_render",
+   "app": "ae",
+   "summary": "Add a comp to the Render Queue, optionally applying output-module / render-settings templates, and optionally render it now (blocks After Effects until done).",
+   "readOnly": false
+  },
+  {
+   "name": "ae_save_project",
+   "app": "ae",
+   "summary": "Save the project (to `path` for Save As).",
+   "readOnly": false
+  },
+  {
+   "name": "ae_undo",
+   "app": "ae",
+   "summary": "Undo or redo steps.",
+   "readOnly": false
+  },
+  {
+   "name": "ae_dialogs",
+   "app": "ae",
+   "summary": "See whether After Effects is blocked by a modal dialog (error popups, warnings) and read its text, or close it.",
+   "readOnly": false
+  },
+  {
+   "name": "ae_logs",
+   "app": "ae",
+   "summary": "Show the most recent commands sent to After Effects with timing, transport and errors.",
+   "readOnly": true
+  },
+  {
+   "name": "ae_run_script",
+   "app": "ae",
+   "summary": "Escape hatch: run ExtendScript (ES3) inside After Effects for anything the other tools don't cover.",
+   "readOnly": false
+  },
+  {
+   "name": "pr_status",
+   "app": "pr",
+   "summary": "Check the connection to Premiere Pro and get its version, the open project and the active sequence.",
+   "readOnly": true
+  },
+  {
+   "name": "pr_update_plugin",
+   "app": "pr",
+   "summary": "Install the plugin version bundled with this server into Premiere (the plugin writes its own files, so it works from sandboxed AI apps too).",
+   "readOnly": false
+  },
+  {
+   "name": "pr_project_overview",
+   "app": "pr",
+   "summary": "List the project's bins and items (clips, sequences, graphics) with ids, bin paths and media paths.",
+   "readOnly": true
+  },
+  {
+   "name": "pr_list_sequences",
+   "app": "pr",
+   "summary": "List all sequences with their ids, size, frame rate, duration, track counts and which one is open.",
+   "readOnly": true
+  },
+  {
+   "name": "pr_sequence_info",
+   "app": "pr",
+   "summary": "Read a sequence's tracks and clips (track, name, timeline start/end, source in/out, disabled) plus markers, in seconds.",
+   "readOnly": true
+  },
+  {
+   "name": "pr_open_project",
+   "app": "pr",
+   "summary": "Open an existing .prproj, or create a new one (create: true).",
+   "readOnly": false
+  },
+  {
+   "name": "pr_import",
+   "app": "pr",
+   "summary": "Import video, audio, image or graphics files into the open project.",
+   "readOnly": false
+  },
+  {
+   "name": "pr_save_project",
+   "app": "pr",
+   "summary": "Save the open project, or Save As to `path` (the copy becomes the open project).",
+   "readOnly": false
+  },
+  {
+   "name": "pr_create_sequence",
+   "app": "pr",
+   "summary": "Create a sequence.",
+   "readOnly": false
+  },
+  {
+   "name": "pr_place_clip",
+   "app": "pr",
+   "summary": "Put a project item (clip, sequence, graphic) on the timeline at a time.",
+   "readOnly": false
+  },
+  {
+   "name": "pr_move_clip",
+   "app": "pr",
+   "summary": "Move a clip along its track: to a new start time (`to`) or by an offset (`by`, negative moves left).",
+   "readOnly": false
+  },
+  {
+   "name": "pr_trim_clip",
+   "app": "pr",
+   "summary": "Change a clip's timeline start/end or its source in/out points (seconds).",
+   "readOnly": false
+  },
+  {
+   "name": "pr_set_clip",
+   "app": "pr",
+   "summary": "Enable or disable a clip (and its linked part), or rename it.",
+   "readOnly": false
+  },
+  {
+   "name": "pr_remove_clips",
+   "app": "pr",
+   "summary": "Remove clips from the timeline.",
+   "readOnly": false
+  },
+  {
+   "name": "pr_duplicate_clip",
+   "app": "pr",
+   "summary": "Copy a clip along the timeline (default: right after itself) or onto another track.",
+   "readOnly": false
+  },
+  {
+   "name": "pr_razor",
+   "app": "pr",
+   "summary": "Cut clips at a time: all tracks, or only the given ones.",
+   "readOnly": false
+  },
+  {
+   "name": "pr_markers",
+   "app": "pr",
+   "summary": "Add markers (comment, chapter, web link; name, comment, duration, color 0-15) and/or remove markers by time.",
+   "readOnly": false
+  },
+  {
+   "name": "pr_list_effects",
+   "app": "pr",
+   "summary": "Search Premiere's installed video effects (with matchNames), audio effects (by name) or video transitions.",
+   "readOnly": true
+  },
+  {
+   "name": "pr_clip_effects",
+   "app": "pr",
+   "summary": "List a clip's effects (Motion, Opacity, Volume and added ones) with every parameter's current value and keyframe count.",
+   "readOnly": true
+  },
+  {
+   "name": "pr_effect",
+   "app": "pr",
+   "summary": "Add a video effect (by matchName) or audio effect (by name) to a clip, or remove one.",
+   "readOnly": false
+  },
+  {
+   "name": "pr_set_params",
+   "app": "pr",
+   "summary": "Set parameters of one effect on a clip: a fixed value, or keyframes (time = seconds from the clip's start).",
+   "readOnly": false
+  },
+  {
+   "name": "pr_volume",
+   "app": "pr",
+   "summary": "Set an audio clip's volume in dB (0 = unchanged), or volume keyframes for fades.",
+   "readOnly": false
+  },
+  {
+   "name": "pr_transition",
+   "app": "pr",
+   "summary": "Add a video transition at a clip's start or end (default Cross Dissolve, 1 s), or remove one.",
+   "readOnly": false
+  },
+  {
+   "name": "pr_insert_mogrt",
+   "app": "pr",
+   "summary": "Insert a .mogrt (title, lower third, caption style) on the timeline and optionally set its text controls, e.g.",
+   "readOnly": false
+  },
+  {
+   "name": "pr_export",
+   "app": "pr",
+   "summary": "Render a sequence to a file with an export preset (name or .epr path; default H.264 Match Source - High bitrate) and wait until the file is written.",
+   "readOnly": false
+  },
+  {
+   "name": "pr_export_status",
+   "app": "pr",
+   "summary": "Check whether a pr_export file has finished rendering, and verify it (size, and duration with ffprobe when installed).",
+   "readOnly": true
+  },
+  {
+   "name": "pr_transcript",
+   "app": "pr",
+   "summary": "Read a clip's speech transcript (segments with times and text), or create one with Premiere's speech-to-text (transcribe: true; needs the language pack and can take a while).",
+   "readOnly": false
+  },
+  {
+   "name": "pr_preview_frame",
+   "app": "pr",
+   "summary": "Export one frame of a sequence and return it as an image so you can check the edit visually.",
+   "readOnly": true
+  },
+  {
+   "name": "ps_status",
+   "app": "ps",
+   "summary": "Check the connection to Photoshop and get its version, open documents and the active document.",
+   "readOnly": true
+  },
+  {
+   "name": "ps_update_plugin",
+   "app": "ps",
+   "summary": "Install the plugin version bundled with this server into Photoshop (the plugin writes its own files).",
+   "readOnly": false
+  },
+  {
+   "name": "ps_document_info",
+   "app": "ps",
+   "summary": "Read a document: size, resolution, mode, path, selection, history, and its layer tree (id, path, kind, visibility, opacity, blend mode, bounds, text).",
+   "readOnly": true
+  },
+  {
+   "name": "ps_new_document",
+   "app": "ps",
+   "summary": "Create a new document with a size, resolution, color mode and background.",
+   "readOnly": false
+  },
+  {
+   "name": "ps_open",
+   "app": "ps",
+   "summary": "Open an image or PSD in Photoshop.",
+   "readOnly": false
+  },
+  {
+   "name": "ps_save",
+   "app": "ps",
+   "summary": "Save the document, or save it to `path` as psd, png, jpg, gif or bmp (format from the extension).",
+   "readOnly": false
+  },
+  {
+   "name": "ps_close",
+   "app": "ps",
+   "summary": "Close a document.",
+   "readOnly": false
+  },
+  {
+   "name": "ps_add_layer",
+   "app": "ps",
+   "summary": "Add a layer: pixel (empty), text, solid (color fill), group (optionally from existing layers) or adjustment (brightnessContrast, hueSaturation, vibrance, exposure, levels, blackAndWhite, photoFilter, invert).",
+   "readOnly": false
+  },
+  {
+   "name": "ps_set_layer",
+   "app": "ps",
+   "summary": "Change a layer: name, visibility, opacity, fill opacity, blend mode, lock, position (top-left, px), offset, scale (%), rotation (degrees) and text (contents, size, font, color, justification).",
+   "readOnly": false
+  },
+  {
+   "name": "ps_layer_op",
+   "app": "ps",
+   "summary": "Duplicate, delete, select, rasterize, clip/unclip (clipping mask), moveTo (above/below/inside a target), bringToFront, sendToBack, merge several layers, or removeBackground (adds a mask that hides the background; checked).",
+   "readOnly": false
+  },
+  {
+   "name": "ps_filter",
+   "app": "ps",
+   "summary": "Apply a filter to a pixel layer (inside the selection, if any).",
+   "readOnly": false
+  },
+  {
+   "name": "ps_selection",
+   "app": "ps",
+   "summary": "Select all/none/invert, a rectangle or ellipse, a layer's pixels, or the main subject / sky (Photoshop's AI, runs on your computer); then optionally fill the selection with a color or clear it on `layer`.",
+   "readOnly": false
+  },
+  {
+   "name": "ps_mask",
+   "app": "ps",
+   "summary": "Add a layer mask (from the selection, or reveal/hide all), delete, apply, enable, disable or invert it, or read its status.",
+   "readOnly": false
+  },
+  {
+   "name": "ps_layer_style",
+   "app": "ps",
+   "summary": "Add or change a layer style (dropShadow, innerShadow, outerGlow, stroke, colorOverlay), hide one (enabled false), or clear all styles.",
+   "readOnly": false
+  },
+  {
+   "name": "ps_canvas",
+   "app": "ps",
+   "summary": "ResizeImage (scale pixels), resizeCanvas (add/remove space), crop to bounds, trim transparent edges, flatten, mergeVisible, rotate (degrees) or flip the whole document.",
+   "readOnly": false
+  },
+  {
+   "name": "ps_place_image",
+   "app": "ps",
+   "summary": "Place an image file as a Smart Object layer (embedded, or linked), optionally sized and positioned.",
+   "readOnly": false
+  },
+  {
+   "name": "ps_preview",
+   "app": "ps",
+   "summary": "See the document (or one layer) as an image, to check your work visually.",
+   "readOnly": true
+  },
+  {
+   "name": "ps_history",
+   "app": "ps",
+   "summary": "List the history, undo or redo steps, or jump to a history state.",
+   "readOnly": false
+  },
+  {
+   "name": "ps_run_js",
+   "app": "ps",
+   "summary": "Escape hatch for anything the other tools don't cover: run JavaScript in the plugin (Photoshop UXP API).",
+   "readOnly": false
+  }
+ ]
+}
