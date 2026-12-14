@@ -5,7 +5,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { AfterEffectsBridge } from "./apps/aftereffects/bridge.js";
 import { findAfterEffects } from "./apps/aftereffects/host.js";
-import { installPanel, userPanelPath, writeUserPanel } from "./apps/aftereffects/install.js";
+import { installPanel, uninstallPanel, userBackgroundPath, userPanelPath, writeUserPanel } from "./apps/aftereffects/install.js";
 import { registerAfterEffectsTools } from "./apps/aftereffects/tools.js";
 import { installPremierePlugin, uninstallPremierePlugin } from "./apps/premiere/install.js";
 import { registerPremiereTools } from "./apps/premiere/tools.js";
@@ -98,7 +98,7 @@ async function doctor() {
 
 function install() {
   const res = installPanel();
-  for (const p of res.installed) console.log(`Installed panel: ${p}`);
+  for (const p of res.installed) console.log(`Installed ${/Startup/.test(p) ? "background runner" : "panel"}: ${p}`);
   for (const f of res.failed) console.log(`Could not write to ${f.folder}: ${f.error}`);
   if (res.failed.length) {
     console.log(
@@ -110,7 +110,11 @@ function install() {
   }
   if (!res.installed.length && !res.failed.length) console.log("No After Effects installation found.");
   console.log(`\nNo admin rights? Run it floating via File > Scripts > Run Script File... > ${userPanelPath()}`);
-  if (res.installed.length) console.log("\nRestart After Effects, then open Window > AdobeMCP.jsx and dock it anywhere.");
+  if (res.installed.length) {
+    console.log("\nRestart After Effects. Commands then run in the background, without bringing AE to the front.");
+    console.log(`To start that now without restarting: File > Scripts > Run Script File... > ${userBackgroundPath()}`);
+    console.log("The panel (Window > AdobeMCP.jsx) is optional: it shows status and recent commands.");
+  }
 }
 
 function installPr() {
@@ -197,7 +201,15 @@ function uninstallApp() {
     console.log(removed.length ? `Removed:\n  ${removed.join("\n  ")}\nRestart Photoshop.` : "The Photoshop plugin was not installed.");
     return;
   }
-  if (!["premiere", "pr", "premierepro"].includes(which)) { console.log("Usage: adobe-mcp-server uninstall premiere | photoshop | illustrator"); process.exitCode = 1; return; }
+  if (["aftereffects", "ae", "after-effects"].includes(which)) {
+    const r = uninstallPanel();
+    for (const f of r.installed) console.log(`Removed: ${f}`);
+    for (const f of r.failed) console.log(`Could not remove from ${f.folder}: ${f.error}`);
+    if (r.failed.length) { console.log(process.platform === "win32" ? "\nRun this from a terminal opened with \"Run as administrator\"." : "\nRe-run with sudo."); process.exitCode = 1; }
+    console.log(r.installed.length ? "Restart After Effects." : r.failed.length ? "" : "The After Effects panel and background runner were not installed.");
+    return;
+  }
+  if (!["premiere", "pr", "premierepro"].includes(which)) { console.log("Usage: adobe-mcp-server uninstall aftereffects | premiere | photoshop | illustrator"); process.exitCode = 1; return; }
   const removed = uninstallPremierePlugin();
   console.log(removed.length ? `Removed:\n  ${removed.join("\n  ")}\nRestart Premiere Pro.` : "The Premiere plugin was not installed.");
 }
@@ -231,7 +243,7 @@ Usage:
   adobe-mcp-server install photoshop  Install the Photoshop plugin (required for ps_* tools).
   adobe-mcp-server install-panel   Optional: install the After Effects panel for faster commands.
   adobe-mcp-server install illustrator  Optional: a dockable Illustrator panel showing what the AI is doing.
-  adobe-mcp-server uninstall premiere|photoshop|illustrator  Remove a plugin.
+  adobe-mcp-server uninstall aftereffects|premiere|photoshop|illustrator  Remove a plugin or panel.
   adobe-mcp-server update          Check for a new version and refresh the panel files.
 
 Claude Code:  claude mcp add adobe -- npx -y adobe-mcp-server@latest`);

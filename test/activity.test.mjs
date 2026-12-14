@@ -81,3 +81,49 @@ test("After Effects panel still parses", () => {
   const src = fs.readFileSync(new URL("../src/apps/aftereffects/panel/AdobeMCP.jsx", import.meta.url), "utf8");
   assert.doesNotThrow(() => new Function(src));
 });
+
+test("After Effects background runner: claims jobs, runs them once, honours pause", () => {
+  const src = fs.readFileSync(new URL("../src/apps/aftereffects/panel/AdobeMCP-background.jsx", import.meta.url), "utf8");
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "ae-bg-"));
+  const root = path.join(home, "aftereffects"), jobs = path.join(root, "jobs");
+  class File {
+    constructor(p) { this.fsName = p; this.name = path.basename(p); }
+    get exists() { return fs.existsSync(this.fsName); }
+    rename(n) { try { fs.renameSync(this.fsName, path.join(path.dirname(this.fsName), n)); return true; } catch { return false; } }
+    open() { this.buf = ""; return true; } write(s) { this.buf += s; } close() { fs.writeFileSync(this.fsName, this.buf); }
+    remove() { fs.rmSync(this.fsName, { force: true }); }
+  }
+  class Folder {
+    constructor(p) { this.fsName = p; }
+    get exists() { return fs.existsSync(this.fsName); }
+    create() { fs.mkdirSync(this.fsName, { recursive: true }); return true; }
+    getFiles(mask) { const re = new RegExp("^" + mask.replace(".", "\\.").replace("*", ".*") + "$"); return fs.readdirSync(this.fsName).filter((n) => re.test(n)).map((n) => new File(path.join(this.fsName, n))); }
+  }
+  Folder.userData = { fsName: home };
+  const ran = [], tasks = [];
+  const g = {};
+  const $ = { os: "Windows", global: g, getenv: (k) => (k === "ADOBE_MCP_HOME" ? home : ""), evalFile: (f) => ran.push(f.name) };
+  const app = { version: "27.0", scheduleTask: (code, ms, rep) => { tasks.push({ code, ms, rep }); return tasks.length; }, cancelTask() {} };
+  new Function("$", "app", "File", "Folder", src)($, app, File, Folder);
+  assert.equal(tasks.length, 1);
+  assert.equal(tasks[0].rep, true);
+  const beat = JSON.parse(fs.readFileSync(path.join(root, "panel.json"), "utf8"));
+  assert.equal(beat.runner, "background");
+
+  fs.writeFileSync(path.join(jobs, "2-b.jsx"), "");
+  fs.writeFileSync(path.join(jobs, "1-a.jsx"), "");
+  fs.writeFileSync(path.join(jobs, "0-c.jsx.cli"), ""); // claimed by the server's command line
+  g.__adobeMcpBgTick();
+  assert.deepEqual(ran, ["1-a.jsx.panel", "2-b.jsx.panel"], "in order, each once, skipping claimed jobs");
+  g.__adobeMcpBgTick();
+  assert.equal(ran.length, 2, "nothing runs twice");
+
+  fs.writeFileSync(path.join(root, "paused"), "x");
+  fs.writeFileSync(path.join(jobs, "3-d.jsx"), "");
+  g.__adobeMcpBgTick();
+  assert.equal(ran.length, 2, "paused from the panel");
+  fs.rmSync(path.join(root, "paused"));
+  g.__adobeMcpBgTick();
+  assert.deepEqual(ran.slice(2), ["3-d.jsx.panel"]);
+  fs.rmSync(home, { recursive: true, force: true });
+});

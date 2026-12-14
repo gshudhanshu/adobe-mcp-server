@@ -13,12 +13,13 @@ declare const __VERSION__: string;
 const VERSION = typeof __VERSION__ === "string" ? __VERSION__ : "dev";
 import { AfterEffectsBridge } from "./bridge.js";
 import { findAfterEffects, launchAfterEffects } from "./host.js";
+import { backgroundInstalled, userBackgroundPath } from "./install.js";
 
 // ------------------------------------------------------------ shared schemas
 const comp = z
   .union([z.string(), z.number().int()])
   .optional()
-  .describe("Composition name, or numeric comp id. Omit to use the active comp.");
+  .describe("Comp name or numeric id; omit for the active comp.");
 
 const layer = z
   .union([z.number().int().positive(), z.string(), z.object({ id: z.number().int() })])
@@ -101,6 +102,13 @@ export function registerAfterEffectsTools(server: McpServer, bridge = new AfterE
       return ok({
         connected: true, transport: res.transport, roundTripMs: res.ms, panelOpen: panel.alive,
         panelVersion: panel.info?.version, serverVersion: VERSION,
+        route: res.transport === "cli" ? "command line" : panel.info?.runner === "background" ? "background runner" : "panel",
+        ...(res.transport === "cli" ? {
+          focusWarning: "Commands are going through After Effects' command line, which brings AE to the front each time.",
+          hint: backgroundInstalled()
+            ? `The background runner is installed but not loaded in this AE session: restart After Effects, or run File > Scripts > Run Script File... > ${userBackgroundPath()} once.`
+            : "Run `npx -y adobe-mcp-server@latest install` (as administrator on Windows) and restart After Effects, so commands run in the background.",
+        } : {}),
         ...(upd?.available ? { update: { latest: upd.latest, howTo: upd.howTo } } : {}),
         ...(res.value as object),
         ...(busy ? { busy } : {}),

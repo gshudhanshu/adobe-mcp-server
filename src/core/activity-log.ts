@@ -47,6 +47,18 @@ export function resultOf(ok: boolean, value?: unknown): ActivityResult {
   return o === "not_applied" ? "failed" : o ?? "ok";
 }
 
+// A server that was killed (not closed) can't delete its file: remove those of dead processes.
+function pruneDead(dir: string) {
+  let names: string[] = [];
+  try { names = fs.readdirSync(dir); } catch { return; }
+  for (const n of names) {
+    const m = /^activity-(\d+)\.json(\.tmp)?$/.exec(n);
+    if (!m || Number(m[1]) === process.pid) continue;
+    try { process.kill(Number(m[1]), 0); continue; } catch (e) { if ((e as NodeJS.ErrnoException).code === "EPERM") continue; }
+    try { fs.unlinkSync(path.join(dir, n)); } catch { /* another server got it */ }
+  }
+}
+
 export class ActivityLog {
   readonly file: string;
   private recent: ActivityEntry[] = [];
@@ -57,6 +69,7 @@ export class ActivityLog {
   constructor(app: string, private version = "dev", dir = appDirs(app).root) {
     this.file = path.join(dir, `activity-${process.pid}.json`);
     process.once("exit", () => { try { fs.unlinkSync(this.file); } catch { /* gone */ } });
+    pruneDead(dir);
     // Written at startup too, so a panel shows "connected" before the first command.
     this.write();
   }

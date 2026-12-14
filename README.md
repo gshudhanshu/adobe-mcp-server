@@ -157,7 +157,7 @@ Run this once in your own terminal (not from inside an AI app). On Windows, open
 npx -y adobe-mcp-server@latest install
 ```
 
-It finds which Adobe apps you have and sets up each one: the Photoshop and Premiere Pro plugins, the Illustrator status panel and the After Effects panel. Then restart those apps. Without admin rights everything except the docked After Effects panel still installs. The sections below cover each app on its own.
+It finds which Adobe apps you have and sets up each one: the Photoshop and Premiere Pro plugins, the Illustrator status panel, and for After Effects the background runner and panel. Then restart those apps. Without admin rights everything except the After Effects files still installs. The sections below cover each app on its own.
 
 ## Premiere Pro setup
 
@@ -210,9 +210,9 @@ Feature matrix: [COVERAGE-illustrator.md](COVERAGE-illustrator.md).
 ## After Effects setup
 
 - **Allow scripts to write files.** In **Edit › Preferences › Scripting & Expressions** (macOS: **After Effects › Settings**), tick **Allow Scripts to Write Files and Access Network**. Results come back through files, so this is required.
-- **Optional: the Adobe MCP panel.** It makes commands about 8× faster (about 100 ms instead of 800 ms) and shows what's running, plus the recent commands with their result. It also works while Media Encoder renders through Dynamic Link.
-  - **Docked:** run `npx -y adobe-mcp-server@latest install-panel` from a terminal opened **as administrator** (macOS: with `sudo`). Restart After Effects, open **Window › AdobeMCP.jsx**, and dock it anywhere.
-  - **Floating, no admin:** **File › Scripts › Run Script File…** › `%USERPROFILE%\.adobe-mcp\AdobeMCP.jsx` (macOS: `~/Library/Application Support/adobe-mcp/AdobeMCP.jsx`). The server writes this file every time it starts.
+- **Recommended: work in the background.** Run `npx -y adobe-mcp-server@latest install` from a terminal opened **as administrator** (macOS: with `sudo`) and restart After Effects. A small startup script then runs commands inside After Effects, so it **never comes to the front** while you work in another program, and commands are about 8× faster (about 100 ms instead of 800 ms). Without it, commands go through After Effects' command line, which brings AE to the front each time; `ae_status` tells you which route is in use.
+  - **No restart, no admin:** **File › Scripts › Run Script File…** › `%USERPROFILE%\.adobe-mcp\AdobeMCP-background.jsx` (macOS: `~/Library/Application Support/adobe-mcp/AdobeMCP-background.jsx`) starts it for this session. The server writes this file every time it starts.
+- **Optional: the Adobe MCP panel** (**Window › AdobeMCP.jsx**, installed by the same command) shows what's running and the recent commands with their result. Its **Enabled** box pauses the background runner too. Without admin rights, run `%USERPROFILE%\.adobe-mcp\AdobeMCP.jsx` the same way to get it floating.
 
 ### Check it works
 
@@ -237,7 +237,7 @@ Round trip: OK in 97 ms via panel (AE 27.0.1x10, project "MyProject.aep")
 ## Uninstall
 
 1. Remove the `adobe` entry from your AI app's MCP config, or run `claude mcp remove adobe`.
-2. Delete `AdobeMCP.jsx` from `…/Adobe After Effects <version>/Support Files/Scripts/ScriptUI Panels/` if you installed the docked panel.
+2. Remove the app files: `npx -y adobe-mcp-server@latest uninstall aftereffects` (as administrator on Windows; it removes the panel and the background runner), and the same with `premiere`, `photoshop` or `illustrator`.
 3. Delete the bridge folder: `%USERPROFILE%\.adobe-mcp` (macOS: `~/Library/Application Support/adobe-mcp`).
 
 ## Troubleshooting
@@ -371,10 +371,10 @@ Property paths look like `Position`, `Transform/Opacity`, `Text/Source Text`, or
 
 ```
 MCP client ⇄ adobe-mcp-server (Node) ⇄ job file ⇄ After Effects (ExtendScript)
-                                         ├─ dockable panel picks it up (fast), or
-                                         └─ AfterFX -r / AppleScript DoScriptFile (no install)
+                                         ├─ background runner or panel picks it up (fast, AE stays behind), or
+                                         └─ AfterFX -r / AppleScript DoScriptFile (no install; brings AE to the front)
 ```
-Each call becomes one self-contained job with a unique id, and its result comes back in a file with that id. Results can't be mixed up or stale. Either the panel or the command line claims a job by renaming it, so a job never runs twice. Dialogs are suppressed while a job runs, so a script can't hang After Effects on a modal dialog.
+Each call becomes one self-contained job with a unique id, and its result comes back in a file with that id. Results can't be mixed up or stale. The runner, the panel or the command line claims a job by renaming it, so a job never runs twice. Dialogs are suppressed while a job runs, so a script can't hang After Effects on a modal dialog.
 
 ## Results you can trust
 

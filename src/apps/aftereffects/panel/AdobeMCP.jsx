@@ -11,6 +11,8 @@
     var root = base + "/aftereffects";
     var jobsDir = new Folder(root + "/jobs");
     var beatFile = new File(root + "/panel.json");
+    // Written while paused, so the background runner (Scripts/Startup) pauses too.
+    var pausedFile = new File(root + "/paused");
     if (!jobsDir.exists) { new Folder(base).create(); new Folder(root).create(); jobsDir.create(); }
 
     // Globals so app.scheduleTask can reach them.
@@ -32,7 +34,9 @@
     var status = head.add("statictext", undefined, "Listening for MCP commands");
     status.alignment = ["fill", "center"];
     var toggle = w.add("checkbox", undefined, "Enabled");
-    toggle.value = true;
+    toggle.value = !pausedFile.exists;
+    function bgOn() { return $.global.__adobeMcpBgTask !== undefined; }
+    function listenText() { return bgOn() ? "Listening (background runner on)" : "Listening for MCP commands"; }
     var stats = w.add("statictext", undefined, "Commands run: 0");
     var last = w.add("statictext", undefined, "Last: -", { truncate: "end" });
     last.alignment = ["fill", "top"];
@@ -166,7 +170,11 @@
     }
 
     toggle.onClick = function () {
-        status.text = toggle.value ? "Listening for MCP commands" : "Paused";
+        try {
+            if (toggle.value) pausedFile.remove();
+            else { pausedFile.open("w"); pausedFile.write("paused from the AdobeMCP panel"); pausedFile.close(); }
+        } catch (e0) {}
+        status.text = toggle.value ? listenText() : "Paused";
         setDot(toggle.value ? [0.2, 0.8, 0.3] : [0.6, 0.6, 0.6]);
         if (!toggle.value) { try { beatFile.remove(); } catch (e) {} }
     };
@@ -175,8 +183,10 @@
     w.layout.layout(true);
     if (w instanceof Window && !reloadInto) { w.center(); w.show(); }
 
+    status.text = toggle.value ? listenText() : "Paused";
+    if (!toggle.value) setDot([0.6, 0.6, 0.6]);
     showUpdate(false);
-    heartbeat();
+    if (toggle.value) heartbeat();
     try { app.cancelTask($.global.__adobeMcpTask); } catch (e) {}
     $.global.__adobeMcpTask = app.scheduleTask("$.global.__adobeMcpTick()", 150, true);
 })(this);
