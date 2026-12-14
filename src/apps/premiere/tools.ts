@@ -39,7 +39,9 @@ export function registerPremiereTools(server: McpServer, hub: Hub, version: stri
   };
   let cached: Awaited<ReturnType<typeof updateInfo>> | null = null;
   void updateInfo("0", false).then((u) => { cached = u; });
-  hub.welcome = (_app, hello) => {
+  const prevWelcome = hub.welcome;
+  hub.welcome = (app, hello) => {
+    if (app !== APP) return prevWelcome ? prevWelcome(app, hello) : {};
     const bundled = bundledPluginVersion();
     const pv = typeof hello.pluginVersion === "string" ? hello.pluginVersion : "0";
     return { update: { ...(cached ?? { server: version, latest: null, serverUpdate: false, howTo: "" }), pluginUpdate: bundled && isNewer(bundled, pv) ? bundled : null } };
@@ -48,8 +50,9 @@ export function registerPremiereTools(server: McpServer, hub: Hub, version: stri
     const pkg = pluginPackage();
     return await hub.call(APP, "installUpdate", pkg, 60_000);
   };
-  hub.requests = async (app, what) => {
-    if (app !== APP) throw new Error("Unknown app.");
+  const prevRequests = hub.requests;
+  hub.requests = async (app, what, msg) => {
+    if (app !== APP) { if (prevRequests) return prevRequests(app, what, msg); throw new Error("Unknown app."); }
     const info = (await hub.connected()).find((a) => a.app === APP);
     if (what === "checkUpdate") return await updateInfo(info?.pluginVersion, true);
     if (what === "updatePlugin") return await updatePlugin();

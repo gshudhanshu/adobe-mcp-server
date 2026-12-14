@@ -158,7 +158,7 @@ Target: about 35 tools, all tested live on Premiere 27.0. Tool names start with 
 | M1 | **Core hub + Premiere read-only** | ✅ Hub (token, Origin check, owner/relay takeover, offline tests); UXP plugin installs without CC/UDT and auto-connects at Premiere start; `pr_status`, `pr_project_overview`, `pr_list_sequences`, `pr_sequence_info`, `pr_preview_frame` plus `pr_open_project`, `pr_import`, `pr_create_sequence`, `pr_save_project`, all verified live on Premiere 27.0 (Windows) |
 | M2 | **Premiere editing** | ✅ `pr_place_clip`, `pr_move_clip`, `pr_trim_clip`, `pr_set_clip`, `pr_remove_clips` (lift/ripple), `pr_duplicate_clip`, `pr_markers` verified live on 27.0 incl. linked audio and cross-track ripple reporting; `pr_razor` refuses cleanly until 27.1 |
 | M3 | **Premiere effects, export, graphics** | ✅ effects + keyframes, volume, transitions, MOGRT insert, export (file + ffprobe duration, non-blocking with `pr_export_status`), transcript read. MOGRT text not exposed by Premiere 27.0 |
-| M4 | **Photoshop (zero-install)** | COM/AppleScript runner, documents/layers/text/adjustments/filters/export, preview image |
+| M4 | **Photoshop** | ✅ UXP plugin that loads at Photoshop start (no panel, no signing), 17 tools: documents, layers, text, adjustments, filters (pixel-checked), selections, canvas, place, preview, history; one history step per change with rollback on error. 27/27 live checks on Photoshop 26.5. COM fallback not needed |
 | M5 | **Illustrator + InDesign (zero-install)** | Core document, object, text and export tools, previews |
 | M6 | **Launch** | npm, `.mcpb`, MCP Registry / Glama / Smithery listings, demo GIFs for each app, a short video, translated README |
 

@@ -38,7 +38,7 @@ test("tool schemas are client-safe", { skip: !existsSync(DIST) && "run npm run b
     }
     // Keep the whole tool list small enough not to crowd the model's context.
     // About 15k tokens. Users can list fewer apps with ADOBE_MCP_APPS.
-    assert.ok(totalBytes < 60_000, `tool list is ${totalBytes} bytes`);
+    assert.ok(totalBytes < 90_000, `tool list is ${totalBytes} bytes`);
   } finally {
     await client.close();
   }

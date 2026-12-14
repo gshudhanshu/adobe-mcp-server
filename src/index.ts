@@ -7,6 +7,8 @@ import { installPanel, userPanelPath, writeUserPanel } from "./apps/aftereffects
 import { registerAfterEffectsTools } from "./apps/aftereffects/tools.js";
 import { installPremierePlugin, uninstallPremierePlugin } from "./apps/premiere/install.js";
 import { registerPremiereTools } from "./apps/premiere/tools.js";
+import { installPhotoshopPlugin, uninstallPhotoshopPlugin } from "./apps/photoshop/install.js";
+import { registerPhotoshopTools } from "./apps/photoshop/tools.js";
 import { Hub } from "./core/hub.js";
 import { bridgeRoot } from "./core/paths.js";
 import { checkForUpdate } from "./core/update.js";
@@ -14,7 +16,8 @@ import { checkForUpdate } from "./core/update.js";
 declare const __VERSION__: string;
 const VERSION = typeof __VERSION__ === "string" ? __VERSION__ : "dev";
 
-const INSTRUCTIONS = `Controls Adobe After Effects (ae_* tools) and Premiere Pro (pr_* tools) running on this computer.
+const INSTRUCTIONS = `Controls Adobe After Effects (ae_* tools), Premiere Pro (pr_* tools) and Photoshop (ps_* tools) running on this computer.
+- Photoshop: start with ps_status, then ps_document_info for layer ids. Each change is one history step (ps_history undoes it). Use ps_preview to look at the result.
 - Premiere: start with pr_status, then pr_list_sequences. Pass sequence ids explicitly; results that fell back to the open sequence say usedActiveSequence. Use pr_preview_frame to look at the edit.
 - Start with ae_status, then ae_project_overview / ae_comp_info to learn the project. Use ids from those results.
 - comp defaults to the active comp; layers can be referenced by index, name or { id } (ids survive reordering).
@@ -31,18 +34,19 @@ async function serve() {
   const server = new McpServer({ name: "adobe-mcp-server", version: VERSION }, { instructions: INSTRUCTIONS });
   const apps = enabledApps();
   if (apps.has("ae")) registerAfterEffectsTools(server, new AfterEffectsBridge());
-  if (apps.has("pr")) {
+  if (apps.has("pr") || apps.has("ps")) {
     const hub = new Hub();
-    void hub.start(); // listen early so the Premiere plugin can connect before the first call
-    registerPremiereTools(server, hub, VERSION);
+    void hub.start(); // listen early so the plugins can connect before the first call
+    if (apps.has("pr")) registerPremiereTools(server, hub, VERSION);
+    if (apps.has("ps")) registerPhotoshopTools(server, hub, VERSION);
   }
   await server.connect(new StdioServerTransport());
 }
 
-/** ADOBE_MCP_APPS=ae,pr limits which apps' tools are listed (default: all). */
+/** ADOBE_MCP_APPS=ae,pr,ps limits which apps' tools are listed (default: all). */
 function enabledApps(): Set<string> {
   const v = process.env.ADOBE_MCP_APPS?.trim();
-  return new Set(v ? v.split(/[\s,]+/).map((x) => x.toLowerCase()) : ["ae", "pr"]);
+  return new Set(v ? v.split(/[\s,]+/).map((x) => x.toLowerCase()) : ["ae", "pr", "ps"]);
 }
 
 async function doctor() {
@@ -56,6 +60,8 @@ async function doctor() {
   await hub.start();
   const pr = await hub.waitFor("premiere", 4000);
   console.log(`Premiere plugin: ${pr ? `connected (Premiere ${pr.appVersion}, plugin ${pr.pluginVersion}) via hub port ${hub.port} [${hub.mode}]` : `not connected (hub port ${hub.port}). Install with "adobe-mcp-server install premiere", restart Premiere, open Window > UXP Plugins > Adobe MCP.`}`);
+  const ps = await hub.waitFor("photoshop", 1500);
+  console.log(`Photoshop plugin: ${ps ? `connected (Photoshop ${ps.appVersion}, plugin ${ps.pluginVersion})` : `not connected. Install with "adobe-mcp-server install photoshop", then restart Photoshop.`}`);
   hub.stop();
   if (ae?.running) {
     try {
@@ -96,14 +102,27 @@ function installApp() {
     console.log("\nRestart Premiere Pro, then open Window > UXP Plugins > Adobe MCP once (dock it anywhere).");
     return;
   }
+  if (["photoshop", "ps"].includes(which)) {
+    const r = installPhotoshopPlugin();
+    console.log(`Installed the Photoshop plugin:\n  ${r.folder}`);
+    for (const f of r.registry) console.log(`Registered in ${f}`);
+    if (r.removed.length) console.log(`Removed old versions: ${r.removed.join(", ")}`);
+    console.log("\nRestart Photoshop. The plugin loads on its own (its panel is under Plugins > Adobe MCP).");
+    return;
+  }
   if (["aftereffects", "ae", "after-effects"].includes(which)) return install();
-  console.log("Usage: adobe-mcp-server install premiere | aftereffects");
+  console.log("Usage: adobe-mcp-server install premiere | photoshop | aftereffects");
   process.exitCode = 1;
 }
 
 function uninstallApp() {
   const which = (process.argv[3] ?? "").toLowerCase();
-  if (!["premiere", "pr", "premierepro"].includes(which)) { console.log("Usage: adobe-mcp-server uninstall premiere"); process.exitCode = 1; return; }
+  if (["photoshop", "ps"].includes(which)) {
+    const removed = uninstallPhotoshopPlugin();
+    console.log(removed.length ? `Removed:\n  ${removed.join("\n  ")}\nRestart Photoshop.` : "The Photoshop plugin was not installed.");
+    return;
+  }
+  if (!["premiere", "pr", "premierepro"].includes(which)) { console.log("Usage: adobe-mcp-server uninstall premiere | photoshop"); process.exitCode = 1; return; }
   const removed = uninstallPremierePlugin();
   console.log(removed.length ? `Removed:\n  ${removed.join("\n  ")}\nRestart Premiere Pro.` : "The Premiere plugin was not installed.");
 }
@@ -127,10 +146,11 @@ function help() {
 
 Usage:
   adobe-mcp-server                 Start the MCP server (stdio). This is what MCP clients run.
-  adobe-mcp-server doctor          Check that After Effects and Premiere Pro can be reached.
+  adobe-mcp-server doctor          Check that After Effects, Premiere Pro and Photoshop can be reached.
   adobe-mcp-server install premiere   Install the Premiere Pro plugin (required for pr_* tools).
+  adobe-mcp-server install photoshop  Install the Photoshop plugin (required for ps_* tools).
   adobe-mcp-server install-panel   Optional: install the After Effects panel for faster commands.
-  adobe-mcp-server uninstall premiere Remove the Premiere Pro plugin.
+  adobe-mcp-server uninstall premiere|photoshop  Remove a plugin.
   adobe-mcp-server update          Check for a new version and refresh the panel files.
 
 Claude Code:  claude mcp add adobe -- npx -y github:gshudhanshu/adobe-mcp-server`);

@@ -1,5 +1,5 @@
 /**
- * Plugin hub: a WebSocket server on 127.0.0.1 that in-app UXP plugins (Premiere Pro first)
+ * Plugin hub: a WebSocket server on 127.0.0.1 that in-app UXP plugins (Premiere Pro, Photoshop)
  * connect to. UXP plugins can only be WebSocket *clients*, so the MCP server hosts the socket.
  *
  * Several copies of the MCP server can run at once (Claude Desktop starts more than one).
@@ -311,10 +311,16 @@ export class Hub {
 }
 
 function notConnected(app: string): BridgeError {
+  if (app === "photoshop") {
+    return new BridgeError(
+      "The Adobe MCP plugin in Photoshop is not connected.",
+      "Open Photoshop (the plugin loads on its own when Photoshop starts). Not installed yet? Run: npx -y github:gshudhanshu/adobe-mcp-server install photoshop, then restart Photoshop.",
+    );
+  }
   const pretty = app === "premiere" ? "Premiere Pro" : app;
   return new BridgeError(
     `The Adobe MCP plugin in ${pretty} is not connected.`,
-    `Open ${pretty}, then Window > UXP Plugins > Adobe MCP (once; it reconnects on its own after that). Not installed yet? Run: npx -y github:gshudhanshu/adobe-mcp-server install premiere`,
+    `Open ${pretty}, then Window > UXP Plugins > Adobe MCP (once; it reconnects on its own after that). Not installed yet? Run: npx -y github:gshudhanshu/adobe-mcp-server install ${app}`,
   );
 }
 

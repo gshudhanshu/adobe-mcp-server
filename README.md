@@ -3,11 +3,13 @@
 [![CI](https://github.com/gshudhanshu/adobe-mcp-server/actions/workflows/ci.yml/badge.svg)](https://github.com/gshudhanshu/adobe-mcp-server/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Let AI agents (Claude, Cursor, Codex, VS Code…) drive **Adobe After Effects** and **Premiere Pro**: build comps, animate layers, apply effects, write expressions, read timelines, and **look at the rendered frame** to check their own work.
+Let AI agents (Claude, Cursor, Codex, VS Code…) drive **Adobe After Effects**, **Premiere Pro** and **Photoshop**: build comps, animate layers, apply effects, write expressions, read timelines, and **look at the rendered frame** to check their own work.
 
-**Premiere Pro support is new (preview):** read projects and timelines, import media, build sequences, insert/overwrite, move, trim, ripple delete, duplicate and enable clips (linked audio included), markers, effects and keyframes, transitions, volume, Motion Graphics templates, export (file checked on disk) and transcripts. Photoshop, Illustrator and InDesign follow, on the same core.
+**Premiere Pro support is new (preview):** read projects and timelines, import media, build sequences, insert/overwrite, move, trim, ripple delete, duplicate and enable clips (linked audio included), markers, effects and keyframes, transitions, volume, Motion Graphics templates, export (file checked on disk) and transcripts.
 
-- **No plugin required for After Effects.** It talks to the After Effects that's already open. There's nothing to sign and no CEP debug mode to turn on. Premiere Pro needs a small plugin, installed with one command, no signing or developer mode.
+**Photoshop support is new (preview):** documents, pixel/text/color/adjustment layers, text editing, filters, selections and fills, canvas and crop, placing images, previews and undo, each change one history step. Illustrator and InDesign follow, on the same core.
+
+- **No plugin required for After Effects.** It talks to the After Effects that's already open. There's nothing to sign and no CEP debug mode to turn on. Premiere Pro and Photoshop need a small plugin, installed with one command, no signing or developer mode.
 - **Sees its own work.** `ae_preview_frame` returns the rendered frame as an image, so the agent can check what it built before saying it's done.
 - **Honest results.** Every write reads the value back from After Effects and reports what changed and what failed. A tool that fails never reports success.
 - **One undo per action.** Each change is a single `MCP: …` step in Edit › Undo.
@@ -151,6 +153,19 @@ The plugin connects to the MCP server on `127.0.0.1` (port 47653, change it with
 
 Remove it with `npx -y github:gshudhanshu/adobe-mcp-server uninstall premiere`.
 
+## Photoshop setup
+
+Photoshop also uses a small UXP plugin (Photoshop **24.2 or newer**).
+
+1. **Install the plugin.** In your own terminal (not from inside an AI app):
+   ```bash
+   npx -y github:gshudhanshu/adobe-mcp-server install photoshop
+   ```
+2. **Restart Photoshop.** The plugin loads with Photoshop and connects on its own; you don't need to open its panel (it's under **Plugins › Adobe MCP** if you want to see its status).
+3. Ask your AI: *"Check the Photoshop connection"*.
+
+Every change is one history step named "MCP: …", so you can undo it in Photoshop too. Remove it with `npx -y github:gshudhanshu/adobe-mcp-server uninstall photoshop`. Feature matrix: [COVERAGE-photoshop.md](COVERAGE-photoshop.md).
+
 ## After Effects setup
 
 - **Allow scripts to write files.** In **Edit › Preferences › Scripting & Expressions** (macOS: **After Effects › Settings**), tick **Allow Scripts to Write Files and Access Network**. Results come back through files, so this is required.
@@ -263,6 +278,25 @@ Clips are addressed as `{ "track": "V1", "start": 4 }` (or `index`), with an opt
 
 Property paths look like `Position`, `Transform/Opacity`, `Text/Source Text`, or `Effects/Gaussian Blur/Blurriness`. Names are case-insensitive, and matchNames (`ADBE Transform Group/ADBE Position`) work in every language version of After Effects.
 
+### Photoshop
+
+| Tool | What it does |
+|---|---|
+| `ps_status` | Connection, Photoshop version, open documents, available updates |
+| `ps_update_plugin` | Install the newer bundled plugin into Photoshop |
+| `ps_document_info` | Size, mode, profile, selection, history and the layer tree with ids |
+| `ps_new_document` / `ps_open` / `ps_save` / `ps_close` | Documents; save as PSD, PNG, JPG, GIF, BMP (checked on disk) |
+| `ps_add_layer` | Pixel, text, solid color, group, or adjustment layer |
+| `ps_set_layer` | Name, visibility, opacity, blend mode, lock, move, scale, rotate, text, each read back |
+| `ps_layer_op` | Duplicate, delete, select, reorder, merge, rasterize, clipping mask |
+| `ps_filter` | Blur, noise, sharpen and more, checked by comparing pixels |
+| `ps_selection` | Select rectangle, ellipse, all, layer pixels; fill or clear |
+| `ps_canvas` | Image size, canvas size, crop, trim, flatten, rotate, flip |
+| `ps_place_image` | Place a file as a Smart Object, sized and positioned |
+| `ps_preview` | See the document or a layer as an image |
+| `ps_history` | List, undo, redo |
+| `ps_run_js` | Escape hatch: Photoshop UXP JavaScript / batchPlay |
+
 ## How it works
 
 ```
@@ -322,7 +356,9 @@ If commands time out, enable **Preferences › Scripting & Expressions › Allow
 - [x] Premiere Pro: plugin, connection hub, project and timeline reading, import, sequences, frame preview
 - [x] Premiere Pro editing: insert/overwrite, move, trim, ripple delete, duplicate, enable, markers (razor on 27.1+)
 - [x] Premiere Pro: effects and keyframes, transitions, volume, MOGRTs, export, transcripts
-- [ ] Photoshop, Illustrator, InDesign (no plugin needed: COM / AppleScript)
+- [x] Photoshop: documents, layers, text, adjustments, filters, selections, canvas, place image, preview, history
+- [ ] Photoshop: masks, layer styles, smart object editing, Select Subject, actions
+- [ ] Illustrator, InDesign
 - [ ] UXP bridge for After Effects once UXP leaves beta
 
 ## Credits
