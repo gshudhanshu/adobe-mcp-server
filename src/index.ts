@@ -6,6 +6,7 @@ import { findAfterEffects } from "./apps/aftereffects/host.js";
 import { installPanel, userPanelPath, writeUserPanel } from "./apps/aftereffects/install.js";
 import { registerAfterEffectsTools } from "./apps/aftereffects/tools.js";
 import { bridgeRoot } from "./core/paths.js";
+import { checkForUpdate } from "./core/update.js";
 
 declare const __VERSION__: string;
 const VERSION = typeof __VERSION__ === "string" ? __VERSION__ : "dev";
@@ -19,6 +20,7 @@ const INSTRUCTIONS = `Controls Adobe After Effects running on this computer.
 
 async function serve() {
   try { writeUserPanel(); } catch { /* best effort */ }
+  void checkForUpdate(VERSION).catch(() => undefined);
   const server = new McpServer({ name: "adobe-mcp-server", version: VERSION }, { instructions: INSTRUCTIONS });
   registerAfterEffectsTools(server, new AfterEffectsBridge());
   await server.connect(new StdioServerTransport());
@@ -60,6 +62,16 @@ function install() {
   if (res.installed.length) console.log("\nRestart After Effects, then open Window > AdobeMCP.jsx and dock it anywhere.");
 }
 
+async function update() {
+  const info = await checkForUpdate(VERSION, true);
+  console.log(`Installed: v${info.current}`);
+  console.log(`Latest:    ${info.latest ? `v${info.latest}` : "unknown (offline?)"}`);
+  console.log(info.available ? "\nA newer version is available." : "\nYou are on the latest version.");
+  console.log(`\nRefreshing the After Effects panel files...`);
+  install();
+  console.log(`\nTo update the server: restart your AI app (npx fetches the latest version).\nIn After Effects, click "Reload panel" in the Adobe MCP panel.`);
+}
+
 function help() {
   console.log(`adobe-mcp-server ${VERSION}
 
@@ -67,12 +79,13 @@ Usage:
   adobe-mcp-server                 Start the MCP server (stdio). This is what MCP clients run.
   adobe-mcp-server doctor          Check that After Effects can be reached.
   adobe-mcp-server install-panel   Optional: install the dockable panel for faster commands.
+  adobe-mcp-server update          Check for a new version and refresh the panel files.
 
 Claude Code:  claude mcp add adobe -- npx -y github:gshudhanshu/adobe-mcp-server`);
 }
 
 const cmd = process.argv[2];
-const actions: Record<string, () => unknown> = { doctor, "install-panel": install, help, "--help": help, "-h": help, "--version": () => console.log(VERSION) };
+const actions: Record<string, () => unknown> = { doctor, "install-panel": install, update, help, "--help": help, "-h": help, "--version": () => console.log(VERSION) };
 Promise.resolve(cmd ? (actions[cmd] ?? help)() : serve()).catch((e) => {
   console.error(e);
   process.exit(1);

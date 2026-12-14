@@ -1,0 +1,80 @@
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { bridgeRoot } from "./paths.js";
+
+const REPO = "gshudhanshu/adobe-mcp-server";
+const SOURCE = `https://raw.githubusercontent.com/${REPO}/main/package.json`;
+const CHECK_EVERY_MS = 12 * 3_600_000;
+
+export interface UpdateInfo {
+  current: string;
+  latest: string | null;
+  available: boolean;
+  checkedAt: string | null;
+  /** How to update, in one line. */
+  howTo: string;
+}
+
+export const HOW_TO_UPDATE =
+  "Restart your AI app (it fetches the latest version on start), then in After Effects click \"Reload panel\" in the Adobe MCP panel. A docked panel installed in Program Files/Applications also needs `npx -y github:" +
+  REPO +
+  " install-panel` (as administrator).";
+
+/** a > b for dotted numeric versions ("0.10.0" > "0.9.3"). */
+export function isNewer(a: string, b: string): boolean {
+  const pa = a.split(/[.-]/).map((x) => parseInt(x, 10) || 0);
+  const pb = b.split(/[.-]/).map((x) => parseInt(x, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) > (pb[i] ?? 0);
+  }
+  return false;
+}
+
+function cacheFile() {
+  return path.join(bridgeRoot(), "update.json");
+}
+
+function readCache(): { latest?: string; checkedAt?: string } {
+  try {
+    return JSON.parse(fs.readFileSync(cacheFile(), "utf8"));
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Check GitHub for a newer version (at most every 12 h unless forced) and write
+ * the answer to <bridge>/update.json, where the in-app panels read it.
+ * Set ADOBE_MCP_NO_UPDATE_CHECK=1 to disable the network request.
+ */
+export async function checkForUpdate(current: string, force = false): Promise<UpdateInfo> {
+  const cache = readCache();
+  let latest = cache.latest ?? null;
+  let checkedAt = cache.checkedAt ?? null;
+  const stale = !checkedAt || Date.now() - Date.parse(checkedAt) > CHECK_EVERY_MS;
+  if ((force || stale) && process.env.ADOBE_MCP_NO_UPDATE_CHECK !== "1") {
+    try {
+      const res = await fetch(SOURCE, { signal: AbortSignal.timeout(5_000), headers: { "User-Agent": "adobe-mcp-server" } });
+      if (res.ok) {
+        latest = String(((await res.json()) as { version?: string }).version ?? latest);
+        checkedAt = new Date().toISOString();
+      }
+    } catch {
+      /* offline: keep the cached answer */
+    }
+  }
+  const info: UpdateInfo = {
+    current,
+    latest,
+    available: !!latest && current !== "dev" && isNewer(latest, current),
+    checkedAt,
+    howTo: HOW_TO_UPDATE,
+  };
+  try {
+    fs.mkdirSync(bridgeRoot(), { recursive: true });
+    fs.writeFileSync(cacheFile(), JSON.stringify(info, null, 1));
+  } catch {
+    /* read-only home: ignore */
+  }
+  return info;
+}

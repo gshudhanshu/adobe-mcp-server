@@ -14,16 +14,55 @@ Premiere Pro, Photoshop, Illustrator and InDesign are next, on the same core.
 - **Uses names, not just numbers.** Refer to comps and layers by name, index, or a stable `id`. When no comp is given, the active comp is used.
 - **Works with AE 2024–2027** on Windows and macOS. A dockable panel is optional and makes commands faster.
 
+## Quick start
+
+1. Install **[Node.js 20 or newer](https://nodejs.org)**.
+2. Add the server to your AI app (pick yours below).
+3. Open After Effects, then ask your AI: *"Check the After Effects connection"*.
+
+That's all. No plugin, no extension signing, no restart of After Effects.
+
 ## Install
 
-Requires Node.js 20+ and After Effects running.
+The same command works in every client:
 
-**Claude Code**
-```bash
-claude mcp add adobe -- npx -y github:gshudhanshu/adobe-mcp-server
+```
+npx -y github:gshudhanshu/adobe-mcp-server
 ```
 
-**Claude Desktop / Cursor / any MCP client**
+<details open>
+<summary><b>Claude Code</b></summary>
+
+```bash
+claude mcp add adobe -s user -- npx -y github:gshudhanshu/adobe-mcp-server
+```
+`-s user` makes it available in every project. Check with `claude mcp list`.
+</details>
+
+<details>
+<summary><b>Claude Desktop</b></summary>
+
+Open **Settings › Developer › Edit Config** and add:
+
+```json
+{
+  "mcpServers": {
+    "adobe": {
+      "command": "npx",
+      "args": ["-y", "github:gshudhanshu/adobe-mcp-server"]
+    }
+  }
+}
+```
+Save and fully quit Claude Desktop (tray icon › Quit), then reopen it.
+The config file is `%APPDATA%\Claude\claude_desktop_config.json` on Windows and `~/Library/Application Support/Claude/claude_desktop_config.json` on macOS.
+</details>
+
+<details>
+<summary><b>Cursor</b></summary>
+
+**Settings › MCP › Add new global MCP server**, or edit `~/.cursor/mcp.json`:
+
 ```json
 {
   "mcpServers": {
@@ -31,17 +70,112 @@ claude mcp add adobe -- npx -y github:gshudhanshu/adobe-mcp-server
   }
 }
 ```
+</details>
 
-Check the connection:
+<details>
+<summary><b>VS Code (GitHub Copilot agent mode)</b></summary>
+
+```bash
+code --add-mcp "{\"name\":\"adobe\",\"command\":\"npx\",\"args\":[\"-y\",\"github:gshudhanshu/adobe-mcp-server\"]}"
+```
+Or add it to `.vscode/mcp.json`:
+
+```json
+{
+  "servers": {
+    "adobe": { "type": "stdio", "command": "npx", "args": ["-y", "github:gshudhanshu/adobe-mcp-server"] }
+  }
+}
+```
+</details>
+
+<details>
+<summary><b>Windsurf</b></summary>
+
+Edit `~/.codeium/windsurf/mcp_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "adobe": { "command": "npx", "args": ["-y", "github:gshudhanshu/adobe-mcp-server"] }
+  }
+}
+```
+</details>
+
+<details>
+<summary><b>OpenAI Codex CLI</b></summary>
+
+Edit `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.adobe]
+command = "npx"
+args = ["-y", "github:gshudhanshu/adobe-mcp-server"]
+```
+</details>
+
+<details>
+<summary><b>Gemini CLI</b></summary>
+
+Edit `~/.gemini/settings.json`:
+
+```json
+{
+  "mcpServers": {
+    "adobe": { "command": "npx", "args": ["-y", "github:gshudhanshu/adobe-mcp-server"] }
+  }
+}
+```
+</details>
+
+<details>
+<summary><b>Any other MCP client</b></summary>
+
+Run `npx -y github:gshudhanshu/adobe-mcp-server` as a **stdio** server. To skip downloading on every start, install it once (`npm install -g github:gshudhanshu/adobe-mcp-server`) and use `adobe-mcp-server` as the command.
+</details>
+
+## After Effects setup
+
+- **Allow scripts to write files.** In **Edit › Preferences › Scripting & Expressions** (macOS: **After Effects › Settings**), tick **Allow Scripts to Write Files and Access Network**. Results come back through files, so this is required.
+- **Optional: the Adobe MCP panel.** It makes commands about 8× faster (about 100 ms instead of 800 ms) and shows what's running. It also works while Media Encoder renders through Dynamic Link.
+  - **Docked:** run `npx -y github:gshudhanshu/adobe-mcp-server install-panel` from a terminal opened **as administrator** (macOS: with `sudo`). Restart After Effects, open **Window › AdobeMCP.jsx**, and dock it anywhere.
+  - **Floating, no admin:** **File › Scripts › Run Script File…** › `%USERPROFILE%\.adobe-mcp\AdobeMCP.jsx` (macOS: `~/Library/Application Support/adobe-mcp/AdobeMCP.jsx`). The server writes this file every time it starts.
+
+### Check it works
+
 ```bash
 npx -y github:gshudhanshu/adobe-mcp-server doctor
 ```
-
-### Optional: dockable panel (faster)
-```bash
-npx -y github:gshudhanshu/adobe-mcp-server install-panel   # run as administrator on Windows
 ```
-Restart After Effects and open **Window › AdobeMCP.jsx**. Without admin rights, run it as a floating window: **File › Scripts › Run Script File…** › `%USERPROFILE%\.adobe-mcp\AdobeMCP.jsx` (macOS: `~/Library/Application Support/adobe-mcp/AdobeMCP.jsx`). It docks like any other panel. When it's open, commands skip the command-line launch.
+After Effects: C:\Program Files\Adobe\Adobe After Effects 2027\Support Files\AfterFX.com (running)
+Panel: open
+Round trip: OK in 97 ms via panel (AE 27.0.1x10, project "MyProject.aep")
+```
+
+## Updating
+
+- **Server:** restart your AI app. `npx` fetches the latest version when it starts. If you installed it globally, run `npm install -g github:gshudhanshu/adobe-mcp-server` again.
+- **Panel:** click **Check for updates** in the Adobe MCP panel, then **Reload panel**. Reload loads the newest panel code without restarting After Effects.
+- **Docked panel in Program Files / Applications:** run `npx -y github:gshudhanshu/adobe-mcp-server update` as administrator. It checks the version and refreshes every installed panel file.
+- **Automatic notice:** `ae_status` tells your AI when a new version is out. The check runs at most twice a day, and `ADOBE_MCP_NO_UPDATE_CHECK=1` turns it off.
+
+## Uninstall
+
+1. Remove the `adobe` entry from your AI app's MCP config, or run `claude mcp remove adobe`.
+2. Delete `AdobeMCP.jsx` from `…/Adobe After Effects <version>/Support Files/Scripts/ScriptUI Panels/` if you installed the docked panel.
+3. Delete the bridge folder: `%USERPROFILE%\.adobe-mcp` (macOS: `~/Library/Application Support/adobe-mcp`).
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| `After Effects did not answer` | Enable **Allow Scripts to Write Files and Access Network** (see above). Close any open dialog in AE. |
+| `After Effects is showing a dialog` | Ask the AI to call `ae_dialogs`. It returns a screenshot of the dialog and can close it. |
+| Timeouts while Media Encoder or Premiere renders an AE comp | Open the Adobe MCP panel. Commands then go straight to your AE window. |
+| `npx` not found (Windows clients) | Use `"command": "cmd", "args": ["/c", "npx", "-y", "github:gshudhanshu/adobe-mcp-server"]`. |
+| Wrong After Effects version picked | Set `AE_MCP_EXECUTABLE` to the full path of `AfterFX.com` (Windows) or the `.app` (macOS). |
+| Anything else | Ask the AI to call `ae_logs`, or run `doctor`, and [open an issue](https://github.com/gshudhanshu/adobe-mcp-server/issues). |
 
 ## Tools
 
@@ -64,6 +198,8 @@ Restart After Effects and open **Window › AdobeMCP.jsx**. Without admin rights
 | `ae_preview_frame` | **Render a frame and return it as an image** |
 | `ae_render` | Add to the Render Queue with templates, and render |
 | `ae_save_project` / `ae_undo` / `ae_launch` | Project housekeeping |
+| `ae_dialogs` | Detect a blocking dialog, return a screenshot of it, close it |
+| `ae_logs` | Recent commands with timing and errors |
 | `ae_run_script` | Run any ExtendScript for gaps the other tools don't cover. Turn it off with `AE_MCP_DISABLE_SCRIPT=1` |
 
 Property paths look like `Position`, `Transform/Opacity`, `Text/Source Text`, or `Effects/Gaussian Blur/Blurriness` (matchNames work too).

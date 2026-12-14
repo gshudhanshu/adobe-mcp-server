@@ -6,6 +6,10 @@ import { z } from "zod";
 import { shrinkImage } from "../../core/image.js";
 import { dismissDialogs, getDialogs } from "./dialogs.js";
 import { handle, ok } from "../../core/respond.js";
+import { checkForUpdate } from "../../core/update.js";
+
+declare const __VERSION__: string;
+const VERSION = typeof __VERSION__ === "string" ? __VERSION__ : "dev";
 import { AfterEffectsBridge } from "./bridge.js";
 import { findAfterEffects, launchAfterEffects } from "./host.js";
 
@@ -76,7 +80,13 @@ export function registerAfterEffectsTools(server: McpServer, bridge = new AfterE
         });
       }
       const res = await bridge.call("status", {}, { timeoutMs: 20_000 });
-      return ok({ connected: true, transport: res.transport, roundTripMs: res.ms, panelOpen: panel.alive, ...(res.value as object) });
+      const upd = await checkForUpdate(VERSION).catch(() => null);
+      return ok({
+        connected: true, transport: res.transport, roundTripMs: res.ms, panelOpen: panel.alive,
+        panelVersion: panel.info?.version, serverVersion: VERSION,
+        ...(upd?.available ? { update: { latest: upd.latest, howTo: upd.howTo } } : {}),
+        ...(res.value as object),
+      });
     }),
   );
 

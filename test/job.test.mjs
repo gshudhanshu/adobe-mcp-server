@@ -44,3 +44,11 @@ test("job marks itself started right after the cancel check", () => {
   assert.match(j, /"\/j\/id6\.started"/);
   assert.ok(j.indexOf("id6.cancel") < j.indexOf("id6.started"));
 });
+
+test("version comparison", async () => {
+  const o = await build({ entryPoints: ["src/core/update.ts"], bundle: true, platform: "node", format: "esm", write: false, packages: "external" });
+  const u = await import("data:text/javascript;base64," + Buffer.from(o.outputFiles[0].text).toString("base64"));
+  assert.equal(u.isNewer("0.10.0", "0.9.3"), true);
+  assert.equal(u.isNewer("0.1.0", "0.1.0"), false);
+  assert.equal(u.isNewer("1.0.0", "1.0.1"), false);
+});

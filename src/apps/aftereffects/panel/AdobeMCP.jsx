@@ -16,7 +16,11 @@
     // Globals so app.scheduleTask can reach them.
     $.global.__adobeMcpTick = tick;
 
-    var w = (thisObj instanceof Panel) ? thisObj : new Window("palette", "Adobe MCP", undefined, { resizeable: true });
+    // "Reload panel" re-runs the newest copy of this file into the same window.
+    var reloadInto = $.global.__adobeMcpReloadInto;
+    $.global.__adobeMcpReloadInto = null;
+    if (reloadInto) thisObj = reloadInto;
+    var w = (thisObj instanceof Panel || thisObj instanceof Window) ? thisObj : new Window("palette", "Adobe MCP", undefined, { resizeable: true });
     w.orientation = "column";
     w.alignChildren = ["fill", "top"];
     w.margins = 10;
@@ -32,7 +36,47 @@
     var stats = w.add("statictext", undefined, "Commands run: 0");
     var last = w.add("statictext", undefined, "Last: -", { truncate: "end" });
     last.alignment = ["fill", "top"];
-    w.add("statictext", undefined, "v" + VERSION);
+    var updateText = w.add("statictext", undefined, "v" + VERSION, { multiline: true });
+    updateText.alignment = ["fill", "top"];
+    var buttons = w.add("group");
+    buttons.alignment = ["fill", "top"];
+    var checkBtn = buttons.add("button", undefined, "Check for updates");
+    var reloadBtn = buttons.add("button", undefined, "Reload panel");
+    var updateFile = new File(base + "/update.json");
+    var userCopy = new File(base + "/AdobeMCP.jsx");
+
+    function readUpdate() {
+        if (!updateFile.exists) return null;
+        try { updateFile.encoding = "UTF-8"; updateFile.open("r"); var t = updateFile.read(); updateFile.close(); return eval("(" + t + ")"); }
+        catch (e) { return null; }
+    }
+    function newer(a, b) {
+        var pa = String(a).split("."), pb = String(b).split(".");
+        for (var i = 0; i < Math.max(pa.length, pb.length); i++) {
+            var x = parseInt(pa[i] || "0", 10), y = parseInt(pb[i] || "0", 10);
+            if (x !== y) return x > y;
+        }
+        return false;
+    }
+    function showUpdate(verbose) {
+        var u = readUpdate(), msg = "v" + VERSION;
+        if (u && u.available && u.latest) msg = "v" + VERSION + "  \u2192  v" + u.latest + " available. Restart your AI app, then Reload panel.";
+        else if (u && u.current && newer(u.current, VERSION)) msg = "v" + VERSION + ": the server has v" + u.current + ". Click Reload panel.";
+        else if (verbose) msg = "v" + VERSION + ": up to date" + (u && u.checkedAt ? " (checked " + String(u.checkedAt).substr(0, 10) + ")" : "") + ".";
+        updateText.text = msg;
+        return u;
+    }
+    checkBtn.onClick = function () {
+        var u = showUpdate(true);
+        if (u && u.available) alert("Adobe MCP v" + u.latest + " is available (you have v" + VERSION + ").\n\n" + u.howTo);
+    };
+    reloadBtn.onClick = function () {
+        if (!userCopy.exists) { alert("No panel file at " + userCopy.fsName + ".\nStart your AI app once so the MCP server writes it."); return; }
+        try { app.cancelTask($.global.__adobeMcpTask); } catch (e) {}
+        while (w.children.length) w.remove(w.children[0]);
+        $.global.__adobeMcpReloadInto = w;
+        $.evalFile(userCopy);
+    };
 
     var count = 0;
     var busy = false;
@@ -89,8 +133,10 @@
 
     w.onResizing = w.onResize = function () { this.layout.resize(); };
     w.layout.layout(true);
-    if (w instanceof Window) { w.center(); w.show(); }
+    if (w instanceof Window && !reloadInto) { w.center(); w.show(); }
 
+    showUpdate(false);
     heartbeat();
-    app.scheduleTask("$.global.__adobeMcpTick()", 150, true);
+    try { app.cancelTask($.global.__adobeMcpTask); } catch (e) {}
+    $.global.__adobeMcpTask = app.scheduleTask("$.global.__adobeMcpTick()", 150, true);
 })(this);
