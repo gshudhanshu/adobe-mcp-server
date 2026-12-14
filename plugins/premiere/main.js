@@ -243,12 +243,14 @@ const COMMANDS = {
         const t = await get(i);
         const items = (await safe(() => t.getTrackItems(clipType, false), [])) || [];
         out.tracks.push({ kind, index: i, name: t.name, muted: await safe(() => t.isMuted(), null), clips: items.length });
-        for (const it of items) {
+        for (let ci = 0; ci < items.length; ci++) {
+          const it = items[ci];
           seen++;
           if (seen <= offset) continue;
           if (out.clips.length >= limit) { more = true; continue; }
           const c = {
             track: (kind === "video" ? "V" : "A") + (i + 1),
+            index: ci + 1,
             name: await safe(() => it.getName(), null),
             start: secs(await safe(() => it.getStartTime(), null)),
             end: secs(await safe(() => it.getEndTime(), null)),
@@ -256,6 +258,8 @@ const COMMANDS = {
             outPoint: secs(await safe(() => it.getOutPoint(), null)),
           };
           if (await safe(() => it.isDisabled(), false)) c.disabled = true;
+          const pi = await safe(() => it.getProjectItem(), null);
+          if (pi) c.itemId = pi.getId();
           if (args.effects) {
             const chain = await safe(() => it.getComponentChain(), null);
             if (chain) {
@@ -381,6 +385,387 @@ Object.assign(COMMANDS, {
     const out = await seqSummary(made, await activeId(p));
     if (seq && seq.guid && seq.guid.toString() !== out.id) out.mismatches = [{ problem: "Returned sequence differs from the new one." }];
     if (made.name !== args.name) (out.mismatches = out.mismatches || []).push({ problem: "Named \"" + made.name + "\" instead of \"" + args.name + "\"." });
+    return out;
+  },
+});
+
+
+// ============================================================== editing
+// Every edit runs as one Premiere transaction (one undo step "MCP: ..."), then reads the
+// timeline back. Clips are addressed as { track: "V1", start: seconds } or { track, index }.
+const TPS = 254016000000;
+
+function transact(p, label, build) {
+  let ok = false, err = null;
+  p.lockedAccess(() => {
+    try { ok = p.executeTransaction((ca) => build(ca), "MCP: " + label); } catch (e) { err = e; }
+  });
+  if (err) throw err;
+  if (!ok) throw fail("Premiere refused the edit \"" + label + "\".", "Nothing was changed. Check the clip, track and time values.");
+}
+
+async function grid(seq) {
+  const tb = Number(await seq.getTimebase());
+  return { tpf: tb, fps: TPS / tb };
+}
+// Snap seconds to the sequence's frame grid so edits land exactly on frames.
+function tick(g, seconds) {
+  const frames = Math.round((seconds * TPS) / g.tpf);
+  return ppro.TickTime.createWithTicks(String(frames * g.tpf));
+}
+function framesEqual(g, a, b) { return a !== null && b !== null && Math.abs(a - b) < 0.5 / g.fps; }
+
+function parseTrack(ref) {
+  const m = /^([VA])(\d+)$/i.exec(String(ref || ""));
+  if (!m) throw fail("Track \"" + ref + "\" is not valid.", "Use V1, V2, ... for video and A1, A2, ... for audio.");
+  return { kind: m[1].toUpperCase() === "V" ? "video" : "audio", index: Number(m[2]) - 1, label: m[1].toUpperCase() + m[2] };
+}
+
+async function trackOf(seq, t) {
+  const n = t.kind === "video" ? await seq.getVideoTrackCount() : await seq.getAudioTrackCount();
+  if (t.index < 0 || t.index >= n) throw fail("Track " + t.label + " does not exist (the sequence has " + n + " " + t.kind + " tracks).");
+  return t.kind === "video" ? await seq.getVideoTrack(t.index) : await seq.getAudioTrack(t.index);
+}
+
+async function clipsOn(seq, t) {
+  const tr = await trackOf(seq, t);
+  return (await tr.getTrackItems(C.TrackItemType ? C.TrackItemType.CLIP : 1, false)) || [];
+}
+
+async function describeClip(it, label) {
+  const pi = await safe(() => it.getProjectItem(), null);
+  const c = {
+    track: label,
+    name: await safe(() => it.getName(), null),
+    start: secs(await safe(() => it.getStartTime(), null)),
+    end: secs(await safe(() => it.getEndTime(), null)),
+    inPoint: secs(await safe(() => it.getInPoint(), null)),
+    outPoint: secs(await safe(() => it.getOutPoint(), null)),
+  };
+  if (pi) c.itemId = pi.getId();
+  if (await safe(() => it.isDisabled(), false)) c.disabled = true;
+  return c;
+}
+
+// Resolve { track, start } or { track, index } (1-based) to a track item.
+async function findClip(seq, g, ref) {
+  if (!ref || !ref.track) throw fail("A clip needs a track, e.g. { track: \"V1\", start: 4 }.");
+  const t = parseTrack(ref.track);
+  const items = await clipsOn(seq, t);
+  let hit = null;
+  if (ref.index !== undefined) {
+    hit = items[ref.index - 1] || null;
+    if (!hit) throw fail("Track " + t.label + " has " + items.length + " clips, no clip number " + ref.index + ".", "Use pr_sequence_info to list clips.");
+  } else if (ref.start !== undefined) {
+    for (const it of items) if (framesEqual(g, secs(await it.getStartTime()), ref.start)) { hit = it; break; }
+    if (!hit) throw fail("No clip starts at " + ref.start + "s on " + t.label + ".", "Use pr_sequence_info to see clip start times.");
+  } else throw fail("Give the clip's start (seconds) or index on its track.");
+  if (ref.name !== undefined) {
+    const nm = await hit.getName();
+    if (nm !== ref.name) throw fail("The clip at that position is \"" + nm + "\", not \"" + ref.name + "\".", "Nothing was changed. Re-read the timeline with pr_sequence_info.");
+  }
+  return { item: hit, track: t };
+}
+
+// Clips on the other media type with the same source item and timing: the linked audio of
+// a video clip, or the linked video of an audio clip.
+async function linkedOf(seq, g, found) {
+  const me = await describeClip(found.item, found.track.label);
+  const other = found.track.kind === "video" ? "audio" : "video";
+  const n = other === "video" ? await seq.getVideoTrackCount() : await seq.getAudioTrackCount();
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const t = { kind: other, index: i, label: (other === "video" ? "V" : "A") + (i + 1) };
+    for (const it of await clipsOn(seq, t)) {
+      const c = await describeClip(it, t.label);
+      if (c.itemId === me.itemId && framesEqual(g, c.start, me.start) && framesEqual(g, c.end, me.end)) out.push({ item: it, track: t });
+    }
+  }
+  return out;
+}
+
+async function withLinked(seq, g, found, linked) {
+  const list = [found];
+  if (linked !== false) for (const l of await linkedOf(seq, g, found)) list.push(l);
+  return list;
+}
+
+async function clipAt(seq, g, label, start) {
+  const t = parseTrack(label);
+  for (const it of await clipsOn(seq, t)) if (framesEqual(g, secs(await it.getStartTime()), start)) return describeClip(it, label);
+  return null;
+}
+
+async function timelineSnapshot(seq, g) {
+  const snap = {};
+  for (const kind of ["video", "audio"]) {
+    const n = kind === "video" ? await seq.getVideoTrackCount() : await seq.getAudioTrackCount();
+    for (let i = 0; i < n; i++) {
+      const label = (kind === "video" ? "V" : "A") + (i + 1);
+      const list = [];
+      for (const it of await clipsOn(seq, { kind, index: i, label })) list.push(await describeClip(it, label));
+      snap[label] = list;
+    }
+  }
+  return snap;
+}
+
+// Every clip, on any track, that kept its source range but changed position.
+// Clips of the same source on one track keep their order, so they are paired by order.
+// skipBefore: clips that were removed; skipAfter: clips that the edit created.
+function movedClips(g, before, after, skipBefore, skipAfter) {
+  const out = [];
+  const key = (c) => c.itemId + "|" + Math.round(c.inPoint * g.fps) + "|" + Math.round((c.end - c.start) * g.fps);
+  for (const label in before) {
+    const b = (before[label] || []).filter((c) => !(skipBefore && skipBefore(label, c)));
+    const a = (after[label] || []).filter((c) => !(skipAfter && skipAfter(label, c)));
+    const groups = {};
+    for (const c of b) (groups[key(c)] ??= { b: [], a: [] }).b.push(c);
+    for (const c of a) (groups[key(c)] ??= { b: [], a: [] }).a.push(c);
+    for (const k in groups) {
+      const gr = groups[k];
+      if (gr.b.length !== gr.a.length) continue; // can't pair reliably
+      gr.b.sort((x, y) => x.start - y.start);
+      gr.a.sort((x, y) => x.start - y.start);
+      gr.b.forEach((c, i) => { if (!framesEqual(g, c.start, gr.a[i].start)) out.push({ track: label, name: c.name, from: c.start, to: gr.a[i].start }); });
+    }
+  }
+  return out;
+}
+
+function projectItemFor(p, id) { return itemsById(p, [id]).then((a) => a[0]); }
+
+Object.assign(COMMANDS, {
+  async placeClip(args) {
+    const p = await project();
+    const { seq, active } = await findSequence(p, args.sequence);
+    const g = await grid(seq);
+    const item = await projectItemFor(p, args.itemId);
+    const v = args.videoTrack ? parseTrack(args.videoTrack) : { index: 0 };
+    const a = args.audioTrack ? parseTrack(args.audioTrack) : { index: 0 };
+    const at = tick(g, args.time);
+    const before = await timelineSnapshot(seq, g);
+    const editor = ppro.SequenceEditor.getEditor(seq);
+    const label = (args.mode === "overwrite" ? "Overwrite " : "Insert ") + item.name;
+    transact(p, label, (ca) => {
+      ca.addAction(args.mode === "overwrite"
+        ? editor.createOverwriteItemAction(item, at, v.index, a.index)
+        : editor.createInsertProjectItemAction(item, at, v.index, a.index, false));
+    });
+    const after = await timelineSnapshot(seq, g);
+    const placed = [];
+    for (const label2 in after) for (const c of after[label2]) {
+      if (c.itemId === args.itemId && framesEqual(g, c.start, at.seconds) && !(before[label2] || []).some((b) => b.itemId === c.itemId && framesEqual(g, b.start, c.start))) placed.push(c);
+    }
+    const out = { sequence: { id: seq.guid.toString(), name: seq.name }, usedActiveSequence: active || undefined, placed };
+    if (!placed.length) out.mismatches = [{ problem: "No new clip of this item was found at " + round(at.seconds) + "s after the edit." }];
+    const moved = movedClips(g, before, after, null, (label, c) => placed.some((pc) => pc.track === label && framesEqual(g, pc.start, c.start) && pc.itemId === c.itemId));
+    if (moved.length) out.moved = moved;
+    return out;
+  },
+
+  async moveClip(args) {
+    const p = await project();
+    const { seq } = await findSequence(p, args.sequence);
+    const g = await grid(seq);
+    const found = await findClip(seq, g, args.clip);
+    const start = secs(await found.item.getStartTime());
+    const delta = args.to !== undefined ? args.to - start : args.by;
+    if (delta === undefined) throw fail("Give `to` (new start in seconds) or `by` (seconds to shift).");
+    const list = await withLinked(seq, g, found, args.linked);
+    const before = [];
+    for (const f of list) before.push({ label: f.track.label, start: secs(await f.item.getStartTime()) });
+    const d = tick(g, delta);
+    transact(p, "Move clip", (ca) => { for (const f of list) ca.addAction(f.item.createMoveAction(d)); });
+    const moved = [], mism = [];
+    for (const b of before) {
+      const c = await clipAt(seq, g, b.label, b.start + d.seconds);
+      if (c) moved.push(c); else mism.push({ track: b.label, problem: "clip not found at " + round(b.start + d.seconds) + "s after the move" });
+    }
+    const out = { moved };
+    if (mism.length) out.mismatches = mism;
+    return out;
+  },
+
+  async trimClip(args) {
+    const p = await project();
+    const { seq } = await findSequence(p, args.sequence);
+    const g = await grid(seq);
+    const found = await findClip(seq, g, args.clip);
+    const list = await withLinked(seq, g, found, args.linked);
+    const keys = ["inPoint", "outPoint", "start", "end"].filter((k) => args[k] !== undefined);
+    if (!keys.length) throw fail("Give at least one of start, end, inPoint, outPoint (seconds).");
+    const make = { start: "createSetStartAction", end: "createSetEndAction", inPoint: "createSetInPointAction", outPoint: "createSetOutPointAction" };
+    transact(p, "Trim clip", (ca) => {
+      for (const f of list) for (const k of keys) ca.addAction(f.item[make[k]](tick(g, args[k])));
+    });
+    const results = [], mism = [];
+    for (const f of list) {
+      const c = await describeClip(f.item, f.track.label);
+      results.push(c);
+      for (const k of keys) if (!framesEqual(g, c[k], tick(g, args[k]).seconds)) mism.push({ track: f.track.label, field: k, requested: args[k], actual: c[k] });
+    }
+    const out = { clips: results };
+    if (mism.length) out.mismatches = mism;
+    return out;
+  },
+
+  async setClip(args) {
+    const p = await project();
+    const { seq } = await findSequence(p, args.sequence);
+    const g = await grid(seq);
+    const found = await findClip(seq, g, args.clip);
+    const list = await withLinked(seq, g, found, args.linked);
+    transact(p, "Clip settings", (ca) => {
+      for (const f of list) {
+        if (args.enabled !== undefined) ca.addAction(f.item.createSetDisabledAction(!args.enabled));
+        if (args.name !== undefined && f === list[0]) ca.addAction(f.item.createSetNameAction(args.name));
+      }
+    });
+    const clips = [], mism = [];
+    for (const f of list) {
+      const c = await describeClip(f.item, f.track.label);
+      clips.push(c);
+      if (args.enabled !== undefined && !!c.disabled === !!args.enabled) mism.push({ track: f.track.label, field: "enabled", requested: args.enabled });
+    }
+    if (args.name !== undefined && clips[0].name !== args.name) mism.push({ field: "name", requested: args.name, actual: clips[0].name });
+    const out = { clips };
+    if (mism.length) out.mismatches = mism;
+    return out;
+  },
+
+  async removeClips(args) {
+    const p = await project();
+    const { seq } = await findSequence(p, args.sequence);
+    const g = await grid(seq);
+    const targets = [];
+    for (const ref of args.clips) for (const f of await withLinked(seq, g, await findClip(seq, g, ref), args.linked)) {
+      if (!targets.some((t) => t.item === f.item)) targets.push(f);
+    }
+    const gone = [];
+    for (const f of targets) gone.push(await describeClip(f.item, f.track.label));
+    const before = await timelineSnapshot(seq, g);
+    const editor = ppro.SequenceEditor.getEditor(seq);
+    const anyType = C.MediaType ? C.MediaType.ANY : 0;
+    transact(p, args.ripple ? "Ripple delete" : "Remove clips", (ca) => {
+      let made = false;
+      ppro.TrackItemSelection.createEmptySelection((sel) => {
+        for (const f of targets) sel.addItem(f.item, true);
+        ca.addAction(editor.createRemoveItemsAction(sel, !!args.ripple, anyType, false));
+        made = true;
+      });
+      if (!made) throw fail("Premiere could not build the selection.");
+    });
+    const after = await timelineSnapshot(seq, g);
+    const mism = [];
+    for (const c of gone) {
+      if ((after[c.track] || []).some((a) => a.itemId === c.itemId && framesEqual(g, a.start, c.start) && framesEqual(g, a.end, c.end))) mism.push({ track: c.track, problem: "clip at " + c.start + "s is still there" });
+    }
+    const out = { removed: gone };
+    const moved = movedClips(g, before, after, (label, b) => gone.some((c) => c.track === label && framesEqual(g, c.start, b.start)));
+    if (moved.length) out.moved = moved;
+    if (args.ripple) {
+      // Clips after a rippled gap must have moved left by the removed length on that track.
+      for (const label in before) {
+        const cut = gone.filter((c) => c.track === label);
+        if (!cut.length) continue;
+        for (const b of before[label]) {
+          if (cut.some((c) => framesEqual(g, c.start, b.start))) continue;
+          const removedBefore = cut.filter((c) => c.end <= b.start + 0.5 / g.fps).reduce((s2, c) => s2 + (c.end - c.start), 0);
+          if (!removedBefore) continue;
+          const now = (after[label] || []).find((a) => a.itemId === b.itemId && framesEqual(g, a.start, b.start - removedBefore));
+          if (!now) mism.push({ track: label, name: b.name, problem: "expected to move from " + b.start + "s to " + round(b.start - removedBefore) + "s" });
+        }
+      }
+    }
+    if (mism.length) out.mismatches = mism;
+    return out;
+  },
+
+  async duplicateClip(args) {
+    const p = await project();
+    const { seq } = await findSequence(p, args.sequence);
+    const g = await grid(seq);
+    const found = await findClip(seq, g, args.clip);
+    const src = await describeClip(found.item, found.track.label);
+    const editor = ppro.SequenceEditor.getEditor(seq);
+    const offset = tick(g, args.offset !== undefined ? args.offset : (src.end - src.start));
+    const vOff = args.trackOffset || 0;
+    transact(p, "Duplicate clip", (ca) => {
+      ca.addAction(editor.createCloneTrackItemAction(found.item, offset, found.track.kind === "video" ? vOff : 0, found.track.kind === "audio" ? vOff : 0, true, !!args.insert));
+    });
+    const t = { kind: found.track.kind, index: found.track.index + vOff, label: (found.track.kind === "video" ? "V" : "A") + (found.track.index + vOff + 1) };
+    const copy = await clipAt(seq, g, t.label, src.start + offset.seconds);
+    const out = { source: src, copy };
+    if (!copy || copy.itemId !== src.itemId) out.mismatches = [{ problem: "No copy found on " + t.label + " at " + round(src.start + offset.seconds) + "s." }];
+    return out;
+  },
+
+  async razor(args) {
+    const p = await project();
+    const { seq } = await findSequence(p, args.sequence);
+    const editor = ppro.SequenceEditor.getEditor(seq);
+    if (typeof editor.createRazorTrackAction !== "function") throw fail("Razor needs Premiere Pro 27.1 or newer (this is " + hostVersion() + ").", "Nothing was changed.");
+    const g = await grid(seq);
+    const at = tick(g, args.time);
+    const MT = C.MediaType || {};
+    const tracks = args.tracks && args.tracks.length ? args.tracks.map(parseTrack) : null;
+    const before = await timelineSnapshot(seq, g);
+    transact(p, "Razor", (ca) => {
+      if (!tracks) ca.addAction(editor.createRazorAllTracksAction(MT.VIDEO, at, MT.VIDEO));
+      else for (const t of tracks) ca.addAction(editor.createRazorTrackAction(t.kind === "video" ? MT.VIDEO : MT.AUDIO, t.index, at, args.linked !== false, MT.VIDEO));
+    });
+    const after = await timelineSnapshot(seq, g);
+    const cut = [];
+    for (const label in after) if ((after[label] || []).some((c) => framesEqual(g, c.start, at.seconds)) && !(before[label] || []).some((c) => framesEqual(g, c.start, at.seconds))) cut.push(label);
+    const out = { time: round(at.seconds), cutTracks: cut };
+    if (!cut.length) out.mismatches = [{ problem: "No clip was cut at " + round(at.seconds) + "s (is there a clip under that time?)." }];
+    return out;
+  },
+
+  async markers(args) {
+    const p = await project();
+    const { seq } = await findSequence(p, args.sequence);
+    const g = await grid(seq);
+    const markers = await ppro.Markers.getMarkers(seq);
+    const list = () => markers.getMarkers().map((mk) => ({ name: safe0(() => mk.getName()), comment: safe0(() => mk.getComments()), start: secs(safe0(() => mk.getStart())), duration: secs(safe0(() => mk.getDuration())), type: safe0(() => mk.getType()), color: safe0(() => mk.getColorIndex()) }));
+    const types = { comment: ppro.Marker.MARKER_TYPE_COMMENT, chapter: ppro.Marker.MARKER_TYPE_CHAPTER, weblink: ppro.Marker.MARKER_TYPE_WEBLINK, segmentation: ppro.Marker.MARKER_TYPE_SEGMENTATION };
+    const out = {}, mism = [];
+    if (args.add && args.add.length) {
+      transact(p, "Add markers", (ca) => {
+        for (const m of args.add) ca.addAction(markers.createAddMarkerAction(m.name || "", types[m.type || "comment"] || types.comment, tick(g, m.time), ppro.TickTime.createWithSeconds(m.duration || 0), m.comment || ""));
+      });
+      const colored = args.add.filter((m) => m.color !== undefined);
+      if (colored.length) {
+        const now = markers.getMarkers();
+        transact(p, "Marker colors", (ca) => {
+          for (const m of colored) {
+            const mk = now.find((x) => framesEqual(g, secs(x.getStart()), tick(g, m.time).seconds) && x.getName() === (m.name || ""));
+            if (mk) ca.addAction(mk.createSetColorByIndexAction(m.color));
+          }
+        });
+      }
+      const after = list();
+      for (const m of args.add) {
+        const hit = after.find((x) => framesEqual(g, x.start, tick(g, m.time).seconds) && x.name === (m.name || ""));
+        if (!hit) mism.push({ time: m.time, problem: "marker not found after adding" });
+        else if (m.color !== undefined && hit.color !== m.color) mism.push({ time: m.time, field: "color", requested: m.color, actual: hit.color });
+      }
+      out.added = args.add.length - mism.length;
+    }
+    if (args.remove && args.remove.length) {
+      const now = markers.getMarkers();
+      const doomed = now.filter((mk) => args.remove.some((t) => framesEqual(g, secs(mk.getStart()), t)));
+      if (doomed.length) transact(p, "Remove markers", (ca) => { for (const mk of doomed) ca.addAction(markers.createRemoveMarkerAction(mk)); });
+      const left = list();
+      for (const t of args.remove) {
+        if (!doomed.some((mk) => framesEqual(g, secs(mk.getStart()), t))) mism.push({ time: t, problem: "no marker at this time" });
+        else if (left.some((x) => framesEqual(g, x.start, t))) mism.push({ time: t, problem: "marker still there" });
+      }
+      out.removed = doomed.length;
+    }
+    out.markers = list().slice(0, 200);
+    if (mism.length) { out.mismatches = mism; }
     return out;
   },
 });

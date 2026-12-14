@@ -169,6 +169,156 @@ export function registerPremiereTools(server: McpServer, hub: Hub) {
     handle(async (args) => write("createSequence", args, 120_000)),
   );
 
+  // ------------------------------------------------------------ editing
+  const clip = z
+    .object({
+      track: z.string().regex(/^[VAva]\d+$/).describe("Track: V1, V2, ... or A1, A2, ..."),
+      start: z.number().optional().describe("The clip's start on the timeline in seconds (as listed by pr_sequence_info)."),
+      index: z.number().int().positive().optional().describe("Or: the clip's position on its track, 1 = first."),
+      name: z.string().optional().describe("Optional safety check: fail if the clip there has another name."),
+    })
+    .describe("A clip on the timeline, e.g. { track: \"V1\", start: 4 }.");
+  const linked = z.boolean().default(true).describe("Also apply to the linked audio/video part of the clip (same source and timing).");
+  const DESTRUCTIVE = { readOnlyHint: false, destructiveHint: true, openWorldHint: false } as const;
+
+  server.registerTool(
+    "pr_place_clip",
+    {
+      title: "Insert or overwrite a clip",
+      description:
+        "Put a project item (clip, sequence, graphic) on the timeline at a time. insert pushes later clips right; overwrite replaces what is there. Times snap to frames. Returns the placed clips read back from the timeline, and `moved` lists clips that shifted on any track.",
+      inputSchema: {
+        sequence,
+        itemId: z.string().describe("Project item id from pr_import or pr_project_overview."),
+        time: z.number().min(0).describe("Timeline position in seconds."),
+        mode: z.enum(["insert", "overwrite"]).default("overwrite"),
+        videoTrack: z.string().regex(/^[Vv]\d+$/).default("V1"),
+        audioTrack: z.string().regex(/^[Aa]\d+$/).default("A1"),
+      },
+      annotations: WRITE,
+    },
+    handle(async (args) => write("placeClip", args, 120_000)),
+  );
+
+  server.registerTool(
+    "pr_move_clip",
+    {
+      title: "Move a clip",
+      description: "Move a clip along its track: to a new start time (`to`) or by an offset (`by`, negative moves left). Linked audio/video moves with it.",
+      inputSchema: {
+        sequence, clip,
+        to: z.number().min(0).optional().describe("New start time in seconds."),
+        by: z.number().optional().describe("Seconds to shift (negative = earlier)."),
+        linked,
+      },
+      annotations: WRITE,
+    },
+    handle(async (args) => write("moveClip", args, 60_000)),
+  );
+
+  server.registerTool(
+    "pr_trim_clip",
+    {
+      title: "Trim a clip",
+      description:
+        "Change a clip's timeline start/end or its source in/out points (seconds). Each value is read back; anything Premiere adjusted is listed in mismatches.",
+      inputSchema: {
+        sequence, clip,
+        start: z.number().min(0).optional().describe("New timeline start (trims or extends the head)."),
+        end: z.number().min(0).optional().describe("New timeline end (trims or extends the tail)."),
+        inPoint: z.number().min(0).optional().describe("Source in point, from the start of the media."),
+        outPoint: z.number().min(0).optional().describe("Source out point."),
+        linked,
+      },
+      annotations: WRITE,
+    },
+    handle(async (args) => write("trimClip", args, 60_000)),
+  );
+
+  server.registerTool(
+    "pr_set_clip",
+    {
+      title: "Enable, disable or rename a clip",
+      description: "Enable or disable a clip (and its linked part), or rename it.",
+      inputSchema: { sequence, clip, enabled: z.boolean().optional(), name: z.string().optional(), linked },
+      annotations: WRITE,
+    },
+    handle(async (args) => write("setClip", args, 60_000)),
+  );
+
+  server.registerTool(
+    "pr_remove_clips",
+    {
+      title: "Remove clips (lift or ripple delete)",
+      description:
+        "Remove clips from the timeline. ripple: true closes the gap (later clips move left). `moved` lists every clip on any track that changed position. Linked parts are removed too.",
+      inputSchema: {
+        sequence,
+        clips: z.array(clip).min(1),
+        ripple: z.boolean().default(false),
+        linked,
+      },
+      annotations: DESTRUCTIVE,
+    },
+    handle(async (args) => write("removeClips", args, 120_000)),
+  );
+
+  server.registerTool(
+    "pr_duplicate_clip",
+    {
+      title: "Duplicate a clip",
+      description: "Copy a clip along the timeline (default: right after itself) or onto another track. overwrite by default; insert: true pushes later clips right.",
+      inputSchema: {
+        sequence, clip,
+        offset: z.number().optional().describe("Seconds after the original's start (default: the clip's length, so the copy follows it)."),
+        trackOffset: z.number().int().default(0).describe("Tracks up (+) or down (-) for the copy."),
+        insert: z.boolean().default(false),
+      },
+      annotations: WRITE,
+    },
+    handle(async (args) => write("duplicateClip", args, 60_000)),
+  );
+
+  server.registerTool(
+    "pr_razor",
+    {
+      title: "Razor (split) at a time",
+      description: "Cut clips at a time: all tracks, or only the given ones. Needs Premiere Pro 27.1+; older versions refuse without changing anything.",
+      inputSchema: {
+        sequence,
+        time: z.number().min(0).describe("Seconds on the timeline."),
+        tracks: z.array(z.string().regex(/^[VAva]\d+$/)).optional().describe("e.g. [\"V1\",\"A1\"]. Omit for all tracks."),
+        linked,
+      },
+      annotations: WRITE,
+    },
+    handle(async (args) => write("razor", args, 60_000)),
+  );
+
+  server.registerTool(
+    "pr_markers",
+    {
+      title: "Sequence markers",
+      description: "Add markers (comment, chapter, web link; name, comment, duration, color 0-15) and/or remove markers by time. Returns the sequence's markers afterwards.",
+      inputSchema: {
+        sequence,
+        add: z
+          .array(z.object({
+            time: z.number().min(0),
+            name: z.string().optional(),
+            comment: z.string().optional(),
+            duration: z.number().min(0).optional(),
+            type: z.enum(["comment", "chapter", "weblink", "segmentation"]).optional(),
+            color: z.number().int().min(0).max(15).optional(),
+          }))
+          .optional(),
+        remove: z.array(z.number().min(0)).optional().describe("Times (seconds) of markers to remove."),
+      },
+      annotations: WRITE,
+    },
+    handle(async (args) => write("markers", args, 60_000)),
+  );
+
   server.registerTool(
     "pr_preview_frame",
     {

@@ -5,7 +5,7 @@
 
 Let AI agents (Claude, Cursor, Codex, VS Code…) drive **Adobe After Effects** and **Premiere Pro**: build comps, animate layers, apply effects, write expressions, read timelines, and **look at the rendered frame** to check their own work.
 
-**Premiere Pro support is new (early preview):** read projects and timelines, import media, create sequences and preview frames. Editing tools are next. Photoshop, Illustrator and InDesign follow, on the same core.
+**Premiere Pro support is new (preview):** read projects and timelines, import media, build sequences, insert/overwrite, move, trim, ripple delete, duplicate and enable clips (linked audio included), markers, and preview frames. Effects, transitions, audio and export are next. Photoshop, Illustrator and InDesign follow, on the same core.
 
 - **No plugin required for After Effects.** It talks to the After Effects that's already open. There's nothing to sign and no CEP debug mode to turn on. Premiere Pro needs a small plugin, installed with one command, no signing or developer mode.
 - **Sees its own work.** `ae_preview_frame` returns the rendered frame as an image, so the agent can check what it built before saying it's done.
@@ -234,8 +234,18 @@ Round trip: OK in 97 ms via panel (AE 27.0.1x10, project "MyProject.aep")
 | `pr_import` | Import media; returns the new item ids |
 | `pr_create_sequence` | New sequence, empty or from clips |
 | `pr_save_project` | Save or Save As, checked on disk |
+| `pr_place_clip` | Insert or overwrite a project item at a time and track |
+| `pr_move_clip` | Move a clip to a time or by an offset |
+| `pr_trim_clip` | Change timeline start/end or source in/out |
+| `pr_set_clip` | Enable, disable or rename a clip |
+| `pr_remove_clips` | Lift or ripple delete; lists every clip that moved |
+| `pr_duplicate_clip` | Copy a clip along the timeline or to another track |
+| `pr_razor` | Split at a time (Premiere 27.1+) |
+| `pr_markers` | Add (name, comment, chapter, color) and remove markers |
 
 Sequences are picked by id or name. If you leave it out, the open sequence is used, and the result says so (`usedActiveSequence`). That way the AI never edits the wrong timeline without knowing.
+
+Clips are addressed as `{ "track": "V1", "start": 4 }` (or `index`), with an optional `name` safety check. Edits apply to the linked audio/video part too, snap to frames, and are each one undo step (`MCP: ...` in Edit › Undo). Every edit reads the timeline back: the result lists what was placed, moved or removed, and anything that didn't come out as asked.
 
 **Full feature list:** see [COVERAGE.md](COVERAGE.md) (After Effects) and [COVERAGE-premiere.md](COVERAGE-premiere.md) (Premiere Pro) for what works with a dedicated tool, what needs `ae_run_script`, and what Adobe's scripting API can't do.
 
@@ -294,7 +304,8 @@ If commands time out, enable **Preferences › Scripting & Expressions › Allow
 - [ ] Text animators, shape operators, Essential Graphics / MOGRT export, aerender jobs
 - [ ] One-command setup for every MCP client, plus a `.mcpb` bundle
 - [x] Premiere Pro: plugin, connection hub, project and timeline reading, import, sequences, frame preview
-- [ ] Premiere Pro editing: insert/overwrite, move, trim, razor, ripple delete, effects, transitions, audio, markers, MOGRTs, export
+- [x] Premiere Pro editing: insert/overwrite, move, trim, ripple delete, duplicate, enable, markers (razor on 27.1+)
+- [ ] Premiere Pro: effects, transitions, audio levels, MOGRTs, export
 - [ ] Photoshop, Illustrator, InDesign (no plugin needed: COM / AppleScript)
 - [ ] UXP bridge for After Effects once UXP leaves beta
 
