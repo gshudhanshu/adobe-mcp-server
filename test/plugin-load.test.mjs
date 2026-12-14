@@ -62,4 +62,13 @@ test("premiere XMP field read and write", () => {
   x = xmpSet(x, "xmpDM:shotName", "A");
   assert.equal(xmpField(x, "xmpDM:shotName"), "A");
   assert.equal(xmpSet(x, "foo:bar", "1"), null, "undeclared namespace is refused");
+  // A fresh clip's XMP without the dc namespace: it is declared and the field added as rdf:Alt.
+  const bare = '<x:xmpmeta><rdf:RDF><rdf:Description rdf:about="" xmlns:xmpDM="http://ns.adobe.com/xmp/1.0/DynamicMedia/" xmpDM:scene="1"/></rdf:RDF></x:xmpmeta>';
+  const y = xmpSet(bare, "dc:description", "Hello");
+  assert.match(y, /xmlns:dc="http:\/\/purl.org\/dc\/elements\/1.1\/"/);
+  assert.match(y, /<dc:description><rdf:Alt><rdf:li xml:lang="x-default">Hello<\/rdf:li><\/rdf:Alt><\/dc:description><\/rdf:Description>/);
+  assert.equal(xmpField(y, "dc:description"), "Hello");
+  assert.equal(xmpField(y, "xmpDM:scene"), "1");
+  const z = xmpSet(y, "dc:title", "T");
+  assert.equal(xmpField(z, "dc:title"), "T");
 });

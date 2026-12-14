@@ -11,7 +11,7 @@ Let AI agents (Claude, Cursor, Codex, VS Code…) work inside **Adobe After Effe
 | App | What the agent can do | Needs |
 |---|---|---|
 | **After Effects** 2024–2027 | Build comps, animate layers, keyframes and expressions, effects and presets, text, masks, shapes, 3D, render queue, rendered frame previews | Nothing (optional panel makes commands faster) |
-| **Premiere Pro** 25.6+ *(preview)* | Read projects and timelines, import media, build sequences, insert, overwrite, trim, ripple delete, markers, effects, keyframes, transitions, volume, Motion Graphics templates, export, transcripts | A small plugin |
+| **Premiere Pro** 25.6+ *(preview)* | Read projects and timelines, import media, organize bins, build sequences, insert, overwrite, trim, ripple delete, markers, effects, keyframes, transitions, volume, Motion Graphics templates, relink and proxies, metadata, export, FCP XML / OTIO / AAF, transcripts | A small plugin |
 | **Photoshop** 24.2+ *(preview)* | Documents, pixel, text, color and adjustment layers, filters, Select Subject, Remove Background, masks, layer styles, canvas and crop, placed images, previews | A small plugin |
 | **Illustrator** 2025 *(preview)* | Documents, artboards, layers, shapes and paths, text in any installed font, Pathfinder, masks, align and distribute, swatches and gradients, placed images, PNG, JPG and SVG export, previews | Nothing (optional status panel) |
 
@@ -302,7 +302,12 @@ Round trip: OK in 97 ms via panel (AE 27.0.1x10, project "MyProject.aep")
 | `pr_remove_clips` | Lift or ripple delete; lists every clip that moved |
 | `pr_duplicate_clip` | Copy a clip along the timeline or to another track |
 | `pr_razor` | Split at a time (Premiere 27.1+) |
-| `pr_markers` | Add (name, comment, chapter, color) and remove markers |
+| `pr_markers` | Add, edit in place (name, comment, type, color, duration, move) and remove markers |
+| `pr_bins` | Create bins, move items into them, rename or delete items |
+| `pr_tracks` | Mute, unmute or rename tracks |
+| `pr_subsequence` | A new sequence from the part between in and out points |
+| `pr_metadata` | Read or set clip XMP metadata (title, description, log note, scene…) |
+| `pr_media` | Relink offline media, attach proxies, refresh media |
 | `pr_list_effects` | Search installed video/audio effects and transitions (matchNames) |
 | `pr_clip_effects` | A clip's effects with every parameter value |
 | `pr_effect` | Add or remove an effect |
@@ -311,6 +316,7 @@ Round trip: OK in 97 ms via panel (AE 27.0.1x10, project "MyProject.aep")
 | `pr_transition` | Add or remove video transitions |
 | `pr_insert_mogrt` | Insert a Motion Graphics template (.mogrt) |
 | `pr_export` / `pr_export_status` | Render with a preset; the file is checked on disk (and with ffprobe if installed) |
+| `pr_export_interchange` | Final Cut Pro XML (Resolve), OpenTimelineIO or AAF (Avid, Pro Tools) |
 | `pr_transcript` | Read or create a clip's speech transcript |
 
 Sequences are picked by id or name. If you leave it out, the open sequence is used, and the result says so (`usedActiveSequence`). That way the AI never edits the wrong timeline without knowing.

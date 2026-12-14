@@ -1,5 +1,5 @@
 {
- "version": "0.5.0",
+ "version": "0.5.1",
  "generated": "2026-12-14",
  "apps": [
   {
@@ -15,7 +15,7 @@
    "key": "pr",
    "name": "Premiere Pro",
    "coverage": {
-    "works": 28,
+    "works": 35,
     "script": 1,
     "missing": 6
    }
@@ -409,7 +409,43 @@
   {
    "name": "pr_markers",
    "app": "pr",
-   "summary": "Add markers (comment, chapter, web link; name, comment, duration, color 0-15) and/or remove markers by time.",
+   "summary": "Add markers (comment, chapter, web link; name, comment, duration, color 0-15), edit existing markers in place (by their time; can move them), and/or remove markers by time.",
+   "readOnly": false
+  },
+  {
+   "name": "pr_bins",
+   "app": "pr",
+   "summary": "Organize the Project panel: create a bin (optionally inside another), rename any item, move items into a bin, or delete items.",
+   "readOnly": false
+  },
+  {
+   "name": "pr_tracks",
+   "app": "pr",
+   "summary": "Mute or unmute tracks and/or rename them.",
+   "readOnly": false
+  },
+  {
+   "name": "pr_subsequence",
+   "app": "pr",
+   "summary": "Make a new sequence from the part of a sequence between in and out points (Premiere's closest thing to nesting; the original is unchanged).",
+   "readOnly": false
+  },
+  {
+   "name": "pr_metadata",
+   "app": "pr",
+   "summary": "Read a project item's XMP metadata (whole packet, or chosen fields), or set fields such as dc:description, dc:title, xmpDM:logComment, xmpDM:scene, xmpDM:shotName.",
+   "readOnly": false
+  },
+  {
+   "name": "pr_export_interchange",
+   "app": "pr",
+   "summary": "Export a sequence as Final Cut Pro XML (for DaVinci Resolve, Final Cut), OpenTimelineIO, or AAF (Avid, Pro Tools; Premiere 26.3+).",
+   "readOnly": false
+  },
+  {
+   "name": "pr_media",
+   "app": "pr",
+   "summary": "For a clip in the project: info (media path, offline, proxy), relink to another file (fixes offline media), attach a proxy (or full-res media with hiRes), or refresh media.",
    "readOnly": false
   },
   {

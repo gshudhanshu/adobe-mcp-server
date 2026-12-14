@@ -21,9 +21,9 @@ Last reviewed 2026-12-14.
 | Open or create a project | ✅ | `pr_open_project` |
 | Save / Save As (checked on disk) | ✅ | `pr_save_project` |
 | Import media | ✅ | `pr_import`. Each file is checked to be in the project afterwards |
-| Create, rename and move bins; rename or delete items | ❔ | `pr_bins`. Built on the UXP API (v0.5.1); needs a live test |
-| Relink offline media, proxies, refresh media | ❔ | `pr_media`. Not undoable in Premiere, so the old path is returned. Needs a live test |
-| Project / clip metadata (XMP) | ❔ | `pr_metadata`: read the packet or fields, set fields (dc:description, xmpDM:logComment…), read back. Needs a live test |
+| Create, rename and move bins; rename or delete items | ✅ | `pr_bins`. Bins by id or path (/Footage/Day 1). Premiere allows two bins with the same name; a path that matches both asks for the id |
+| Relink offline media, proxies, refresh media | ✅ | `pr_media`. Not undoable in Premiere, so the old path is returned |
+| Project / clip metadata (XMP) | ✅ | `pr_metadata`: read the packet or fields, set fields (dc:title, dc:description, xmpDM:logComment, xmpDM:scene…), read back. XMP belongs to the media file: relinking a clip brings the new file's metadata |
 
 ## Sequences and timeline
 
@@ -42,7 +42,7 @@ Last reviewed 2026-12-14.
 | Razor / split | ⏳ | `pr_razor` is ready; Premiere adds the API in 27.1. On 27.0 it refuses and changes nothing |
 | Link / unlink clips | ❌ ❔ | Not in the UXP API (ExtendScript only) |
 | Nest clips in place | ❌ | Neither API can do it |
-| Sub-sequence from in/out | ❔ | `pr_subsequence`. Needs a live test |
+| Sub-sequence from in/out | ✅ | `pr_subsequence` (sets in/out, names the new sequence) |
 | Speed / reverse / time remapping | ❌ | Readable only. No supported API changes it |
 
 ## Effects, audio, graphics
@@ -58,9 +58,9 @@ Last reviewed 2026-12-14.
 | Clip volume in dB, volume keyframes (fades) | ✅ | `pr_volume`, exact to 0.01 dB |
 | Video transitions (add at start/end with duration and alignment, remove) | ✅ | `pr_transition`. Premiere's API returns empty objects for transitions, so only that one appeared or disappeared is checked, not its exact timing |
 | Audio transitions | ❌ | Not in the UXP API |
-| Track mute, rename tracks | ❔ | `pr_tracks`. Needs a live test |
+| Track mute, rename tracks | ✅ | `pr_tracks` |
 | Markers (add with name, comment, type, color; remove) | ✅ | `pr_markers` |
-| Edit an existing marker in place (name, comment, color, duration, type, move) | ❔ | `pr_markers` `edit`. Needs a live test |
+| Edit an existing marker in place (name, comment, color, duration, type, move) | ✅ | `pr_markers` `edit` |
 | Insert a Motion Graphics Template (.mogrt) | ✅ | `pr_insert_mogrt` |
 | Set a template's text | ❔ | `pr_insert_mogrt` text: on 27.0 neither Premiere- nor After Effects-made templates expose their text controls to plugins, so this reports "no such control". Waiting on Adobe |
 | Preview/export a sequence with an After Effects-made template | ⚠️ | Renders through After Effects (Dynamic Link). On the test machine it stalled; tools time out cleanly and keep working |
@@ -75,7 +75,7 @@ Last reviewed 2026-12-14.
 | Create a caption track | ❌ ❔ | Not in UXP |
 | Export a sequence with a preset (name or .epr), file checked on disk + duration via ffprobe | ✅ | `pr_export`. Long renders return "rendering"; `pr_export_status` checks later |
 | Queue in Media Encoder | ☑️ | `pr_export` queue: true. Untested |
-| Export FCP XML / OTIO / AAF | ❔ | `pr_export_interchange`, file checked on disk. AAF needs Premiere 26.3+. Needs a live test |
+| Export FCP XML / OTIO / AAF | ✅ | `pr_export_interchange`, file checked on disk. AAF needs Premiere 26.3+ |
 
 ## Platform notes
 

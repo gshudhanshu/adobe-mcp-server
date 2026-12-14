@@ -438,9 +438,11 @@ export function registerPremiereTools(server: McpServer, hub: Hub, version: stri
     "pr_subsequence",
     {
       title: "Sub-sequence from in/out",
-      description: "Make a new sequence from the part of a sequence between its in and out points (Premiere's closest thing to nesting; the original is unchanged). Set in/out first with pr_set_in_out.",
+      description: "Make a new sequence from the part of a sequence between in and out points (Premiere's closest thing to nesting; the original is unchanged). Pass inPoint/outPoint, or use the sequence's existing ones.",
       inputSchema: {
         sequence,
+        inPoint: z.number().min(0).optional().describe("Seconds; sets the sequence's in point first (with outPoint)."),
+        outPoint: z.number().min(0).optional().describe("Seconds."),
         name: z.string().optional(),
         ignoreTrackTargeting: z.boolean().optional().describe("Include every track (default true), not only targeted ones."),
       },
@@ -453,7 +455,7 @@ export function registerPremiereTools(server: McpServer, hub: Hub, version: stri
     "pr_metadata",
     {
       title: "Clip XMP metadata",
-      description: "Read a project item's XMP metadata (whole packet, or chosen fields), or set fields such as dc:description, dc:title, xmpDM:logComment, xmpDM:scene, xmpDM:shotName. Values are read back.",
+      description: "Read a project item's XMP metadata (whole packet, or chosen fields), or set fields such as dc:description, dc:title, xmpDM:logComment, xmpDM:scene, xmpDM:shotName. Values are read back. XMP belongs to the media file, so relinking a clip brings the new file's metadata.",
       inputSchema: {
         itemId: z.string(),
         fields: z.array(z.string()).optional().describe('Fields to read, e.g. ["dc:description", "xmpDM:logComment"]. Omit for the whole XMP packet.'),

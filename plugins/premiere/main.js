@@ -1322,8 +1322,10 @@ async function binByRef(p, ref) {
   let folder = root;
   for (const part of String(ref).split("/").filter(Boolean)) {
     const kids = await folder.getItems();
-    const next = kids.find((k) => k.type === types.BIN && k.name === part);
-    if (!next) throw fail("No bin \"" + ref + "\".", "Give a bin id from pr_project_overview, or a path like /Footage/Day 1.");
+    const matches = kids.filter((k) => k.type === types.BIN && k.name === part);
+    if (!matches.length) throw fail("No bin \"" + ref + "\".", "Give a bin id from pr_project_overview, or a path like /Footage/Day 1.");
+    if (matches.length > 1) throw fail("More than one bin is named \"" + part + "\" there.", "Pass the bin's id from pr_project_overview instead of its path.");
+    const next = matches[0];
     folder = ppro.FolderItem.cast(next);
   }
   return folder;
@@ -1369,8 +1371,20 @@ function xmpField(xmp, key) {
 function xmlEncode(v) { return String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
 function xmlDecode(v) { return String(v).replace(/&quot;/g, "\"").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&"); }
 
+// Standard XMP namespaces, so a field can be added to items whose XMP does not declare them yet.
+const XMP_NS = {
+  dc: "http://purl.org/dc/elements/1.1/",
+  xmp: "http://ns.adobe.com/xap/1.0/",
+  xmpDM: "http://ns.adobe.com/xmp/1.0/DynamicMedia/",
+  xmpRights: "http://ns.adobe.com/xap/1.0/rights/",
+  photoshop: "http://ns.adobe.com/photoshop/1.0/",
+  Iptc4xmpCore: "http://iptc.org/std/Iptc4xmpCore/1.0/xmlns/",
+};
+// Fields XMP stores as language alternatives (rdf:Alt with an x-default entry).
+const XMP_LANG_ALT = ["dc:title", "dc:description", "dc:rights", "xmpRights:UsageTerms"];
+
 // Set one prefixed field ("dc:description", "xmpDM:logComment") in an XMP packet.
-// Returns the new packet, or null when the prefix's namespace is not declared in it.
+// Returns the new packet, or null when the prefix is unknown and not declared in it.
 function xmpSet(xmp, key, value) {
   const esc = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const v = xmlEncode(value);
@@ -1383,11 +1397,22 @@ function xmpSet(xmp, key, value) {
   const attr = new RegExp("(\\s" + esc + "=\")[^\"]*(\")");
   if (attr.test(xmp)) return xmp.replace(attr, "$1" + v + "$2");
   const prefix = key.split(":")[0];
-  if (!new RegExp("xmlns:" + prefix + "=").test(xmp)) return null;
-  // Add it as an attribute of the rdf:Description that declares the namespace.
-  const desc = new RegExp("(<rdf:Description\\b[^>]*xmlns:" + prefix + "=\"[^\"]*\"[^>]*?)(/?>)");
-  if (!desc.test(xmp)) return null;
-  return xmp.replace(desc, "$1 " + key + "=\"" + v + "\"$2");
+  const declared = new RegExp("xmlns:" + prefix + "=\"").test(xmp);
+  if (!declared && !XMP_NS[prefix]) return null;
+  // Use the rdf:Description that declares the prefix, else the first one.
+  const descRe = declared ? new RegExp("<rdf:Description\\b[^>]*xmlns:" + prefix + "=\"[^\"]*\"[^>]*?/?>") : /<rdf:Description\b[^>]*?\/?>/;
+  const dm = descRe.exec(xmp);
+  if (!dm) return null;
+  let tag = dm[0];
+  const selfClosing = /\/>$/.test(tag);
+  if (!declared) tag = tag.replace(/^<rdf:Description\b/, "<rdf:Description xmlns:" + prefix + "=\"" + XMP_NS[prefix] + "\"");
+  if (XMP_LANG_ALT.includes(key)) {
+    const child = "<" + key + "><rdf:Alt><rdf:li xml:lang=\"x-default\">" + v + "</rdf:li></rdf:Alt></" + key + ">";
+    const open = selfClosing ? tag.replace(/\s*\/>$/, ">") : tag;
+    return xmp.slice(0, dm.index) + open + child + (selfClosing ? "</rdf:Description>" : "") + xmp.slice(dm.index + dm[0].length);
+  }
+  tag = tag.replace(/(\s*\/?>)$/, " " + key + "=\"" + v + "\"$1");
+  return xmp.slice(0, dm.index) + tag + xmp.slice(dm.index + dm[0].length);
 }
 
 Object.assign(COMMANDS, {
@@ -1492,14 +1517,28 @@ Object.assign(COMMANDS, {
   async subsequence(args) {
     const p = await project();
     const { seq, active } = await findSequence(p, args.sequence);
+    if (args.inPoint !== undefined && args.outPoint !== undefined) {
+      if (args.outPoint <= args.inPoint) throw fail("outPoint must be after inPoint.");
+      const g = await grid(seq);
+      transact(p, "Set in/out", (ca) => { ca.addAction(seq.createSetInPointAction(tick(g, args.inPoint))); ca.addAction(seq.createSetOutPointAction(tick(g, args.outPoint))); });
+    }
     const inPt = mark(await safe(() => seq.getInPoint(), null)), outPt = mark(await safe(() => seq.getOutPoint(), null));
-    if (inPt === null || outPt === null) throw fail("Set the sequence's in and out points first.", "Use pr_set_in_out (or mark them in Premiere), then try again.");
+    if (inPt === null || outPt === null) throw fail("The sequence has no in and out points.", "Pass inPoint and outPoint (seconds).");
     const before = new Set((await p.getSequences()).map((s) => s.guid.toString()));
     const sub = await seq.createSubsequence(args.ignoreTrackTargeting !== false);
     const created = sub || (await p.getSequences()).find((s) => !before.has(s.guid.toString()));
     if (!created) throw fail("Premiere did not create a sub-sequence.");
-    if (args.name) transact(p, "Rename sequence", (ca) => ca.addAction(created.createSetNameAction(args.name)));
-    return { applied: [{ id: created.guid.toString(), name: created.name, from: { id: seq.guid.toString(), name: seq.name, inPoint: inPt, outPoint: outPt }, usedActiveSequence: active || undefined }], failed: args.name && created.name !== args.name ? [{ field: "name", requested: args.name, actual: created.name }] : [] };
+    const failed = [];
+    if (args.name) {
+      // A sequence is renamed through its project item.
+      try {
+        const item = await created.getProjectItem();
+        transact(p, "Rename sequence", (ca) => ca.addAction(item.createSetNameAction(args.name)));
+      } catch (e) { failed.push({ field: "name", requested: args.name, problem: String((e && e.message) || e) }); }
+    }
+    const now = (await p.getSequences()).find((s) => s.guid.toString() === created.guid.toString()) || created;
+    if (args.name && !failed.length && now.name !== args.name) failed.push({ field: "name", requested: args.name, actual: now.name });
+    return { applied: [{ id: now.guid.toString(), name: now.name, duration: secs(await safe(() => now.getEndTime(), null)), from: { id: seq.guid.toString(), name: seq.name, inPoint: inPt, outPoint: outPt }, usedActiveSequence: active || undefined }], failed };
   },
 
   async metadata(args) {
