@@ -1,7 +1,7 @@
 {
   "name": "adobe-mcp-server",
   "version": "0.5.0",
-  "description": "MCP server for Adobe After Effects and Premiere Pro (Photoshop, Illustrator, InDesign next): let AI agents build, edit and preview their work.",
+  "description": "MCP server for Adobe After Effects, Premiere Pro, Photoshop and Illustrator: AI agents build, edit and preview their work, with every change read back.",
   "type": "module",
   "bin": {
     "adobe-mcp-server": "dist/index.js"
@@ -31,7 +31,11 @@
     "extendscript",
     "claude",
     "ai",
-    "motion-graphics"
+    "motion-graphics",
+    "premiere-pro",
+    "photoshop",
+    "illustrator",
+    "uxp"
   ],
   "license": "MIT",
   "dependencies": {

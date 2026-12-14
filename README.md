@@ -5,28 +5,37 @@
 
 **Website:** [gshudhanshu.github.io/adobe-mcp-server](https://gshudhanshu.github.io/adobe-mcp-server/), with screenshots, setup for every AI app, and a searchable list of every tool.
 
-Let AI agents (Claude, Cursor, Codex, VS Code…) drive **Adobe After Effects**, **Premiere Pro**, **Photoshop** and **Illustrator**: build comps, animate layers, apply effects, write expressions, read timelines, and **look at the rendered frame** to check their own work.
+Let AI agents (Claude, Cursor, Codex, VS Code…) work inside **Adobe After Effects**, **Premiere Pro**, **Photoshop** and **Illustrator**, in the app you already have open. The agent makes the change, gets back what actually changed, and can look at the result as an image before it says it's done.
 
-**Premiere Pro support is new (preview):** read projects and timelines, import media, build sequences, insert/overwrite, move, trim, ripple delete, duplicate and enable clips (linked audio included), markers, effects and keyframes, transitions, volume, Motion Graphics templates, export (file checked on disk) and transcripts.
+| App | What the agent can do | Needs |
+|---|---|---|
+| **After Effects** 2024–2027 | Build comps, animate layers, keyframes and expressions, effects and presets, text, masks, shapes, 3D, render queue, rendered frame previews | Nothing (optional panel makes commands faster) |
+| **Premiere Pro** 25.6+ *(preview)* | Read projects and timelines, import media, build sequences, insert, overwrite, trim, ripple delete, markers, effects, keyframes, transitions, volume, Motion Graphics templates, export, transcripts | A small plugin |
+| **Photoshop** 24.2+ *(preview)* | Documents, pixel, text, color and adjustment layers, filters, Select Subject, Remove Background, masks, layer styles, canvas and crop, placed images, previews | A small plugin |
+| **Illustrator** 2025 *(preview)* | Documents, artboards, layers, shapes and paths, text in any installed font, Pathfinder, masks, align and distribute, swatches and gradients, placed images, PNG, JPG and SVG export, previews | Nothing (optional status panel) |
 
-**Photoshop support is new (preview):** documents, pixel/text/color/adjustment layers, text editing, filters, selections and fills, canvas and crop, placing images, previews and undo, each change one history step. 
+InDesign is next, on the same core.
 
-**Illustrator support is new (preview):** no plugin. Documents, artboards and layers, shapes and paths, text with any installed font, Pathfinder, masks and compound paths, align and distribute, swatches and gradients, placed images, PNG/JPG/SVG export and previews, each change one undo step. InDesign follows, on the same core.
-
-- **No plugin required for After Effects or Illustrator.** It talks to the app that's already open. There's nothing to sign and no CEP debug mode to turn on. Premiere Pro and Photoshop need a small plugin, installed with one command, no signing or developer mode.
-- **Sees its own work.** `ae_preview_frame` returns the rendered frame as an image, so the agent can check what it built before saying it's done.
-- **Honest results.** Every write reads the value back from After Effects and reports what changed and what failed. A tool that fails never reports success.
-- **One undo per action.** Each change is a single `MCP: …` step in Edit › Undo.
-- **Uses names, not just numbers.** Refer to comps and layers by name, index, or a stable `id`. When no comp is given, the active comp is used.
-- **Works with AE 2024–2027** on Windows and macOS. A dockable panel is optional and makes commands faster.
+- **Checks its own work.** Every change is read back from the app. Each result says *verified*, *partial* (with what didn't apply) or *not applied*. A tool that fails never reports success.
+- **Sees the result.** `ae_preview_frame`, `ps_preview` and `ai_preview` return an image, so the agent can look before saying it's done.
+- **One undo per action.** Each change is a single step in Edit › Undo (or the History panel), named `MCP: …` where the app allows.
+- **Shows what it's doing.** In every app a docked Adobe MCP panel shows the running command and recent commands with their result.
+- **Uses names, not just numbers.** Refer to comps, layers and items by name, index or a stable id.
+- **Handles dialogs.** If a dialog blocks the app, the agent is told what it says and can close it, instead of waiting forever.
+- **Windows and macOS.** Open source, MIT. The plugins talk to the server only on 127.0.0.1, with a private token.
 
 ## Quick start
 
 1. Install **[Node.js 20 or newer](https://nodejs.org)**.
 2. Add the server to your AI app (pick yours below).
-3. Open After Effects, then ask your AI: *"Check the After Effects connection"*.
+3. Set up your Adobe apps with one command, in your own terminal (on Windows, opened with **Run as administrator** for the docked After Effects panel):
+   ```
+   npx -y github:gshudhanshu/adobe-mcp-server install
+   ```
+   Then restart those apps.
+4. Ask your AI: *"Check the After Effects connection"* (or Premiere, Photoshop, Illustrator).
 
-That's all. No plugin, no extension signing, no restart of After Effects.
+After Effects and Illustrator work even without step 3.
 
 ## Install
 
