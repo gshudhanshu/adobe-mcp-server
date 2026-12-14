@@ -202,6 +202,8 @@ Round trip: OK in 97 ms via panel (AE 27.0.1x10, project "MyProject.aep")
 | `ae_logs` | Recent commands with timing and errors |
 | `ae_run_script` | Run any ExtendScript for gaps the other tools don't cover. Turn it off with `AE_MCP_DISABLE_SCRIPT=1` |
 
+**Full feature list:** see [COVERAGE.md](COVERAGE.md) for what works with a dedicated tool, what needs `ae_run_script`, and what Adobe's scripting API can't do.
+
 Property paths look like `Position`, `Transform/Opacity`, `Text/Source Text`, or `Effects/Gaussian Blur/Blurriness` (matchNames work too).
 
 ## How it works
