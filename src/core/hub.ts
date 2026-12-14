@@ -51,7 +51,25 @@ interface Pending {
   reject: (e: Error) => void;
   timer: NodeJS.Timeout;
   started?: boolean;
+  app?: string;
+  cmd?: string;
+  sentAt?: number;
+  startedAt?: number;
 }
+
+/** What an app is doing right now, as the hub sees it. Ages are in seconds. */
+export interface Activity {
+  /** The command the app is working on (or was sent and has not picked up yet). */
+  running?: { cmd: string; sentSecondsAgo: number; started: boolean; runningForSeconds?: number };
+  /** Commands waiting their turn behind it. */
+  queued: number;
+  /** Commands the server stopped waiting for that the app may still be running (newest first). */
+  timedOut: { cmd: string; started: boolean; timedOutSecondsAgo: number; afterSeconds: number }[];
+  /** The last timed-out command whose result arrived late. */
+  finishedLate?: { cmd: string; ok: boolean; secondsAfterTimeout: number; secondsAgo: number };
+}
+
+interface Late { cmd: string; app: string; started: boolean; sentAt: number; timedOutAt: number }
 
 type Frame = Record<string, unknown> & { type: string; id?: string };
 
@@ -75,6 +93,11 @@ export class Hub {
   /** owner: one call at a time per app (Premiere state is shared: selection, playhead, ...) */
   private queues = new Map<string, Promise<unknown>>();
   private pending = new Map<string, Pending>();
+  /** owner: commands waiting in each app's queue */
+  private waiting = new Map<string, number>();
+  /** owner: timed-out commands that may still be running in the app, by call id */
+  private late = new Map<string, Late>();
+  private finishedLate = new Map<string, { cmd: string; ok: boolean; secondsAfterTimeout: number; at: number }>();
   private relayApps: AppInfo[] = [];
   private starting?: Promise<void>;
   private stopped = false;
@@ -119,6 +142,30 @@ export class Hub {
       if (found || Date.now() >= end) return found;
       await new Promise((r) => setTimeout(r, 250));
     }
+  }
+
+  /** What an app is busy with: the running command, the queue, and commands that timed out. */
+  async activity(app: string): Promise<Activity> {
+    await this.start();
+    if (this.role === "relay") {
+      try { return (await this.request({ type: "activity", app }, 3000)) as Activity; } catch { return { queued: 0, timedOut: [] }; }
+    }
+    return this.localActivity(app);
+  }
+
+  private localActivity(app: string): Activity {
+    const now = Date.now(), sec = (ms: number) => Math.round(ms / 1000);
+    const p = [...this.pending.values()].find((x) => x.app === app && x.cmd);
+    const timedOut = [...this.late.values()].filter((l) => l.app === app && now - l.timedOutAt < LATE_KEEP_MS)
+      .sort((a, b) => b.timedOutAt - a.timedOutAt)
+      .map((l) => ({ cmd: l.cmd, started: l.started, timedOutSecondsAgo: sec(now - l.timedOutAt), afterSeconds: sec(l.timedOutAt - l.sentAt) }));
+    const fl = this.finishedLate.get(app);
+    return {
+      ...(p ? { running: { cmd: p.cmd!, sentSecondsAgo: sec(now - p.sentAt!), started: !!p.started, ...(p.startedAt ? { runningForSeconds: sec(now - p.startedAt) } : {}) } } : {}),
+      queued: this.waiting.get(app) ?? 0,
+      timedOut,
+      ...(fl && now - fl.at < LATE_KEEP_MS ? { finishedLate: { cmd: fl.cmd, ok: fl.ok, secondsAfterTimeout: fl.secondsAfterTimeout, secondsAgo: sec(now - fl.at) } } : {}),
+    };
   }
 
   /** Run a command in an app's plugin. Throws HostError for app-side errors. */
@@ -208,7 +255,9 @@ export class Hub {
         this.settle(String(msg.id), msg);
       } else if (msg.type === "started" && msg.id) {
         const p = this.pending.get(String(msg.id));
-        if (p) p.started = true;
+        if (p) { p.started = true; p.startedAt = Date.now(); }
+        const l = this.late.get(String(msg.id));
+        if (l) l.started = true; // picked up after we stopped waiting: it is running now
       } else if (msg.type === "request" && msg.rid && appName && this.requests) {
         // The panel asks the server for something (e.g. "checkUpdate", "updatePlugin").
         const rid = msg.rid, app = appName;
@@ -222,6 +271,7 @@ export class Hub {
       clearInterval(ping);
       if (appName && this.apps.get(appName)?.ws === ws) {
         this.apps.delete(appName);
+        for (const [id, l] of this.late) if (l.app === appName) this.late.delete(id); // the app is gone: nothing still runs
         this.failAll(new BridgeError(`The ${appName} plugin disconnected while a command was running.`, "Check the app, then retry."), appName);
       }
     });
@@ -230,6 +280,7 @@ export class Hub {
   private async onRelayRequest(ws: WebSocket, msg: Frame) {
     const reply = (body: Record<string, unknown>) => { try { ws.send(JSON.stringify({ ...body, id: msg.id })); } catch { /* relay gone */ } };
     if (msg.type === "status") return reply({ type: "result", ok: true, result: { apps: [...this.apps.values()].map((a) => a.info) } });
+    if (msg.type === "activity") return reply({ type: "result", ok: true, result: this.localActivity(String(msg.app)) });
     if (msg.type === "call") {
       try {
         const result = await this.ownerCall(String(msg.app), String(msg.cmd), msg.args, Number(msg.timeoutMs) || 30_000);
@@ -242,8 +293,15 @@ export class Hub {
   }
 
   private ownerCall(app: string, cmd: string, args: unknown, timeoutMs: number): Promise<unknown> {
+    // Status skips the queue (the plugins answer it at once too), so "what is it doing?"
+    // gets an answer even while a command is stuck.
+    if (cmd === "status") return this.send(app, cmd, args, timeoutMs);
     const prev = this.queues.get(app) ?? Promise.resolve();
-    const run = prev.catch(() => undefined).then(() => this.send(app, cmd, args, timeoutMs));
+    this.waiting.set(app, (this.waiting.get(app) ?? 0) + 1);
+    const run = prev.catch(() => undefined).then(() => {
+      this.waiting.set(app, Math.max(0, (this.waiting.get(app) ?? 1) - 1));
+      return this.send(app, cmd, args, timeoutMs);
+    });
     this.queues.set(app, run.catch(() => undefined));
     return run;
   }
@@ -253,15 +311,24 @@ export class Hub {
     if (!conn) return Promise.reject(notConnected(app));
     const id = randomUUID();
     return new Promise((resolve, reject) => {
+      const sentAt = Date.now();
       const timer = setTimeout(() => {
         const p = this.pending.get(id);
         this.pending.delete(id);
         const name = APP_NAMES[app] ?? app;
+        // Remember it: the app may still be running it, and later calls wait behind it in the plugin.
+        const others = [...this.late.values()].filter((l) => l.app === app);
+        if (cmd !== "status") this.late.set(id, { cmd, app, started: !!p?.started, sentAt, timedOutAt: Date.now() });
+        this.trimLate();
+        const behind = others.length
+          ? ` It may also still be busy with ${others.map((l) => `"${l.cmd}"`).join(", ")}, which timed out earlier.`
+          : "";
+        const statusHint = ` Call ${STATUS_TOOLS[app] ?? "the status tool"} to see what ${name} is busy with.`;
         reject(p?.started
-          ? new BridgeError(`${name} started "${cmd}" but did not finish within ${Math.round(timeoutMs / 1000)}s.`, "It may still finish. Check the state before retrying.", "unknown")
-          : new BridgeError(`${name} did not answer "${cmd}" within ${Math.round(timeoutMs / 1000)}s.`, "A dialog may be open in the app, or it is busy. Check the app, then retry."));
+          ? new BridgeError(`${name} started "${cmd}" but did not finish within ${Math.round(timeoutMs / 1000)}s.${behind}`, "It may still finish. Check the state before retrying, and don't repeat it blindly." + statusHint, "unknown")
+          : new BridgeError(`${name} did not answer "${cmd}" within ${Math.round(timeoutMs / 1000)}s.${behind}`, "A dialog may be open in the app, or it is busy with a long operation. Check the app, then retry." + statusHint));
       }, timeoutMs);
-      this.pending.set(id, { resolve, reject, timer, app } as Pending & { app: string });
+      this.pending.set(id, { resolve, reject, timer, app, cmd, sentAt });
       conn.ws.send(JSON.stringify({ type: "call", id, cmd, args, timeoutMs }), (err) => {
         if (err) this.settle(id, { type: "result", ok: false, error: { message: `Could not reach the ${app} plugin: ${err.message}` } });
       });
@@ -289,7 +356,15 @@ export class Hub {
   // --------------------------------------------------------------- shared
   private settle(id: string, msg: Frame) {
     const p = this.pending.get(id);
-    if (!p) return;
+    if (!p) {
+      // A result for a command we stopped waiting for: it finished late.
+      const l = this.late.get(id);
+      if (l) {
+        this.late.delete(id);
+        this.finishedLate.set(l.app, { cmd: l.cmd, ok: !!msg.ok, secondsAfterTimeout: Math.round((Date.now() - l.timedOutAt) / 1000), at: Date.now() });
+      }
+      return;
+    }
     this.pending.delete(id);
     clearTimeout(p.timer);
     if (msg.ok) return p.resolve(msg.result);
@@ -301,9 +376,14 @@ export class Hub {
     p.reject(err);
   }
 
+  private trimLate() {
+    const now = Date.now();
+    for (const [id, l] of this.late) if (now - l.timedOutAt > LATE_KEEP_MS) this.late.delete(id);
+  }
+
   private failAll(err: Error, app?: string) {
     for (const [id, p] of this.pending) {
-      if (app && (p as Pending & { app?: string }).app !== app) continue;
+      if (app && p.app !== app) continue;
       clearTimeout(p.timer);
       this.pending.delete(id);
       p.reject(err);
@@ -311,6 +391,35 @@ export class Hub {
   }
 }
 
+/**
+ * Turn an Activity into what a status tool shows: undefined when the app is idle,
+ * otherwise the facts plus one plain sentence for the agent.
+ */
+export function describeActivity(a: Activity, name: string): (Activity & { summary: string }) | undefined {
+  if (!a.running && !a.queued && !a.timedOut.length && !a.finishedLate) return undefined;
+  const parts: string[] = [];
+  if (a.running) {
+    parts.push(a.running.started
+      ? `${name} has been running "${a.running.cmd}" for ${a.running.runningForSeconds ?? a.running.sentSecondsAgo}s.`
+      : `"${a.running.cmd}" was sent ${a.running.sentSecondsAgo}s ago and ${name} has not picked it up yet (a dialog may be open, or it is busy).`);
+  }
+  if (a.queued) parts.push(`${a.queued} more command${a.queued > 1 ? "s are" : " is"} waiting behind it.`);
+  for (const t of a.timedOut) {
+    parts.push(t.started
+      ? `"${t.cmd}" timed out ${t.timedOutSecondsAgo}s ago after ${t.afterSeconds}s and may still be running.`
+      : `"${t.cmd}" timed out ${t.timedOutSecondsAgo}s ago before ${name} picked it up; it may still run.`);
+  }
+  if (a.finishedLate) {
+    parts.push(`"${a.finishedLate.cmd}" finished ${a.finishedLate.secondsAfterTimeout}s after it timed out (${a.finishedLate.ok ? "it succeeded, so its change is in the document" : "it failed"}).`);
+  }
+  if (a.running || a.timedOut.length) parts.push(`Wait, or check ${name} for an open dialog, before sending more changes.`);
+  return { ...a, summary: parts.join(" ") };
+}
+
+/** How long a timed-out command is reported as possibly still running. */
+const LATE_KEEP_MS = 15 * 60_000;
+
+const STATUS_TOOLS: Record<string, string> = { premiere: "pr_status", photoshop: "ps_status" };
 const APP_NAMES: Record<string, string> = { premiere: "Premiere Pro", photoshop: "Photoshop" };
 
 function notConnected(app: string): BridgeError {

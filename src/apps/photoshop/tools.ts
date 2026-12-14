@@ -1,7 +1,7 @@
 import * as path from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import type { Hub } from "../../core/hub.js";
+import { describeActivity, type Hub } from "../../core/hub.js";
 import { handle, ok, receipt } from "../../core/respond.js";
 import { checkForUpdate, isNewer } from "../../core/update.js";
 import { bundledPhotoshopVersion, photoshopPackage } from "./install.js";
@@ -76,7 +76,7 @@ export function registerPhotoshopTools(server: McpServer, hub: Hub, version: str
     "ps_status",
     {
       title: "Photoshop status",
-      description: "Check the connection to Photoshop and get its version, open documents and the active document. Call this first.",
+      description: "Check the connection to Photoshop and get its version, open documents and the active document. Also says what Photoshop is busy with if a command is running, queued or timed out. Call this first.",
       inputSchema: {},
       annotations: READ,
     },
@@ -89,13 +89,21 @@ export function registerPhotoshopTools(server: McpServer, hub: Hub, version: str
           hubPort: hub.port,
         });
       }
+      const busy = describeActivity(await hub.activity(APP), "Photoshop");
       const t0 = Date.now();
-      const res = (await hub.call(APP, "status", {}, 15_000)) as Record<string, unknown>;
+      let res: Record<string, unknown>;
+      try {
+        // Status skips the command queue, so this answers even while a command is stuck.
+        res = (await hub.call(APP, "status", {}, busy ? 5_000 : 15_000)) as Record<string, unknown>;
+      } catch (e) {
+        return ok({ connected: true, responding: false, error: (e as Error).message, busy, hub: hub.mode,
+          hint: "Photoshop is connected but not answering. Look for an open dialog or a long operation in Photoshop." });
+      }
       const u = await updateInfo(res.pluginVersion, false);
       const update = u.serverUpdate || u.pluginUpdate
         ? { ...(u.serverUpdate ? { server: `v${u.latest} is available: restart your AI app.` } : {}), ...(u.pluginUpdate ? { plugin: `Plugin v${u.pluginUpdate} is ready: call ps_update_plugin, then restart Photoshop.` } : {}) }
         : undefined;
-      return ok({ connected: true, roundTripMs: Date.now() - t0, hub: hub.mode, ...res, update });
+      return ok({ connected: true, roundTripMs: Date.now() - t0, hub: hub.mode, ...res, update, busy });
     }),
   );
 

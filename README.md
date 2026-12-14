@@ -330,6 +330,26 @@ Each change is one undo step named `MCP: ...`.
 - Commands that time out are cancelled, so they never run later by surprise.
 - `ae_logs` shows recent commands with timing and errors.
 
+## When an app is busy or stuck
+
+A command never hangs your AI app. If Photoshop, Premiere Pro or After Effects doesn't answer in time, the call ends with a clear message: whether the app never picked the command up (a dialog may be open) or started it and is still working (it may still finish, so don't repeat it blindly).
+
+The status tools (`ae_status`, `pr_status`, `ps_status`) answer even while a command is stuck, and include a `busy` report:
+
+- the command the app is running, and for how long
+- how many commands are waiting behind it
+- commands that timed out but may still be running, and ones that finished late (with whether they succeeded)
+- for After Effects, the text of any open dialog
+
+```json
+"busy": {
+  "running": { "cmd": "runJs", "started": true, "runningForSeconds": 2 },
+  "queued": 1,
+  "timedOut": [],
+  "summary": "Photoshop has been running \"runJs\" for 2s. 1 more command is waiting behind it. Wait, or check Photoshop for an open dialog, before sending more changes."
+}
+```
+
 ## Development
 
 ```bash

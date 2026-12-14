@@ -4,7 +4,8 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { shrinkImage } from "../../core/image.js";
-import { dismissDialogs, getDialogs } from "./dialogs.js";
+import { describeDialogs, dismissDialogs, getDialogs } from "./dialogs.js";
+import { describeActivity } from "../../core/hub.js";
 import { handle, ok, receipt } from "../../core/respond.js";
 import { checkForUpdate } from "../../core/update.js";
 
@@ -70,7 +71,7 @@ export function registerAfterEffectsTools(server: McpServer, bridge = new AfterE
     {
       title: "After Effects status",
       description:
-        "Check the connection to After Effects and get the version, open project, active comp and which bridge is in use. Call this first.",
+        "Check the connection to After Effects and get the version, open project, active comp and which bridge is in use. If a command is still running or timed out, says which one and for how long, and names any open dialog. Call this first.",
       inputSchema: {},
       annotations: READ,
     },
@@ -84,6 +85,17 @@ export function registerAfterEffectsTools(server: McpServer, bridge = new AfterE
           hint: ae ? "After Effects is installed but not running. Use ae_launch or open it." : "After Effects was not found.",
         });
       }
+      // After Effects runs one script at a time. If a command is in progress, answer from
+      // what we know instead of queueing behind it.
+      const act = bridge.activity();
+      const busy = describeActivity(act, "After Effects");
+      if (act.running) {
+        const dialog = describeDialogs(await getDialogs());
+        return ok({
+          connected: true, responding: "busy", panelOpen: panel.alive, busy,
+          ...(dialog ? { dialog, hint: "A dialog is open in After Effects. Call ae_dialogs to read or dismiss it." } : {}),
+        });
+      }
       const res = await bridge.call("status", {}, { timeoutMs: 20_000 });
       const upd = await checkForUpdate(VERSION).catch(() => null);
       return ok({
@@ -91,6 +103,7 @@ export function registerAfterEffectsTools(server: McpServer, bridge = new AfterE
         panelVersion: panel.info?.version, serverVersion: VERSION,
         ...(upd?.available ? { update: { latest: upd.latest, howTo: upd.howTo } } : {}),
         ...(res.value as object),
+        ...(busy ? { busy } : {}),
       });
     }),
   );

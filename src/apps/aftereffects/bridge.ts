@@ -1,3 +1,4 @@
+import type { Activity } from "../../core/hub.js";
 import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -42,9 +43,17 @@ const DIALOG_CHECK_EVERY_MS = 10_000;
  * otherwise through AE's command line (no install needed). Both sides claim a
  * job by renaming its file, so a job can never run twice.
  */
+/** How long a timed-out job is reported as possibly still running. */
+const LATE_KEEP_MS = 15 * 60_000;
+
 export class AfterEffectsBridge {
   private dirs: AppDirs = appDirs("aftereffects");
   private queue: Promise<unknown> = Promise.resolve();
+  private waiting = 0;
+  private current?: { label: string; sentAt: number; startedFile: string; startedAt?: number };
+  /** Jobs that started, then timed out: AE may still be running them. */
+  private late: { label: string; sentAt: number; timedOutAt: number; resultFile: string }[] = [];
+  private finishedLate?: { label: string; ok: boolean; secondsAfterTimeout: number; at: number };
 
   constructor() {
     this.sweep();
@@ -58,9 +67,34 @@ export class AfterEffectsBridge {
   /** Run a raw function body. `args` is in scope; `return` a JSON-able value. */
   run<T = unknown>(body: string, args: unknown = {}, opts: RunOptions = {}): Promise<JobResult<T>> {
     // AE runs one script at a time; keep our jobs in order.
-    const next = this.queue.then(() => this.execute<T>(body, args, opts));
+    this.waiting++;
+    const next = this.queue.then(() => { this.waiting--; return this.execute<T>(body, args, opts); });
     this.queue = next.catch(() => undefined);
     return next;
+  }
+
+  /** What the bridge is waiting on, without asking After Effects (which may be stuck). */
+  activity(): Activity {
+    const now = Date.now(), sec = (ms: number) => Math.round(ms / 1000);
+    for (const l of [...this.late]) {
+      if (!fs.existsSync(l.resultFile) && now - l.timedOutAt < LATE_KEEP_MS) continue;
+      this.late.splice(this.late.indexOf(l), 1);
+      if (fs.existsSync(l.resultFile)) {
+        let ok = false;
+        try { ok = !!JSON.parse(fs.readFileSync(l.resultFile, "utf8").replace(/^\uFEFF/, "")).ok; } catch { /* unreadable */ }
+        try { fs.unlinkSync(l.resultFile); } catch { /* ignore */ }
+        this.finishedLate = { label: l.label, ok, secondsAfterTimeout: sec(now - l.timedOutAt), at: now };
+      }
+    }
+    const c = this.current;
+    if (c && !c.startedAt && fs.existsSync(c.startedFile)) c.startedAt = now;
+    const fl = this.finishedLate;
+    return {
+      ...(c ? { running: { cmd: c.label, sentSecondsAgo: sec(now - c.sentAt), started: !!c.startedAt, ...(c.startedAt ? { runningForSeconds: sec(now - c.startedAt) } : {}) } } : {}),
+      queued: this.waiting,
+      timedOut: this.late.map((l) => ({ cmd: l.label, started: true, timedOutSecondsAgo: sec(now - l.timedOutAt), afterSeconds: sec(l.timedOutAt - l.sentAt) })).reverse(),
+      ...(fl && now - fl.at < LATE_KEEP_MS ? { finishedLate: { cmd: fl.label, ok: fl.ok, secondsAfterTimeout: fl.secondsAfterTimeout, secondsAgo: sec(now - fl.at) } } : {}),
+    };
   }
 
   panelStatus(): { alive: boolean; info?: Record<string, unknown> } {
@@ -89,6 +123,7 @@ export class AfterEffectsBridge {
     fs.writeFileSync(jobFile, "\uFEFF" + buildJob(id, body, args, resultFile, opts.undo, cancelFile), "utf8");
 
     const started = Date.now();
+    this.current = { label: opts.label ?? "script", sentAt: started, startedFile };
     let transport: Transport = "cli";
     let delivered = false;
     try {
@@ -113,6 +148,7 @@ export class AfterEffectsBridge {
     } catch (e) {
       let err = e;
       if (e instanceof TimeoutError && fs.existsSync(startedFile)) {
+        this.late.push({ label: opts.label ?? "script", sentAt: started, timedOutAt: Date.now(), resultFile });
         err = new BridgeError(
           `After Effects started this command but did not finish within ${Math.round(timeoutMs / 1000)}s. It may still be running (a long render or a dialog it opened) and finish later.`,
           "Don't repeat it blindly: check the project with ae_comp_info / ae_logs or ae_dialogs first." + (opts.undo ? ` If it applied, it is one undo step named "${opts.undo}".` : ""),
@@ -139,6 +175,7 @@ export class AfterEffectsBridge {
       this.log({ id, label: opts.label, transport, ms: Date.now() - started, ok: false, error: msg });
       throw err;
     } finally {
+      this.current = undefined;
       // Leave an undelivered-but-queued CLI job on disk if it timed out: deleting it
       // would make AE show "file not found" later. Old files are swept at startup.
       const remove = [resultFile, `${jobFile}.panel`, startedFile];

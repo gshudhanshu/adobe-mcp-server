@@ -154,9 +154,13 @@ Hint: Delete it first (op delete) or apply it.</code></pre>
     </div>
     <div class="reply">
       <h3>An app that is stuck</h3>
-      <p>If the app is busy or a dialog is open, the call stops waiting instead of hanging, and the agent is told not to repeat a change blindly.</p>
-      <pre><code>Photoshop started "layerStyle" but did not finish within 30s.
-Hint: It may still finish. Check the state before retrying.</code></pre>
+      <p>The call stops waiting instead of hanging. Asking for status still answers at once, and says what the app is busy with.</p>
+      <pre><code>Photoshop started "runJs" but did not finish within 5s.
+Hint: It may still finish. Check the state before retrying, and don't repeat it blindly. Call ps_status to see what Photoshop is busy with.
+
+ps_status → "busy": {
+  "summary": "Photoshop has been running \"runJs\" for 2s. 1 more command is waiting behind it. Wait, or check Photoshop for an open dialog, before sending more changes."
+}</code></pre>
     </div>
   </div>
 
