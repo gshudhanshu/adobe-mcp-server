@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import * as fs from "node:fs";
+import * as path from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { AfterEffectsBridge } from "./apps/aftereffects/bridge.js";
@@ -111,27 +113,67 @@ function install() {
   if (res.installed.length) console.log("\nRestart After Effects, then open Window > AdobeMCP.jsx and dock it anywhere.");
 }
 
+function installPr() {
+  const r = installPremierePlugin();
+  console.log(`Installed the Premiere Pro plugin:\n  ${r.folder}`);
+  for (const f of r.registry) console.log(`Registered in ${f}`);
+  if (r.removed.length) console.log(`Removed old versions: ${r.removed.join(", ")}`);
+  console.log("\nRestart Premiere Pro, then open Window > UXP Plugins > Adobe MCP once (dock it anywhere).");
+}
+
+function installPs() {
+  const r = installPhotoshopPlugin();
+  console.log(`Installed the Photoshop plugin:\n  ${r.folder}`);
+  for (const f of r.registry) console.log(`Registered in ${f}`);
+  if (r.removed.length) console.log(`Removed old versions: ${r.removed.join(", ")}`);
+  console.log("\nRestart Photoshop. The plugin loads on its own (its panel is under Plugins > Adobe MCP).");
+}
+
+/** Adobe apps installed on this computer, by their install folder names. */
+function installedApps(): Set<string> {
+  const base = process.platform === "win32" ? path.join(process.env.ProgramFiles ?? "C:\\Program Files", "Adobe") : "/Applications";
+  const found = new Set<string>();
+  let names: string[] = [];
+  try { names = fs.readdirSync(base); } catch { /* none */ }
+  for (const n of names) {
+    if (/^Adobe After Effects/i.test(n)) found.add("ae");
+    else if (/^Adobe Premiere Pro/i.test(n)) found.add("pr");
+    else if (/^Adobe Photoshop(?! Elements| Lightroom)/i.test(n)) found.add("ps");
+    else if (/^Adobe Illustrator/i.test(n)) found.add("ai");
+  }
+  return found;
+}
+
+/** `install` with no app name: set up every Adobe app found here. */
+function installAll() {
+  const apps = installedApps();
+  const steps: [string, string, () => void][] = [
+    ["ps", "Photoshop", installPs],
+    ["pr", "Premiere Pro", installPr],
+    ["ai", "Illustrator", installAiPanel],
+    ["ae", "After Effects", install],
+  ];
+  const done: string[] = [], failed: string[] = [];
+  for (const [key, label, fn] of steps) {
+    if (!apps.has(key)) { console.log(`\n== ${label}: not found, skipped`); continue; }
+    console.log(`\n== ${label}`);
+    const before = process.exitCode;
+    try { fn(); } catch (e) { console.log(`Failed: ${(e as Error).message}`); process.exitCode = 1; }
+    (process.exitCode && process.exitCode !== before ? failed : done).push(label);
+  }
+  console.log(`\n== Done${done.length ? `: ${done.join(", ")}` : ""}${failed.length ? `. Not finished: ${failed.join(", ")} (see above)` : ""}.`);
+  if (!apps.size) console.log("No Adobe apps were found. Name one: install aftereffects | premiere | photoshop | illustrator");
+  else console.log("Restart each app to load its panel.");
+}
+
 function installApp() {
   const which = (process.argv[3] ?? "").toLowerCase();
-  if (["premiere", "pr", "premierepro"].includes(which)) {
-    const r = installPremierePlugin();
-    console.log(`Installed the Premiere Pro plugin:\n  ${r.folder}`);
-    for (const f of r.registry) console.log(`Registered in ${f}`);
-    if (r.removed.length) console.log(`Removed old versions: ${r.removed.join(", ")}`);
-    console.log("\nRestart Premiere Pro, then open Window > UXP Plugins > Adobe MCP once (dock it anywhere).");
-    return;
-  }
-  if (["photoshop", "ps"].includes(which)) {
-    const r = installPhotoshopPlugin();
-    console.log(`Installed the Photoshop plugin:\n  ${r.folder}`);
-    for (const f of r.registry) console.log(`Registered in ${f}`);
-    if (r.removed.length) console.log(`Removed old versions: ${r.removed.join(", ")}`);
-    console.log("\nRestart Photoshop. The plugin loads on its own (its panel is under Plugins > Adobe MCP).");
-    return;
-  }
+  if (["", "all"].includes(which)) return installAll();
+  if (["premiere", "pr", "premierepro"].includes(which)) return installPr();
+  if (["photoshop", "ps"].includes(which)) return installPs();
   if (["aftereffects", "ae", "after-effects"].includes(which)) return install();
   if (["illustrator", "ai"].includes(which)) return installAiPanel();
-  console.log("Usage: adobe-mcp-server install premiere | photoshop | aftereffects | illustrator");
+  console.log("Usage: adobe-mcp-server install [all | aftereffects | premiere | photoshop | illustrator]");
   process.exitCode = 1;
 }
 
@@ -184,6 +226,7 @@ function help() {
 Usage:
   adobe-mcp-server                 Start the MCP server (stdio). This is what MCP clients run.
   adobe-mcp-server doctor          Check that After Effects, Premiere Pro and Photoshop can be reached.
+  adobe-mcp-server install          Set up every Adobe app found (run as administrator for the docked After Effects panel).
   adobe-mcp-server install premiere   Install the Premiere Pro plugin (required for pr_* tools).
   adobe-mcp-server install photoshop  Install the Photoshop plugin (required for ps_* tools).
   adobe-mcp-server install-panel   Optional: install the After Effects panel for faster commands.

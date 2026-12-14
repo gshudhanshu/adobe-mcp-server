@@ -141,6 +141,16 @@ Edit `~/.gemini/settings.json`:
 Run `npx -y github:gshudhanshu/adobe-mcp-server` as a **stdio** server. To skip downloading on every start, install it once (`npm install -g github:gshudhanshu/adobe-mcp-server`) and use `adobe-mcp-server` as the command.
 </details>
 
+## Set up all your Adobe apps at once
+
+Run this once in your own terminal (not from inside an AI app). On Windows, open it with **Run as administrator** (signed in as yourself) so the After Effects panel can go into the app's folder. On macOS, run it without `sudo`, so the plugins go into your own Library:
+
+```sh
+npx -y github:gshudhanshu/adobe-mcp-server install
+```
+
+It finds which Adobe apps you have and sets up each one: the Photoshop and Premiere Pro plugins, the Illustrator status panel and the After Effects panel. Then restart those apps. Without admin rights everything except the docked After Effects panel still installs. The sections below cover each app on its own.
+
 ## Premiere Pro setup
 
 Premiere Pro has no command-line way to run scripts, so it needs a small UXP plugin (Premiere Pro **25.6 or newer**).
