@@ -1,0 +1,186 @@
+{
+ "at": "2026-12-17T17:54:29.843Z",
+ "repos": {
+  "gshudhanshu/adobe-mcp-server": {
+   "stars": 1,
+   "tools": 99,
+   "release": "v0.5.1: Premiere bins, metadata, relink, FCP XML / OTIO / AAF"
+  },
+  "DaxPerera/after-effects-mcp": {
+   "stars": 1038,
+   "tools": null
+  },
+  "JUNKDOGE-JOE/after-effects-mcp": {
+   "stars": 116,
+   "tools": null,
+   "release": "ae-mcp v0.11.3"
+  },
+  "solomondivyananth/aftereffects-mcp": {
+   "stars": 104,
+   "tools": 50
+  },
+  "Engine-Room-Games/after-effects-mcp": {
+   "stars": 64,
+   "tools": null,
+   "release": "v0.6.1"
+  },
+  "ishu86/after-effects-mcp": {
+   "stars": 62,
+   "tools": 70,
+   "release": "After Effects MCP Server v0.1.0 - Initial Release"
+  },
+  "HeroicSwan/after-effects-mcp": {
+   "stars": 49,
+   "tools": null
+  },
+  "a-y-ibrahim/after-effects-mcp": {
+   "stars": 37,
+   "tools": 57,
+   "release": "v1.13.0"
+  },
+  "TheLlamainator/after-effects-mcp": {
+   "stars": 27,
+   "tools": null
+  },
+  "dha-aa/ae-motion": {
+   "stars": 20,
+   "tools": 79,
+   "release": "2.28.0"
+  },
+  "kumoproductions/mcp-aftereffects": {
+   "stars": 233,
+   "tools": null,
+   "release": "v0.3.3"
+  },
+  "Tuanzi010/aemcp": {
+   "stars": 29,
+   "tools": 143,
+   "release": "AE-MCP V1.3版本发布"
+  },
+  "ConformLabs/surehand-mcp": {
+   "stars": 35,
+   "tools": 29,
+   "release": "v1.4.1"
+  },
+  "hetpatel-11/Adobe_Premiere_Pro_MCP": {
+   "stars": 1074,
+   "tools": null,
+   "release": "Premiere Pro MCP v1.3.0"
+  },
+  "leancoderkavy/premiere-pro-mcp": {
+   "stars": 667,
+   "tools": 453,
+   "release": "v1.33.0"
+  },
+  "ayushozha/AdobePremiereProMCP": {
+   "stars": 158,
+   "tools": null,
+   "release": "v0.1.0 — 1,027 MCP Tools for Adobe Premiere Pro"
+  },
+  "antipaster/Adobe-Premiere-Pro-MCP": {
+   "stars": 56,
+   "tools": 170
+  },
+  "CaYatur/PremiereProMCP": {
+   "stars": 9,
+   "tools": 291,
+   "release": "PPMCP v1.3.2 — Transcript editing, speech ducking, beat sync and reframing (1.3.2)"
+  },
+  "IsaiahDupree/premiere-pro-mcp": {
+   "stars": 4,
+   "tools": 269
+  },
+  "sylphiette269/premiere-mcp-editor-cn": {
+   "stars": 10,
+   "tools": null
+  },
+  "alisaitteke/photoshop-mcp": {
+   "stars": 1136,
+   "tools": 128,
+   "release": "v1.7.38"
+  },
+  "Immersive-Media-Technologies/photoshop-mcp-imt": {
+   "stars": 27,
+   "tools": 135,
+   "release": "v1.1.4 — the UXP bridge names an older copy on its port; checks its work by sight"
+  },
+  "deermiya/PSForge": {
+   "stars": 85,
+   "tools": null
+  },
+  "airtaxi/PhotoshopMcpServer": {
+   "stars": 17,
+   "tools": 13
+  },
+  "drmedia/photoshop-mcp": {
+   "stars": 6,
+   "tools": null
+  },
+  "StarBoze/Photoshop-MCP-Server": {
+   "stars": 13,
+   "tools": null
+  },
+  "loonghao/photoshop-python-api-mcp-server": {
+   "stars": 367,
+   "tools": null,
+   "release": "v0.1.14"
+  },
+  "dcc-mcp/dcc-mcp-photoshop": {
+   "stars": 16,
+   "tools": null,
+   "release": "v0.1.48"
+  },
+  "NimaNzrii/reezee-ai": {
+   "stars": 28,
+   "tools": null
+  },
+  "ie3jp/illustrator-mcp-server": {
+   "stars": 278,
+   "tools": null,
+   "release": "v1.14.0"
+  },
+  "krVatsal/illustrator-mcp": {
+   "stars": 186,
+   "tools": null
+  },
+  "spencerhhubert/illustrator-mcp-server": {
+   "stars": 57,
+   "tools": null
+  },
+  "jinkeda/Illustrator_MCP": {
+   "stars": 8,
+   "tools": null
+  },
+  "inaniwaudon/illustrator-mcp": {
+   "stars": 15,
+   "tools": null
+  },
+  "zipging/illustrator-mcp-for-codex": {
+   "stars": 16,
+   "tools": null
+  },
+  "gherardo200-glitch/illustrator-mcp": {
+   "stars": 10,
+   "tools": 29
+  },
+  "mikechambers/adb-mcp": {
+   "stars": 763,
+   "tools": null,
+   "release": "v0.85.4"
+  },
+  "zachshallbetter/adobe-mcp": {
+   "stars": 63,
+   "tools": 423,
+   "release": "2.3.0: argument warnings, UXP capability probe, bridge authentication"
+  },
+  "AJSMonty/adobe-mcp": {
+   "stars": 19,
+   "tools": 72,
+   "release": "v1.5.2"
+  },
+  "stewberticus/adobe-mcp": {
+   "stars": 15,
+   "tools": null
+  }
+ }
+}
