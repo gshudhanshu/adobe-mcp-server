@@ -1,13 +1,13 @@
 {
- "at": "2026-12-17T17:54:29.843Z",
+ "at": "2026-12-17T17:57:48.805Z",
  "repos": {
   "gshudhanshu/adobe-mcp-server": {
    "stars": 1,
-   "tools": 99,
+   "tools": 98,
    "release": "v0.5.1: Premiere bins, metadata, relink, FCP XML / OTIO / AAF"
   },
   "DaxPerera/after-effects-mcp": {
-   "stars": 1038,
+   "stars": 1039,
    "tools": null
   },
   "JUNKDOGE-JOE/after-effects-mcp": {
@@ -39,7 +39,7 @@
    "release": "v1.13.0"
   },
   "TheLlamainator/after-effects-mcp": {
-   "stars": 27,
+   "stars": 28,
    "tools": null
   },
   "dha-aa/ae-motion": {
@@ -48,7 +48,7 @@
    "release": "2.28.0"
   },
   "kumoproductions/mcp-aftereffects": {
-   "stars": 233,
+   "stars": 234,
    "tools": null,
    "release": "v0.3.3"
   },
