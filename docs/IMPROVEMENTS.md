@@ -1,7 +1,5 @@
 # What to improve next (December 2026)
 
-Kept current from the weekly [competitor watch](COMPETITORS.md): new features others ship land here.
-
 Based on a survey of other Adobe MCP servers and scripting projects (After Effects: 11 repos; Premiere Pro, Photoshop and Illustrator servers; Adobe's API typings and forums), checked against our own coverage docs. Effort: **S** about a day, **M** a few days, **L** a week or more. "Unverified" means a source claims it but nobody has run it here yet.
 
 ## The competitive picture
@@ -40,10 +38,10 @@ Based on a survey of other Adobe MCP servers and scripting projects (After Effec
 | 19 | Photoshop | **Export TIFF / PDF / per-layer PNG**, smart objects | Delivery formats; replacing a mockup's contents | batchPlay `save` as TIFF; duplicate + trim + saveAs for per-layer; `placedLayerReplaceContents` (known silent no-ops: read back) | M |
 | 20 | Illustrator | **PDF copy** (moves ❌ to ⚠️), Image Trace, Blend | Common deliverable; logo tracing; blends | PDF: save, Save As PDF, close, reopen the .ai (needs a saved document). Trace: `placedItem.trace()` + tracingOptions. Blend: menu `Path Blend Make`, steps via a generated Action | M |
 | 21 | All | **Batch tool with validate-first** | Fewer round trips, no half-built scenes | Validate every op before the first write; on failure remove what the call created. ~60 layers per call is reported safe in AE | M |
-| 22 | Premiere | **Sync clips by audio** (waveform alignment) | Multicam and separate-audio shoots: line up a clip inside a longer recording | Cross-correlate the two audio tracks with ffmpeg-decoded samples server-side, then move the clip. Shipped by [hetpatel-11](https://github.com/hetpatel-11/Adobe_Premiere_Pro_MCP) (Dec 2026) | M |
-| 23 | Premiere | **Speech ducking** | Music drops under dialogue automatically | Speech ranges from the transcript or silence detection, then volume keyframes on the music track. Shipped by [CaYatur](https://github.com/CaYatur/PremiereProMCP) 1.3.2 | M |
-| 24 | Premiere | **Edit by transcript** (delete words → ripple cuts) | Talking-head edits the way editors think about them | Map transcript word times to ranges, then our ripple delete. Shipped by CaYatur 1.3.2 | M |
-| 25 | Premiere | **Reframe** for vertical (9:16) versions | Shorts and Reels from one edit | New sequence at 9:16, then position/scale per clip; Auto Reframe itself is not in the UXP API (to check). Shipped by CaYatur 1.3.2 | M |
+| 22 | Premiere | **Sync clips by audio** (waveform alignment) | Multicam and separate-audio shoots: line up a clip inside a longer recording | Cross-correlate the two audio tracks with ffmpeg-decoded samples server-side, then move the clip. | M |
+| 23 | Premiere | **Speech ducking** | Music drops under dialogue automatically | Speech ranges from the transcript or silence detection, then volume keyframes on the music track. | M |
+| 24 | Premiere | **Edit by transcript** (delete words → ripple cuts) | Talking-head edits the way editors think about them | Map transcript word times to ranges, then our ripple delete. | M |
+| 25 | Premiere | **Reframe** for vertical (9:16) versions | Shorts and Reels from one edit | New sequence at 9:16, then position/scale per clip; Auto Reframe itself is not in the UXP API (to check) | M |
 
 ## Tier 3: later
 
