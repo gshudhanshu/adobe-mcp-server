@@ -33,26 +33,31 @@
     var dot = head.add("statictext", undefined, "●");
     var status = head.add("statictext", undefined, "Listening for MCP commands");
     status.alignment = ["fill", "center"];
-    var toggle = w.add("checkbox", undefined, "Enabled");
+    // Everything you can click sits at the top: a short docked panel cuts off the bottom,
+    // and the list below takes whatever height is left.
+    var buttons = w.add("group");
+    buttons.alignment = ["left", "top"];
+    var reloadBtn = buttons.add("button", undefined, "Reload panel");
+    var checkBtn = buttons.add("button", undefined, "Check for updates");
+    var row = w.add("group");
+    row.alignment = ["fill", "top"];
+    var toggle = row.add("checkbox", undefined, "Enabled");
     toggle.value = !pausedFile.exists;
     function bgOn() { return $.global.__adobeMcpBgTask !== undefined; }
     function listenText() { return bgOn() ? "Listening (background runner on)" : "Listening for MCP commands"; }
-    var stats = w.add("statictext", undefined, "Commands run: 0");
-    var last = w.add("statictext", undefined, "Last: -", { truncate: "end" });
-    last.alignment = ["fill", "top"];
-    // What the MCP server(s) asked for, with the result each command reported.
-    var recentList = w.add("listbox", undefined, [], { numberOfColumns: 3, showHeaders: true, columnTitles: ["", "Recent commands", "Time"], columnWidths: [22, 170, 64] });
-    recentList.alignment = ["fill", "fill"];
-    recentList.preferredSize = [260, 150];
+    var stats = row.add("statictext", undefined, "No commands yet", { truncate: "end" });
+    stats.alignment = ["fill", "center"];
     var updateText = w.add("statictext", undefined, "v" + VERSION, { multiline: true });
     updateText.alignment = ["fill", "top"];
-    var buttons = w.add("group");
-    buttons.alignment = ["fill", "top"];
-    var checkBtn = buttons.add("button", undefined, "Check for updates");
-    var reloadBtn = buttons.add("button", undefined, "Reload panel");
+    // What the MCP server(s) asked for, with the result each command reported.
+    var recentList = w.add("listbox", undefined, [], { numberOfColumns: 3, showHeaders: true, columnTitles: ["", "Time", "Recent commands"], columnWidths: [22, 64, 400] });
+    recentList.alignment = ["fill", "fill"];
+    recentList.preferredSize = [260, 110];
+    recentList.minimumSize = [100, 40];
     var updateFile = new File(base + "/update.json");
     var userCopy = new File(base + "/AdobeMCP.jsx");
 
+    function fit() { try { w.layout.layout(true); w.layout.resize(); } catch (e) {} }
     function readUpdate() {
         if (!updateFile.exists) return null;
         try { updateFile.encoding = "UTF-8"; updateFile.open("r"); var t = updateFile.read(); updateFile.close(); return eval("(" + t + ")"); }
@@ -72,6 +77,9 @@
         else if (u && u.current && newer(u.current, VERSION)) msg = "v" + VERSION + ": the server has v" + u.current + ". Click Reload panel.";
         else if (verbose) msg = "v" + VERSION + ": up to date" + (u && u.checkedAt ? " (checked " + String(u.checkedAt).substr(0, 10) + ")" : "") + ".";
         updateText.text = msg;
+        // Long messages need more than one line.
+        updateText.preferredSize = [-1, msg.length > 45 ? 45 : 16];
+        fit();
         return u;
     }
     checkBtn.onClick = function () {
@@ -134,8 +142,8 @@
         for (var m = 0; m < act.recent.length; m++) {
             var r = act.recent[m], d = new Date(r.at);
             var item = recentList.add("item", MARKS[r.result] || "\u00b7");
-            item.subItems[0].text = r.cmd + (r.result === "partial" ? " (partly applied)" : "") + (r.error ? ": " + r.error : "");
-            item.subItems[1].text = pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + ":" + pad2(d.getSeconds());
+            item.subItems[0].text = pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + ":" + pad2(d.getSeconds());
+            item.subItems[1].text = r.cmd + (r.result === "partial" ? " (partly applied)" : "") + (r.error ? ": " + r.error : "");
         }
     }
 
@@ -157,11 +165,11 @@
                 if (!f.rename(claimedName)) continue;
                 var claimed = new File(jobsDir.fsName + "/" + claimedName);
                 setDot([1, 0.75, 0.1]);
+                var failed = "";
                 try { $.evalFile(claimed); }
-                catch (e) { last.text = "Error: " + e.toString(); }
+                catch (e) { failed = e.toString(); }
                 count++;
-                stats.text = "Commands run: " + count;
-                last.text = "Last: " + new Date().toLocaleTimeString();
+                stats.text = failed ? "Error: " + failed : count + (count === 1 ? " command" : " commands") + ", last " + new Date().toLocaleTimeString();
                 setDot([0.2, 0.8, 0.3]);
             }
         } finally {
@@ -180,7 +188,7 @@
     };
 
     w.onResizing = w.onResize = function () { this.layout.resize(); };
-    w.layout.layout(true);
+    fit();
     if (w instanceof Window && !reloadInto) { w.center(); w.show(); }
 
     status.text = toggle.value ? listenText() : "Paused";
