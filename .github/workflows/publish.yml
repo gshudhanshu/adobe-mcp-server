@@ -1,0 +1,40 @@
+# Publishes to npm when a GitHub release is published. No npm token is stored:
+# npm trusts this workflow file directly (npmjs.com > package settings > Trusted Publisher).
+name: Publish to npm
+on:
+  release:
+    types: [published]
+permissions:
+  contents: read
+  id-token: write
+concurrency: npm-publish
+jobs:
+  publish:
+    if: ${{ !github.event.release.prerelease }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: The release tag must match package.json
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          VERSION="v$(node -p "require('./package.json').version")"
+          if [ "$TAG" != "$VERSION" ]; then
+            echo "::error::The release tag is $TAG but package.json says $VERSION."
+            exit 1
+          fi
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Publish, unless this version is already on npm
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          if npm view "adobe-mcp-server@$VERSION" version 2>/dev/null | grep -qx "$VERSION"; then
+            echo "adobe-mcp-server $VERSION is already on npm. Nothing to publish."
+          else
+            npm publish
+          fi
