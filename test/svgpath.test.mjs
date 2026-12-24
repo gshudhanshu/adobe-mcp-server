@@ -59,7 +59,7 @@ test("bad path data is refused with a reason", () => {
   assert.throws(() => parseSvgPath("10 10 L 20 20"), /start with a command/);
   assert.throws(() => parseSvgPath("M0 0 L 20"), /missing a number/);
   assert.throws(() => parseSvgPath("M0 0 a 5 5 0 2 0 10 0"), /0 or 1 flag/);
-  assert.throws(() => parseSvgPath("M0 0 X 1"), /Unexpected|missing|Unknown/);
+  assert.throws(() => parseSvgPath("M0 0 X 1"), /not an SVG path command/);
   assert.throws(() => parseSvgPath("M0 0"), /no segments/);
 });
 

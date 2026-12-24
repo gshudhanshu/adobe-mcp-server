@@ -342,6 +342,19 @@ var AEMCP_OPS = (function (A) {
         return out;
     };
 
+    // Where a footage layer's media is and how its time maps to the comp (for audio analysis).
+    O.layerSource = function (args) {
+        var c = A.findComp(args.comp);
+        var l = A.findLayer(c, args.layer);
+        var src = l.source, file = src && src.mainSource && src.mainSource.file;
+        if (!file) A.fail("Layer \"" + l.name + "\" is not a footage layer with a file.", "Pass path instead, or pick a layer made from imported audio or video.");
+        return {
+            layer: l.name, index: l.index, path: file.fsName, hasAudio: !!l.hasAudio, audioEnabled: l.hasAudio ? !!l.audioEnabled : false,
+            startTime: l.startTime, inPoint: l.inPoint, outPoint: l.outPoint, stretch: l.stretch,
+            timeRemap: !!(l.timeRemapEnabled), compDuration: c.duration, frameRate: c.frameRate
+        };
+    };
+
     // ------------------------------------------------------------ effects
     function resolveEffect(ref) {
         var all = A.effects();

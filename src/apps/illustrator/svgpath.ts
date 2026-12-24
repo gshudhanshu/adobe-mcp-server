@@ -23,7 +23,11 @@ class Scanner {
   number(cmd: string): number {
     this.skip();
     const m = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/.exec(this.d.slice(this.i));
-    if (!m) throw new Error(`Command "${cmd}" is missing a number at position ${this.i}.`);
+    if (!m) {
+      const c = this.d[this.i];
+      if (c && /[a-z]/i.test(c) && !/[MLHVCSQTAZ]/i.test(c)) throw new Error(`"${c}" at position ${this.i} is not an SVG path command.`);
+      throw new Error(`Command "${cmd}" is missing a number at position ${this.i}.`);
+    }
     this.i += m[0].length;
     return parseFloat(m[0]);
   }

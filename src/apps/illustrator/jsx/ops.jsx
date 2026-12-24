@@ -475,7 +475,14 @@ var AIMCP_OPS = (function () {
             mode = "path";
         } else if (a.inShape !== undefined || (a.width && a.height)) {
             var box = a.inShape !== undefined ? shapeRef(a.inShape, "shape for inShape") : c.pathItems.rectangle(-y, x, a.width, a.height);
-            t = base ? c.textFrames.areaText(box, TextOrientation.HORIZONTAL, base) : c.textFrames.areaText(box);
+            t = c.textFrames.areaText(box);
+            // areaText's own baseFrame argument links the frames but leaves the overflow behind; nextFrame moves it.
+            if (base) {
+                var after = null; try { after = base.nextFrame; } catch (e0) {}
+                // An unlinked frame names itself as its next frame.
+                if (after && after.uuid !== base.uuid) { t.remove(); fail("Item " + base.uuid + " already continues in " + after.uuid + ".", "Thread from the last frame, " + after.uuid + "."); }
+                base.nextFrame = t;
+            }
             mode = "area";
         } else {
             if (base) fail("A threaded frame needs a box.", "Pass width and height, or inShape.");
@@ -493,7 +500,7 @@ var AIMCP_OPS = (function () {
         if (a.name) attempt(rc, "name", function () { t.name = a.name; });
         // Point text is anchored at its baseline: move it so x, y is its top-left, like other items.
         if (mode === "point") A.moveTo(t, x, y);
-        rc.applied.push(mode === "path" ? "created text on a path" : base ? "created a frame threaded from " + base.uuid : mode === "area" ? "created area text" : "created text");
+        rc.applied.push(mode === "path" ? "created text on a path" : (base ? "created a frame threaded from " + base.uuid : (mode === "area" ? "created area text" : "created text")));
         rc.item = A.info(t);
         var ti = rc.item.text;
         var wantKind = { point: "pointtext", area: "areatext", path: "pathtext" }[mode];
@@ -501,10 +508,13 @@ var AIMCP_OPS = (function () {
         if (base) {
             var prev = null; try { prev = t.previousFrame; } catch (e) {}
             if (!prev || prev.uuid !== base.uuid) rc.mismatches.push({ what: "thread", want: base.uuid, got: prev ? prev.uuid : null });
-            else ti.threadedFrom = base.uuid;
+            else {
+                ti.threadedFrom = base.uuid;
+                if (!ti.contents) { rc.notes = ["The frame is empty: all the text fits in " + base.uuid + "."]; }
+            }
         } else if (ti.contents !== String(a.text).replace(/\n/g, "\r")) rc.mismatches.push({ what: "contents", want: a.text, got: ti.contents });
         if (font && ti.font !== font.name) rc.mismatches.push({ what: "font", want: font.name, got: ti.font });
-        if (a.size && !A.near(ti.size, a.size, 0.05)) rc.mismatches.push({ what: "size", want: a.size, got: ti.size });
+        if (a.size && !(base && !ti.contents) && !A.near(ti.size, a.size, 0.05)) rc.mismatches.push({ what: "size", want: a.size, got: ti.size });
         if (a.color !== undefined && !A.sameColor(a.color, ti.color)) rc.mismatches.push({ what: "color", want: a.color, got: ti.color });
         if (a.align && ti.align !== String(A.justify(a.align)).replace("Justification.", "").toLowerCase()) rc.mismatches.push({ what: "align", want: a.align, got: ti.align });
         return rc;

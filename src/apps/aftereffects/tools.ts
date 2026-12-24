@@ -3,6 +3,7 @@ import * as path from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
+import { decodePcm, findBeats, findSilence, measureLoudness, requireFfmpeg } from "../../core/audio.js";
 import { shrinkImage } from "../../core/image.js";
 import { describeDialogs, dismissDialogs, getDialogs } from "./dialogs.js";
 import { describeActivity } from "../../core/hub.js";
@@ -403,6 +404,69 @@ export function registerAfterEffectsTools(server: McpServer, bridge = new AfterE
       annotations: WRITE,
     },
     handle(async (args) => write("addMarkers", args, "MCP: Add markers")),
+  );
+
+  server.registerTool(
+    "ae_analyze_audio",
+    {
+      title: "Beats, pauses and loudness of audio",
+      description:
+        "Analyze a footage layer's audio (or any file by path): beats and tempo, pauses, loudness (LUFS, true peak). Times are comp seconds for a layer. markers: \"layer\" or \"comp\" adds markers at the beats (or pauses), ready for expressions or beat-synced animation. Needs ffmpeg.",
+      inputSchema: {
+        comp,
+        layer: layer.optional(),
+        path: absPath.optional(),
+        analyses: z.array(z.enum(["beats", "silence", "loudness"])).default(["beats"]),
+        sensitivity: z.number().min(0).max(1).optional().describe("Beats: 0-1, higher finds more onsets."),
+        markers: z.enum(["none", "layer", "comp"]).default("none"),
+      },
+      annotations: WRITE,
+    },
+    handle(async (args) => {
+      requireFfmpeg();
+      if ((args.layer === undefined) === (args.path === undefined)) throw new Error("Give layer or path.");
+      let file = args.path as string, offset = 0, from = 0, dur: number | undefined, speed = 1;
+      const out: Record<string, unknown> = {};
+      if (args.layer !== undefined) {
+        const src = (await bridge.call("layerSource", { comp: args.comp, layer: args.layer })).value as Record<string, number | string | boolean>;
+        file = src.path as string;
+        speed = 100 / ((src.stretch as number) || 100);
+        // Only the part of the media that plays in the comp.
+        offset = src.startTime as number;
+        from = Math.max(0, ((src.inPoint as number) - offset) * speed);
+        dur = ((src.outPoint as number) - (src.inPoint as number)) * speed;
+        out.layer = { name: src.layer, index: src.index, path: file };
+        if (src.timeRemap) out.warning = "Time remapping is on; times assume normal playback.";
+        if (speed !== 1) out.note = `Layer stretch ${src.stretch}%: times are converted to comp time.`;
+      }
+      const toComp = (t: number) => Math.round((offset + (from + t) / speed) * 1000) / 1000;
+      const want = new Set(args.analyses);
+      if (want.has("loudness")) out.loudness = await measureLoudness(file, { start: from, duration: dur });
+      let beats: number[] = [], pauses: { start: number; end: number }[] = [];
+      if (want.has("beats") || want.has("silence")) {
+        const rate = want.has("beats") ? 22050 : 8000;
+        const pcm = await decodePcm(file, { start: from, duration: dur, rate });
+        if (want.has("beats")) {
+          const b = findBeats(pcm, rate, { sensitivity: args.sensitivity });
+          beats = b.beats.map(toComp);
+          out.beats = { bpm: b.bpm, confidence: b.confidence, count: beats.length, beats: beats.slice(0, 400), onsets: b.onsets.map(toComp).slice(0, 400) };
+        }
+        if (want.has("silence")) {
+          const s = findSilence(pcm, rate);
+          pauses = s.silences.map((x) => ({ start: toComp(x.start), end: toComp(x.end) }));
+          out.silence = { thresholdDb: s.thresholdDb, pauses: pauses.slice(0, 400) };
+        }
+      }
+      out.times = args.layer !== undefined ? "comp seconds" : "seconds from the start of the file";
+      if (args.markers !== "none") {
+        if (args.markers === "layer" && args.layer === undefined) throw new Error("markers: \"layer\" needs a layer.");
+        const list = beats.length ? beats.map((t, i) => ({ time: t, comment: "Beat " + (i + 1) })) : pauses.map((p) => ({ time: p.start, duration: Math.round((p.end - p.start) * 1000) / 1000, comment: "Pause" }));
+        if (!list.length) throw new Error("Nothing found to mark.");
+        const res = await bridge.call("addMarkers", { comp: args.comp, layer: args.markers === "layer" ? args.layer : undefined, markers: list.slice(0, 2000) }, { undo: "MCP: Audio markers", label: "addMarkers" });
+        out.markers = res.value;
+      }
+      return ok(out);
+    }),
   );
 
   server.registerTool(

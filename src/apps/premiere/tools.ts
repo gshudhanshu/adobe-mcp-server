@@ -8,6 +8,8 @@ import { shrinkImage, waitForStableFile } from "../../core/image.js";
 import { bridgeRoot } from "../../core/paths.js";
 import { handle, ok, receipt } from "../../core/respond.js";
 import { checkForUpdate, isNewer } from "../../core/update.js";
+import { toPremiereTranscript } from "./transcript.js";
+import { registerPremiereAudioTools } from "./audio-tools.js";
 import { bundledPluginVersion, pluginPackage } from "./install.js";
 
 const APP = "premiere";
@@ -699,17 +701,29 @@ export function registerPremiereTools(server: McpServer, hub: Hub, version: stri
     {
       title: "Clip transcript",
       description:
-        "Read a clip's speech transcript (segments with times and text), or create one with Premiere's speech-to-text (transcribe: true; needs the language pack and can take a while). Paged.",
+        "Read a clip's speech transcript (segments with times and text; words: true adds each word's times), or create one with Premiere's speech-to-text (transcribe: true; needs the language pack and can take a while), or import a Whisper JSON file with word times (importPath). Paged. To cut words out, use pr_cut_ranges.",
       inputSchema: {
         itemId: z.string().describe("Project item id of the clip."),
         transcribe: z.boolean().default(false),
-        language: z.string().optional().describe("e.g. en-us"),
+        words: z.boolean().default(false),
+        importPath: absPath.optional().describe("Whisper or Premiere transcript .json to attach to the clip."),
+        overwrite: z.boolean().optional().describe("importPath: replace an existing transcript."),
+        language: z.string().optional().describe("e.g. en-US"),
+        timeoutSec: z.number().int().min(10).max(3600).optional().describe("Give up waiting after this long (default 900)."),
         offset: z.number().int().min(0).default(0),
         limit: z.number().int().min(1).max(1000).default(200),
       },
       annotations: WRITE,
     },
-    handle(async (args) => call("transcript", args, args.transcribe ? 1_800_000 : 60_000)),
+    handle(async ({ importPath, ...args }) => {
+      if (!importPath) return call("transcript", args, args.transcribe ? ((args.timeoutSec ?? 900) + 60) * 1000 : 60_000);
+      if (args.transcribe) throw new Error("Give transcribe or importPath, not both.");
+      const t = toPremiereTranscript(JSON.parse(fs.readFileSync(importPath, "utf8").replace(/^\uFEFF/, "")), args.language);
+      await ensureConnected(hub);
+      const r = (await hub.call(APP, "transcript", { ...args, words: true, offset: 0, limit: 100_000, importJson: t.json }, 60_000)) as { segments: { words?: unknown[] }[]; total: number };
+      const got = r.segments.reduce((n, s) => n + (s.words?.length ?? 0), 0);
+      return receipt({ itemId: args.itemId, applied: [{ words: got, segments: r.total }], failed: [], mismatches: got === t.words ? [] : [{ field: "words", expected: t.words, actual: got }] });
+    }),
   );
 
   server.registerTool(
@@ -744,6 +758,8 @@ export function registerPremiereTools(server: McpServer, hub: Hub, version: stri
       }
     }),
   );
+
+  registerPremiereAudioTools(server, hub);
 }
 
 /** An absolute .epr path, or a preset name searched in Premiere's and Media Encoder's preset folders. */

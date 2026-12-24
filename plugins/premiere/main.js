@@ -6,7 +6,7 @@
 const ppro = require("premierepro");
 const uxp = require("uxp");
 
-const PLUGIN_VERSION = "0.5.1";
+const PLUGIN_VERSION = "0.6.0";
 const DEFAULT_PORT = 47653;
 const C = ppro.Constants || {};
 
@@ -1162,7 +1162,9 @@ Object.assign(COMMANDS, {
     const kfTime = (s) => tick(g, s + inPt.seconds);
     transact(p, "Set volume", (ca) => {
       if (args.keyframes && args.keyframes.length) {
-        if (!level.isTimeVarying()) ca.addAction(level.createSetTimeVaryingAction(true));
+        // replace: turning keyframing off and on again drops the old keyframes.
+        if (args.replace && level.isTimeVarying()) ca.addAction(level.createSetTimeVaryingAction(false));
+        if (args.replace || !level.isTimeVarying()) ca.addAction(level.createSetTimeVaryingAction(true));
         for (const k of args.keyframes) {
           const kf = level.createKeyframe(dbToLevel(k.db));
           kf.position = kfTime(k.time);
@@ -1285,8 +1287,48 @@ Object.assign(COMMANDS, {
     const clip = ppro.ClipProjectItem.cast(item);
     if (!clip) throw fail("That project item is not a clip.");
     let has = await safe(() => ppro.Transcript.hasTranscript(clip), false);
+    if (args.importJson) {
+      if (has && !args.overwrite) throw fail("This clip already has a transcript.", "Pass overwrite: true to replace it.");
+      transact(p, "Import transcript", (ca) => {
+        const text = ppro.Transcript.importFromJSON(args.importJson);
+        if (!text) throw fail("Premiere could not read the transcript JSON.");
+        ca.addAction(ppro.Transcript.createImportTextSegmentsAction(text, clip));
+      });
+      // Premiere attaches it a moment after the transaction.
+      let why = "";
+      for (let i = 0; i < 25; i++) {
+        try { has = !!(await ppro.Transcript.hasTranscript(clip)); } catch (e) { why = "hasTranscript: " + ((e && e.message) || e); }
+        if (!has) try { has = !!(await ppro.Transcript.exportToJSON(clip)); } catch (e) { why += " export: " + ((e && e.message) || e); }
+        if (has) break;
+        await new Promise((r) => setTimeout(r, 200));
+        if (i < 24) why = "";
+      }
+      if (!has) throw fail("Premiere did not take the transcript." + (why ? " (" + why + ")" : ""));
+    }
     if (!has && args.transcribe) {
-      const ok = await ppro.Transcript.transcribeClipProjectItem(clip, args.language ? { language: args.language } : undefined);
+      // Check the language first: without its pack Premiere waits forever instead of failing.
+      let language = args.language;
+      const langs = await safe(() => ppro.Transcript.querySupportedLanguages(), null);
+      if (language && langs && langs.length) {
+        const hit = langs.find((l) => lower(l.languageCode) === lower(language) || lower(l.locale) === lower(language));
+        if (!hit) throw fail("Premiere does not support language \"" + language + "\".", "Supported: " + langs.map((l) => l.languageCode).join(", "));
+        language = hit.languageCode;
+      }
+      if (!language && langs && langs.length && typeof ppro.Transcript.isLanguagePackAvailable === "function") {
+        const ready = await safe(() => langs.some((l) => ppro.Transcript.isLanguagePackAvailable(l.languageCode)), true);
+        if (!ready) throw fail("No speech-to-text language pack is installed.", "Install one in Premiere (Window > Text, Transcript tab), or import a Whisper transcript with importPath.");
+      }
+      if (language && typeof ppro.Transcript.isLanguagePackAvailable === "function" && !(await safe(() => ppro.Transcript.isLanguagePackAvailable(language), true))) {
+        throw fail("The speech-to-text language pack for " + language + " is not installed.", "Install it in Premiere: Window > Text, Transcript tab, then pick the language and download it. Or import a Whisper transcript with importPath.");
+      }
+      const limit = (args.timeoutSec || 900) * 1000;
+      let timer = null;
+      const ok = await Promise.race([
+        ppro.Transcript.transcribeClipProjectItem(clip, language ? { language } : undefined),
+        new Promise((resolve) => { timer = setTimeout(() => resolve("timeout"), limit); }),
+      ]);
+      if (timer) clearTimeout(timer);
+      if (ok === "timeout") throw fail("Transcription did not finish in " + Math.round(limit / 1000) + "s.", "It may still finish in Premiere: read it later with pr_transcript. If it never does, check Window > Text > Transcript for a missing language pack.");
       if (!ok) throw fail("Premiere could not transcribe this clip.", "The speech-to-text language pack may need to be installed (Window > Text > Transcript).");
       has = await safe(() => ppro.Transcript.hasTranscript(clip), false);
     }
@@ -1299,7 +1341,12 @@ Object.assign(COMMANDS, {
       const text = s.text || words.map((w) => w.text || w.Text || "").join(" ").replace(/\s+([,.!?])/g, "$1");
       const start = s.start ?? s.Start ?? (words[0] && (words[0].start ?? words[0].Start));
       const dur = s.duration ?? s.Duration;
-      return { start: start !== undefined ? round(Number(start)) : null, end: dur !== undefined && start !== undefined ? round(Number(start) + Number(dur)) : undefined, speaker: s.speaker ?? s.Speaker, text };
+      const seg = { start: start !== undefined ? round(Number(start)) : null, end: dur !== undefined && start !== undefined ? round(Number(start) + Number(dur)) : undefined, speaker: s.speaker ?? s.Speaker, text };
+      if (args.words) seg.words = words.map((w) => {
+        const ws = Number(w.start ?? w.Start), wd = Number(w.duration ?? w.Duration);
+        return { text: w.text ?? w.Text ?? "", start: Number.isFinite(ws) ? round(ws) : null, end: Number.isFinite(ws) && Number.isFinite(wd) ? round(ws + wd) : null };
+      });
+      return seg;
     });
     const offset = args.offset || 0, limit = args.limit || 200;
     return { itemId: args.itemId, hasTranscript: true, language: data.language, total: segs.length, nextOffset: offset + limit < segs.length ? offset + limit : undefined, segments: segs.slice(offset, offset + limit), keys: segs.length ? undefined : Object.keys(data).slice(0, 20) };
@@ -1618,6 +1665,148 @@ Object.assign(COMMANDS, {
     } else throw fail("Unknown op \"" + args.op + "\".");
     out.note = "Relinking and proxies are not undoable in Premiere. The previous path is in `before`.";
     return out;
+  },
+});
+
+// ============================================================ audio-driven edits
+// The server finds the ranges (silence, transcript words, ...); these commands build the result
+// in a NEW sequence, so the original edit is never touched.
+
+async function newSequenceId(p, before) {
+  return (await p.getSequences()).find((s) => !before.has(s.guid.toString())) || null;
+}
+
+async function renameSequence(p, seq, name) {
+  const item = await seq.getProjectItem();
+  transact(p, "Rename sequence", (ca) => ca.addAction(item.createSetNameAction(name)));
+}
+
+async function allClipItems(seq) {
+  const out = [];
+  for (const kind of ["video", "audio"]) {
+    const n = kind === "video" ? await seq.getVideoTrackCount() : await seq.getAudioTrackCount();
+    for (let i = 0; i < n; i++) for (const it of await clipsOn(seq, { kind, index: i, label: (kind === "video" ? "V" : "A") + (i + 1) })) out.push(it);
+  }
+  return out;
+}
+
+Object.assign(COMMANDS, {
+  // Copy the kept ranges of a clip (source seconds) or of a sequence (timeline seconds, placed as
+  // nested pieces) one after another into a new sequence with matching settings.
+  async assembleRanges(args) {
+    const p = await project();
+    let item, from;
+    if (args.itemId) {
+      item = await projectItemFor(p, args.itemId);
+      from = { itemId: args.itemId, name: item.name };
+    } else {
+      const { seq, active } = await findSequence(p, args.sequence);
+      item = await seq.getProjectItem();
+      from = { sequence: { id: seq.guid.toString(), name: seq.name }, usedActiveSequence: active || undefined };
+    }
+    const clip = ppro.ClipProjectItem.cast(item);
+    if (!clip) throw fail("That project item is not a clip or sequence.");
+    if (!args.ranges || !args.ranges.length) throw fail("Nothing to keep.");
+    const MT = C.MediaType || {};
+    const oldIn = await safe(() => clip.getInPoint(MT.VIDEO), null), oldOut = await safe(() => clip.getOutPoint(MT.VIDEO), null);
+    const before = new Set((await p.getSequences()).map((s) => s.guid.toString()));
+    await p.createSequenceFromMedia(args.name, [clip]);
+    const made = await newSequenceId(p, before);
+    if (!made) throw fail("Premiere did not create the sequence.");
+    if (made.name !== args.name) await safe(() => renameSequence(p, made, args.name), null);
+    const g = await grid(made);
+    const editor = ppro.SequenceEditor.getEditor(made);
+    // createSequenceFromMedia places the whole clip: take it out again.
+    const placed0 = await allClipItems(made);
+    if (placed0.length) {
+      transact(p, "Clear new sequence", (ca) => {
+        ppro.TrackItemSelection.createEmptySelection((sel) => {
+          for (const it of placed0) sel.addItem(it, true);
+          ca.addAction(editor.createRemoveItemsAction(sel, false, C.MediaType ? C.MediaType.ANY : 0, false));
+        });
+      });
+    }
+    const failed = [];
+    let at = 0;
+    const expected = [];
+    try {
+      for (const r of args.ranges) {
+        // Snap both ends first: the piece is then a whole number of frames, so pieces meet exactly.
+        const from = tick(g, r.start), to = tick(g, r.end);
+        const len = to.seconds - from.seconds;
+        if (len < 0.5 / g.fps) continue;
+        const t = tick(g, at);
+        try {
+          // The source in/out must be set before the overwrite action is made.
+          transact(p, "Set source range", (ca) => ca.addAction(clip.createSetInOutPointsAction(from, to)));
+          transact(p, "Place range", (ca) => ca.addAction(editor.createOverwriteItemAction(item, t, 0, 0)));
+          expected.push({ start: round(t.seconds), source: r });
+          at = t.seconds + len;
+        } catch (e) { failed.push({ range: r, problem: String((e && e.message) || e) }); }
+      }
+    } finally {
+      // Put the source's own in/out back.
+      await safe(async () => transact(p, "Restore source in/out", (ca) => ca.addAction(oldIn && oldOut ? clip.createSetInOutPointsAction(oldIn, oldOut) : clip.createClearInOutPointsAction())), null);
+    }
+    // Read back the main track the pieces went to.
+    const hasVideo = (await made.getVideoTrackCount()) > 0 && (await clipsOn(made, { kind: "video", index: 0, label: "V1" })).length > 0;
+    const label = hasVideo ? "V1" : "A1";
+    const got = [];
+    for (const it of await clipsOn(made, parseTrack(label))) got.push(await describeClip(it, label));
+    const mism = [];
+    expected.forEach((e, i) => {
+      const c = got.find((x) => framesEqual(g, x.start, e.start));
+      if (!c) { mism.push({ range: e.source, problem: "no clip at " + e.start + "s" }); return; }
+      if (!framesEqual(g, c.inPoint, e.source.start) || Math.abs((c.end - c.start) - (e.source.end - e.source.start)) > 1.5 / g.fps) {
+        mism.push({ range: e.source, actual: { start: c.start, end: c.end, inPoint: c.inPoint, outPoint: c.outPoint } });
+      }
+      const next = expected[i + 1];
+      if (next && !framesEqual(g, c.end, next.start)) mism.push({ range: e.source, problem: "gap or overlap: ends at " + c.end + "s, the next piece starts at " + next.start + "s" });
+    });
+    await safe(() => p.openSequence(made), false);
+    return {
+      sequence: { id: made.guid.toString(), name: made.name },
+      from,
+      pieces: expected.length,
+      duration: round(at),
+      applied: expected.length ? [{ placed: expected.length, track: label }] : [],
+      failed,
+      mismatches: mism,
+      clips: got.slice(0, 50),
+    };
+  },
+
+  // Duplicate a sequence, optionally with a new frame size (for vertical or square versions).
+  async cloneSequence(args) {
+    const p = await project();
+    const { seq, active } = await findSequence(p, args.sequence);
+    const before = new Set((await p.getSequences()).map((s) => s.guid.toString()));
+    transact(p, "Duplicate sequence", (ca) => ca.addAction(seq.createCloneAction()));
+    const made = await newSequenceId(p, before);
+    if (!made) throw fail("Premiere did not duplicate the sequence.");
+    const failed = [];
+    if (args.name) { try { await renameSequence(p, made, args.name); } catch (e) { failed.push({ field: "name", problem: String((e && e.message) || e) }); } }
+    const sizeOf = async (s) => {
+      const fs0 = await safe(() => s.getFrameSize(), null);
+      if (fs0) return { width: fs0.width, height: fs0.height };
+      const r = await (await s.getSettings()).getVideoFrameRect();
+      return { width: r.width, height: r.height };
+    };
+    const from = await sizeOf(seq);
+    if (args.width && args.height) {
+      try {
+        const st = await made.getSettings();
+        const rect = await st.getVideoFrameRect();
+        rect.width = args.width; rect.height = args.height;
+        await st.setVideoFrameRect(rect);
+        transact(p, "Frame size", (ca) => ca.addAction(made.createSetSettingsAction(st)));
+      } catch (e) { failed.push({ field: "frameSize", problem: String((e && e.message) || e) }); }
+    }
+    const now = (await p.getSequences()).find((s) => s.guid.toString() === made.guid.toString()) || made;
+    const size = await sizeOf(now);
+    if (args.width && args.height && (size.width !== args.width || size.height !== args.height) && !failed.some((f) => f.field === "frameSize")) failed.push({ field: "frameSize", requested: { width: args.width, height: args.height }, actual: size });
+    await safe(() => p.openSequence(now), false);
+    return { sequence: { id: now.guid.toString(), name: now.name, ...size }, from: { id: seq.guid.toString(), name: seq.name, ...from, usedActiveSequence: active || undefined }, applied: [{ duplicated: true }], failed };
   },
 });
 

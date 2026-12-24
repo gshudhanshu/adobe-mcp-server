@@ -188,8 +188,9 @@ var AIMCP = (function () {
         try { for (var i = 0; i < p.strokeDashes.length; i++) dashes.push(r2(p.strokeDashes[i])); } catch (e) {}
         if (dashes.length) { o.dashes = dashes; try { if (p.strokeDashOffset) o.dashOffset = r2(p.strokeDashOffset); } catch (e0) {} }
         var cap = String(p.strokeCap), join = String(p.strokeJoin);
-        o.cap = /ROUND/.test(cap) ? "round" : /PROJECTING/.test(cap) ? "projecting" : "butt";
-        o.join = /ROUND/.test(join) ? "round" : /BEVEL/.test(join) ? "bevel" : "miter";
+        // ExtendScript reads a ? b : c ? d : e from the left; the brackets are needed.
+        o.cap = /ROUND/.test(cap) ? "round" : (/PROJECTING/.test(cap) ? "projecting" : "butt");
+        o.join = /ROUND/.test(join) ? "round" : (/BEVEL/.test(join) ? "bevel" : "miter");
         try { o.miterLimit = r2(p.strokeMiterLimit); } catch (e1) {}
         return o;
     };
