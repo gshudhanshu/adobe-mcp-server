@@ -8,7 +8,7 @@ const uxp = require("uxp");
 const { app, core, action, imaging } = ps;
 const PC = ps.constants || {};
 
-const PLUGIN_VERSION = "0.5.0";
+const PLUGIN_VERSION = "0.6.0";
 const DEFAULT_PORT = 47653;
 
 let socket = null;
@@ -680,9 +680,23 @@ const COMMANDS = {
       else if (op === "mergeVisible") await d.mergeVisibleLayers();
       else if (op === "rotate") await d.rotate(args.angle || 90);
       else if (op === "flip") await play({ _obj: "flip", _target: [{ _ref: "document", _enum: "ordinal", _value: "first" }], axis: { _enum: "orientation", _value: args.axis === "vertical" ? "vertical" : "horizontal" } });
+      else if (op === "convert") {
+        if (args.profile) await d.convertProfile(args.profile, PC.Intent ? PC.Intent.RELATIVECOLORIMETRIC : undefined, true, true);
+        // Grayscale and bitmap-like modes need the depth changed in the right order: go to 8 bits first, up last.
+        const bits = args.bits ? PC.BitsPerChannelType[{ 8: "EIGHT", 16: "SIXTEEN", 32: "THIRTYTWO" }[args.bits]] : null;
+        if (bits && args.bits === 8) d.bitsPerChannel = bits;
+        if (args.mode) await d.changeMode(PC.ChangeMode[{ rgb: "RGB", cmyk: "CMYK", grayscale: "GRAYSCALE", lab: "LAB" }[args.mode]]);
+        if (bits && args.bits !== 8) d.bitsPerChannel = bits;
+      }
       else throw fail("Unknown op \"" + op + "\".");
     });
     const s = docSummary(d), mism = [];
+    if (op === "convert") {
+      const wantMode = { rgb: "rgb", cmyk: "cmyk", grayscale: "gray", lab: "lab" }[args.mode];
+      if (args.mode && !norm(s.mode).includes(wantMode)) mism.push({ field: "mode", requested: args.mode, actual: s.mode });
+      if (args.bits && !norm(s.bitsPerChannel).includes(String(args.bits))) mism.push({ field: "bits", requested: args.bits, actual: s.bitsPerChannel });
+      if (args.profile && s.colorProfile !== args.profile) mism.push({ field: "profile", requested: args.profile, actual: s.colorProfile });
+    }
     if (op === "resizeImage" || op === "resizeCanvas") {
       if (args.width && Math.abs(s.width - args.width) > 0.5) mism.push({ field: "width", requested: args.width, actual: s.width });
       if (args.height && Math.abs(s.height - args.height) > 0.5) mism.push({ field: "height", requested: args.height, actual: s.height });
@@ -876,6 +890,117 @@ Object.assign(COMMANDS, {
       if (on && p.color && got.color) { const want = "#" + colorOf(p.color).map((v) => v.toString(16).padStart(2, "0")).join(""); if (want !== got.color) mism.push({ field: "color", requested: want, actual: got.color }); }
     }
     return { layer: info(d, l), styles, applied: mism.length ? [] : [(on ? "on: " : "off: ") + args.style], mismatches: mism.length ? mism : undefined };
+  },
+});
+
+// ------------------------------------------------------- pixels and Actions
+const hex2 = (v) => Math.round(v).toString(16).padStart(2, "0");
+
+/** Numbers about an area's pixels (8-bit values, interleaved): averages, clipping, main colors. */
+function pixelStats(data, components, solid = 250) {
+  const n = Math.floor(data.length / components), alpha = components === 4 || components === 2, colors = alpha ? components - 1 : components;
+  const min = [255, 255, 255], max = [0, 0, 0], sum = [0, 0, 0], buckets = new Map();
+  let seen = 0, clear = 0, soft = 0, black = 0, white = 0, lum = 0, lum2 = 0;
+  for (let i = 0; i < n; i++) {
+    const o = i * components;
+    if (alpha && data[o + colors] < 8) { clear++; continue; }
+    // Half-transparent edge pixels carry colors mixed with the background: leave them out.
+    if (alpha && data[o + colors] < solid) { soft++; continue; }
+    const px = colors === 1 ? [data[o], data[o], data[o]] : [data[o], data[o + 1], data[o + 2]];
+    seen++;
+    for (let c = 0; c < 3; c++) { const v = px[c]; if (v < min[c]) min[c] = v; if (v > max[c]) max[c] = v; sum[c] += v; }
+    if (px[0] <= 2 && px[1] <= 2 && px[2] <= 2) black++;
+    if (px[0] >= 253 && px[1] >= 253 && px[2] >= 253) white++;
+    const l = 0.2126 * px[0] + 0.7152 * px[1] + 0.0722 * px[2];
+    lum += l; lum2 += l * l;
+    const k = ((px[0] >> 4) << 8) | ((px[1] >> 4) << 4) | (px[2] >> 4);
+    const b = buckets.get(k) || [0, 0, 0, 0];
+    b[0]++; b[1] += px[0]; b[2] += px[1]; b[3] += px[2];
+    buckets.set(k, b);
+  }
+  if (!seen && soft) return { ...pixelStats(data, components, 8), note: "Everything here is partly transparent; colors are approximate." };
+  const pctOf = (x, of) => (of ? Math.round((x / of) * 1000) / 10 : 0);
+  const out = { transparentPercent: pctOf(clear, n) };
+  if (!seen) return out;
+  const mean = sum.map((v) => v / seen), lm = lum / seen;
+  out.mean = "#" + mean.map(hex2).join("");
+  out.min = min; out.max = max;
+  out.brightness = Math.round((lm / 255) * 1000) / 10;
+  out.contrast = Math.round((Math.sqrt(Math.max(0, lum2 / seen - lm * lm)) / 255) * 1000) / 10;
+  out.blackPercent = pctOf(black, seen); out.whitePercent = pctOf(white, seen);
+  out.mainColors = [...buckets.values()].sort((a, b) => b[0] - a[0]).slice(0, 6).map((b) => ({ color: "#" + [b[1], b[2], b[3]].map((v) => hex2(v / b[0])).join(""), percent: pctOf(b[0], seen) }));
+  return out;
+}
+
+Object.assign(COMMANDS, {
+  async pixels(args) {
+    const d = findDoc(args.doc), l = args.layer !== undefined ? findLayer(d, args.layer) : null;
+    const W = Math.round(d.width), H = Math.round(d.height);
+    const read = async (b, max) => {
+      const opts = { documentID: d.id, componentSize: 8, colorSpace: "RGB", sourceBounds: { left: b[0], top: b[1], right: b[2], bottom: b[3] } };
+      if (l) opts.layerID = l.id;
+      const w = b[2] - b[0], h = b[3] - b[1];
+      if (max && Math.max(w, h) > max) opts.targetSize = w >= h ? { width: max } : { height: max };
+      const r = await imaging.getPixels(opts);
+      try { return { data: await r.imageData.getData({ chunky: true }), components: r.imageData.components, source: r.sourceBounds }; } finally { r.imageData.dispose(); }
+    };
+    return core.executeAsModal(async () => {
+      const out = { document: { id: d.id, title: d.title, width: W, height: H } };
+      if (l) out.layer = { id: l.id, name: l.name };
+      if (args.points) {
+        out.points = [];
+        for (const p of args.points) {
+          const x = Math.floor(p[0]), y = Math.floor(p[1]);
+          if (x < 0 || y < 0 || x >= W || y >= H) { out.points.push({ at: p, problem: "outside the document" }); continue; }
+          let r = null;
+          try { r = await read([x, y, x + 1, y + 1]); } catch (e) { if (!l) throw e; }
+          const c = r ? r.components : 0, a = c === 4 ? r.data[3] : (c === 2 ? r.data[1] : 255);
+          if (!r || !r.data.length || a === 0) out.points.push({ at: p, color: null, note: "transparent" });
+          else out.points.push({ at: p, color: "#" + (c < 3 ? [r.data[0], r.data[0], r.data[0]] : [r.data[0], r.data[1], r.data[2]]).map(hex2).join(""), opacity: a < 255 ? Math.round((a / 255) * 100) : undefined });
+        }
+      }
+      if (args.bounds || !args.points) {
+        let b = args.bounds ? args.bounds.map(Math.round) : [0, 0, W, H];
+        b = [Math.max(0, b[0]), Math.max(0, b[1]), Math.min(W, b[2]), Math.min(H, b[3])];
+        if (b[2] <= b[0] || b[3] <= b[1]) throw fail("bounds is empty or outside the document (" + W + " x " + H + ").");
+        if (l) {
+          // Measure the layer where it has pixels, not the empty document around it.
+          const lb = boundsOf(l);
+          if (lb) b = [Math.max(b[0], Math.floor(lb.left)), Math.max(b[1], Math.floor(lb.top)), Math.min(b[2], Math.ceil(lb.right)), Math.min(b[3], Math.ceil(lb.bottom))];
+          if (!lb || b[2] <= b[0] || b[3] <= b[1]) { out.area = { bounds: null, transparentPercent: 100, note: "The layer has no pixels here." }; return out; }
+        }
+        const r = await read(b, 1024), big = Math.max(b[2] - b[0], b[3] - b[1]) > 1024;
+        out.area = { bounds: b, scaledTo: big ? 1024 : undefined, ...pixelStats(r.data, r.components) };
+      }
+      return out;
+    }, { commandName: "MCP: read pixels" });
+  },
+
+  async actions(args) {
+    const sets = Array.from(app.actionTree || []);
+    if (args.op !== "play") return { sets: sets.map((s) => ({ set: s.name, actions: Array.from(s.actions).map((a) => a.name) })) };
+    const hits = [];
+    for (const s of sets) if (args.set === undefined || s.name === args.set) for (const a of Array.from(s.actions)) if (a.name === args.action) hits.push({ s, a });
+    if (!hits.length) throw fail("No Action \"" + args.action + "\"" + (args.set ? " in \"" + args.set + "\"" : "") + ".", "List them with op list; names must match exactly.");
+    if (hits.length > 1) throw fail("Several sets have an Action \"" + args.action + "\".", "Pass set: " + hits.map((h) => h.s.name).join(", "));
+    const { s, a } = hits[0];
+    const d = args.doc !== undefined || app.activeDocument ? findDoc(args.doc) : null;
+    if (d && app.activeDocument && app.activeDocument.id !== d.id) app.activeDocument = d;
+    const ids = () => Array.from(app.documents).map((x) => x.id);
+    const docsBefore = ids(), layersBefore = d ? walk(d.layers, "", []).length : 0;
+    const look = () => (d && ids().includes(d.id) ? core.executeAsModal(() => fingerprint(d), { commandName: "MCP: read" }) : null);
+    const before = await look();
+    await modal("Action " + a.name, d, () => a.play());
+    const after = await look(), docsAfter = ids();
+    const out = { applied: ["played " + s.name + " / " + a.name] };
+    if (d && docsAfter.includes(d.id)) {
+      out.document = docSummary(d);
+      out.changed = { picture: before !== after, layers: walk(d.layers, "", []).length - layersBefore };
+    } else if (d) out.closedDocument = d.id;
+    const fresh = docsAfter.filter((i) => !docsBefore.includes(i));
+    if (fresh.length) out.newDocuments = fresh;
+    out.note = "Photoshop reports only that the Action ran. Look at the result with ps_preview.";
+    return out;
   },
 });
 

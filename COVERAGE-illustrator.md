@@ -60,9 +60,9 @@ Last reviewed 2026-12-14.
 | Rectangle, rounded rectangle, ellipse | ✅ | `ai_add_shape`; bounds read back |
 | Polygon, star | ✅ | `ai_add_shape` (center + radius, sides / points) |
 | Line, open or closed path from points | ✅ | `ai_add_shape` (straight segments) |
-| Bezier curves with handles, SVG path data (all commands incl. arcs), compound paths | ❔ | `ai_draw_path`; anchors and bounds read back. Parser unit-tested; needs a live test |
+| Bezier curves with handles, SVG path data (all commands incl. arcs), compound paths | ✅ | `ai_draw_path`; anchors and bounds read back |
 | Fill and stroke color (hex, CMYK, gray, swatch, spot), stroke width | ✅ | Set explicitly on every new shape: new paths would otherwise copy the last style used |
-| Dashes, caps, joins, miter limit | ❔ | `strokeStyle` on `ai_add_shape`, `ai_draw_path`, `ai_set_item`; read back. Needs a live test |
+| Dashes, caps, joins, miter limit | ✅ | `strokeStyle` on `ai_add_shape`, `ai_draw_path`, `ai_set_item`; read back |
 | Brushes, width profiles, symbols sprayer | ❌ | No scripting access to brush strokes or width profiles |
 
 ## Text
@@ -75,7 +75,7 @@ Last reviewed 2026-12-14.
 | Outline text | ✅ | `ai_item_op` op outlineText |
 | Per-character / per-word styling | 🧩 | `textRange.characters[i].characterAttributes` |
 | Paragraph and character styles | 🧩 | `document.paragraphStyles`, `characterStyles` |
-| Text on a path, text inside any shape, threaded text | ❔ | `ai_add_text` `onPath`, `inShape`, `threadFrom`. Needs a live test |
+| Text on a path, text inside any shape, threaded text | ✅ | `ai_add_text` `onPath`, `inShape`, `threadFrom` |
 | OpenType features, variable font axes | ❔ | Partly exposed in characterAttributes |
 
 ## Changing artwork

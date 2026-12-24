@@ -67,11 +67,28 @@ Last reviewed 2026-12-14.
 | Masks | ❌ | No API |
 | Lumetri Color | ❔ | Should work as an effect by matchName. Untested |
 
+## Audio-driven editing
+
+Needs ffmpeg on the computer. The analysis runs in the server; tested on Premiere 27.0 with synthetic speech, a click track and a second noisy "camera" recording.
+
+| Feature | Status | Notes |
+|---|---|---|
+| Find pauses, speech, beats, tempo, loudness (LUFS, true peak) | ✅ | `pr_analyze_audio` on a clip, a file, or a timeline track; can add markers |
+| Jump cuts: remove pauses or given ranges | ✅ | `pr_cut_ranges` builds a **new sequence**; the original is unchanged. Cutting a sequence gives nested pieces of it, because splitting clips in place needs Premiere 27.1 |
+| Edit by transcript: remove words and phrases | ✅ | `pr_cut_ranges` `words` |
+| Lower music under speech | ✅ | `pr_duck`, volume keyframes read back |
+| Line clips up by their sound | ✅ | `pr_sync_audio`; a 2.37 s test offset was found to the frame. Weak matches are not moved. Clock drift over long recordings is not corrected |
+| Vertical, square, 4:5 versions | ✅ | `pr_reframe`: fills the frame around a focus point, with keyframes for a moving subject. Titles and graphics keep their old layout |
+| Automatic subject tracking (Auto Reframe) | ❌ | Not in the UXP API; choose focus points from previews |
+| Clips with changed speed | ⚠️ | Audio times assume normal speed |
+
 ## Captions and export
 
 | Feature | Status | Notes |
 |---|---|---|
-| Read a clip's transcript; transcribe with speech-to-text | ☑️ | `pr_transcript`. "No transcript yet" tested; transcribing needs the language pack and is untested |
+| Read a clip's transcript, with word times | ✅ | `pr_transcript`, `words: true` |
+| Attach a Whisper transcript (or Premiere's own JSON) to a clip | ✅ | `pr_transcript` `importPath`: tested with a file written in openai-whisper's format; whisper.cpp's format is unit-tested only |
+| Transcribe with Premiere's speech-to-text | ☑️ | `pr_transcript` `transcribe`. Needs the language pack; without it the tool says so (tested). A full transcription is untested |
 | Create a caption track | ❌ ❔ | Not in UXP |
 | Export a sequence with a preset (name or .epr), file checked on disk + duration via ffprobe | ✅ | `pr_export`. Long renders return "rendering"; `pr_export_status` checks later |
 | Queue in Media Encoder | ☑️ | `pr_export` queue: true. Untested |

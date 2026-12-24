@@ -360,11 +360,11 @@ export function registerPhotoshopTools(server: McpServer, hub: Hub, version: str
   server.registerTool(
     "ps_canvas",
     {
-      title: "Image size, canvas, crop",
-      description: "resizeImage (scale pixels), resizeCanvas (add/remove space), crop to bounds, trim transparent edges, flatten, mergeVisible, rotate (degrees) or flip the whole document.",
+      title: "Image size, canvas, color mode",
+      description: "resizeImage (scale pixels), resizeCanvas (add/remove space), crop to bounds, trim transparent edges, flatten, mergeVisible, rotate (degrees), flip, or convert the whole document to another color mode, bit depth or ICC profile.",
       inputSchema: {
         doc,
-        op: z.enum(["resizeImage", "resizeCanvas", "crop", "trim", "flatten", "mergeVisible", "rotate", "flip"]),
+        op: z.enum(["resizeImage", "resizeCanvas", "crop", "trim", "flatten", "mergeVisible", "rotate", "flip", "convert"]),
         width: z.number().positive().optional(),
         height: z.number().positive().optional(),
         resolution: z.number().positive().optional(),
@@ -373,10 +373,52 @@ export function registerPhotoshopTools(server: McpServer, hub: Hub, version: str
         bounds: box.optional().describe("crop."),
         angle: z.number().optional().describe("rotate."),
         axis: z.enum(["horizontal", "vertical"]).optional().describe("flip."),
+        mode: z.enum(["rgb", "cmyk", "grayscale", "lab"]).optional().describe("convert."),
+        bits: z.union([z.literal(8), z.literal(16), z.literal(32)]).optional().describe("convert: bits per channel."),
+        profile: z.string().optional().describe('convert: ICC profile name, e.g. "sRGB IEC61966-2.1".'),
       },
       annotations: DESTRUCTIVE,
     },
-    handle(async (args) => write("canvas", args, 120_000)),
+    handle(async (args) => {
+      if (args.op === "convert" && !args.mode && !args.bits && !args.profile) throw new Error("convert needs mode, bits or profile.");
+      return write("canvas", args, 120_000);
+    }),
+  );
+
+  server.registerTool(
+    "ps_pixels",
+    {
+      title: "Read pixels",
+      description: "Measure the document or one layer: exact color at points, and for an area (default: all of it) the average, main colors, brightness, contrast, clipped black/white and transparent share. Use it to check colors, exposure or empty space by numbers.",
+      inputSchema: {
+        doc,
+        layer: layer.optional(),
+        points: z.array(xy).max(50).optional().describe("[x, y] pixels to read."),
+        bounds: box.optional(),
+      },
+      annotations: READ,
+    },
+    handle(async (args) => call("pixels", args, 60_000)),
+  );
+
+  server.registerTool(
+    "ps_actions",
+    {
+      title: "Recorded Actions",
+      description: "List the user's recorded Photoshop Actions, or play one on a document as a single undo step. An Action with dialogs or stops waits for the user.",
+      inputSchema: {
+        doc,
+        op: z.enum(["list", "play"]).default("list"),
+        action: z.string().optional().describe("play: exact name."),
+        set: z.string().optional().describe("play: its set, if the name is not unique."),
+      },
+      annotations: DESTRUCTIVE,
+    },
+    handle(async (args) => {
+      if (args.op === "list") return call("actions", args);
+      if (!args.action) throw new Error("play needs action.");
+      return write("actions", args, 600_000);
+    }),
   );
 
   server.registerTool(

@@ -150,7 +150,7 @@ Sources: [After Effects Scripting Guide](https://ae-scripting.docsforadobe.dev/)
 |---|---|---|
 | Audio levels and keyframes | ✅ | `ae_set_layer` / `ae_keyframes` with "Audio/Audio Levels" |
 | Mute | ✅ | `ae_set_layer` |
-| Read waveform / loudness data | ❌ | Not exposed. Convert Audio to Keyframes is ⚙️ |
+| Beats, pauses and loudness of audio | ☑️ | `ae_analyze_audio` reads the media file with ffmpeg (After Effects exposes no waveform). Tested on files; reading a layer and adding its markers is not tested live yet |
 
 ## Essential Graphics and MOGRT
 
@@ -198,7 +198,7 @@ Sources: [After Effects Scripting Guide](https://ae-scripting.docsforadobe.dev/)
 3. **Interactive panels:** Graph Editor, Wiggler, Motion Sketch, Smoother. Their results can be emulated.
 4. **Custom-data effect controls** such as Curves.
 5. **Converting point ↔ box text.**
-6. **Frame.io, Libraries, audio waveform data.**
+6. **Frame.io, Libraries, the waveform After Effects draws** (`ae_analyze_audio` reads the file instead).
 
 ## Platform notes
 

@@ -11,8 +11,8 @@ Let AI agents (Claude, Cursor, Codex, VS Code…) work inside **Adobe After Effe
 | App | What the agent can do | Needs |
 |---|---|---|
 | **After Effects** 2024–2027 | Build comps, animate layers, keyframes and expressions, effects and presets, text, masks, shapes, 3D, render queue, rendered frame previews | Nothing (optional panel makes commands faster) |
-| **Premiere Pro** 25.6+ *(preview)* | Read projects and timelines, import media, organize bins, build sequences, insert, overwrite, trim, ripple delete, markers, effects, keyframes, transitions, volume, Motion Graphics templates, relink and proxies, metadata, export, FCP XML / OTIO / AAF, transcripts | A small plugin |
-| **Photoshop** 24.2+ *(preview)* | Documents, pixel, text, color and adjustment layers, filters, Select Subject, Remove Background, masks, layer styles, canvas and crop, placed images, previews | A small plugin |
+| **Premiere Pro** 25.6+ *(preview)* | Read projects and timelines, import media, organize bins, build sequences, insert, overwrite, trim, ripple delete, markers, effects, keyframes, transitions, volume, Motion Graphics templates, relink and proxies, metadata, export, FCP XML / OTIO / AAF, transcripts, jump cuts, ducking, audio sync, vertical versions | A small plugin |
+| **Photoshop** 24.2+ *(preview)* | Documents, pixel, text, color and adjustment layers, filters, Select Subject, Remove Background, masks, layer styles, canvas and crop, color modes, recorded Actions, pixel measurements, placed images, previews | A small plugin |
 | **Illustrator** 2025 *(preview)* | Documents, artboards, layers, shapes and paths, text in any installed font, Pathfinder, masks, align and distribute, swatches and gradients, placed images, PNG, JPG and SVG export, previews | Nothing (optional status panel) |
 
 - **Checks its own work.** Every change is read back from the app. Each result says *verified*, *partial* (with what didn't apply) or *not applied*. A tool that fails never reports success.
@@ -270,6 +270,7 @@ Round trip: OK in 97 ms via panel (AE 27.0.1x10, project "MyProject.aep")
 | `ae_expression` | Set an expression and get back its evaluated value and any error |
 | `ae_add_effect` | Apply an effect by name or matchName and set its parameters |
 | `ae_markers` | Comp or layer markers |
+| `ae_analyze_audio` | Beats, pauses and loudness of a layer or file, as markers if you like (needs ffmpeg) |
 | `ae_layer_op` | Duplicate, delete, reorder, select, track matte, precompose |
 | `ae_import` | Footage, images, audio, image sequences |
 | `ae_preview_frame` | **Render a frame and return it as an image** |
@@ -315,7 +316,12 @@ Round trip: OK in 97 ms via panel (AE 27.0.1x10, project "MyProject.aep")
 | `pr_insert_mogrt` | Insert a Motion Graphics template (.mogrt) |
 | `pr_export` / `pr_export_status` | Render with a preset; the file is checked on disk (and with ffprobe if installed) |
 | `pr_export_interchange` | Final Cut Pro XML (Resolve), OpenTimelineIO or AAF (Avid, Pro Tools) |
-| `pr_transcript` | Read or create a clip's speech transcript |
+| `pr_transcript` | Read or create a clip's speech transcript, or import a Whisper one |
+| `pr_analyze_audio` | Pauses, beats and tempo, loudness of a clip, file or track (needs ffmpeg) |
+| `pr_cut_ranges` | Jump cuts: remove pauses, ranges, or words from the transcript, in a new sequence |
+| `pr_duck` | Lower music while someone speaks |
+| `pr_sync_audio` | Line clips up by their sound |
+| `pr_reframe` | Vertical, square or 4:5 version of a sequence |
 
 Sequences are picked by id or name. If you leave it out, the open sequence is used, and the result says so (`usedActiveSequence`). That way the AI never edits the wrong timeline without knowing.
 
@@ -340,7 +346,9 @@ Property paths look like `Position`, `Transform/Opacity`, `Text/Source Text`, or
 | `ps_layer_style` | Drop shadow, inner shadow, outer glow, stroke, color overlay |
 | `ps_filter` | Blur, noise, sharpen and more, checked by comparing pixels |
 | `ps_selection` | Select rectangle, ellipse, all, layer pixels, subject or sky; fill or clear |
-| `ps_canvas` | Image size, canvas size, crop, trim, flatten, rotate, flip |
+| `ps_canvas` | Image size, canvas size, crop, trim, flatten, rotate, flip, color mode, bit depth, profile |
+| `ps_pixels` | Exact colors at points; averages, main colors, brightness and clipping of an area |
+| `ps_actions` | List or play your recorded Actions |
 | `ps_place_image` | Place a file as a Smart Object, sized and positioned |
 | `ps_preview` | See the document or a layer as an image |
 | `ps_history` | List, undo, redo |
@@ -437,6 +445,7 @@ Contributions are welcome: bug reports, live-test results on your setup (macOS e
 | `AI_MCP_EXECUTABLE` | Path to `Illustrator.exe` (Windows) or the `.app` (macOS) if auto-detection picks the wrong version |
 | `AI_MCP_DISABLE_SCRIPT=1` | Remove the `ai_run_jsx` tool |
 | `ADOBE_MCP_APPS` | Which apps' tools to list, e.g. `ai,ps` (default: `ae,pr,ps,ai`). Fewer tools use less of your AI's context |
+| `ADOBE_MCP_FFMPEG` | Full path to ffmpeg, if it isn't on the PATH |
 | `ADOBE_MCP_HOME` | Override the bridge folder (default `%USERPROFILE%\.adobe-mcp` on Windows, `~/Library/Application Support/adobe-mcp` on macOS) |
 
 If commands time out, enable **Preferences › Scripting & Expressions › Allow Scripts to Write Files and Access Network** in After Effects.
@@ -451,9 +460,10 @@ If commands time out, enable **Preferences › Scripting & Expressions › Allow
 - [x] Premiere Pro: effects and keyframes, transitions, volume, MOGRTs, export, transcripts
 - [x] Photoshop: documents, layers, text, adjustments, filters, selections, canvas, place image, preview, history
 - [x] Photoshop: Select Subject / Sky, Remove Background, layer masks, layer styles
-- [ ] Photoshop: Generative Fill, export presets, smart object editing, more adjustments, actions
+- [ ] Photoshop: Generative Fill, export presets, smart object editing, more adjustments
 - [x] Illustrator: documents, artboards, layers, shapes, text, Pathfinder, masks, align, swatches, gradients, placed images, PNG/JPG/SVG export, preview, undo
-- [ ] Illustrator: Bezier curves, character styles, live effects, Image Trace, symbols, Actions
+- [x] Illustrator: Bezier curves and SVG paths, stroke styles, text on paths, threaded text
+- [ ] Illustrator: character styles, live effects, Image Trace, symbols, Actions
 - [ ] UXP bridge for After Effects once UXP leaves beta
 
 ## Credits

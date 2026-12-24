@@ -61,6 +61,8 @@ Based on a survey of other Adobe MCP servers and scripting projects (After Effec
 
 ## Suggested order
 
+Done: items 1–8, 11–13 and 22–25 (whisper itself is not bundled: a Whisper JSON file is imported). Next: 9, then step 5.
+
 1. Premiere organizing + interchange export (items 1–3): one plugin update, all documented API.
 2. Illustrator drawing (items 4–6): the biggest gap for design work.
 3. Photoshop pixels, Actions, color mode (items 7–8) and Illustrator Actions (9).

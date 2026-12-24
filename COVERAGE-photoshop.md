@@ -25,7 +25,7 @@ Every change is one history step ("MCP: …"); if a command fails, the step is r
 | Image size, canvas size, crop, trim, flatten, rotate, flip | ✅ | `ps_canvas` |
 | Preview as image | ✅ | `ps_preview` (whole document or one layer) |
 | Undo / redo / history | ✅ | `ps_history` |
-| Color mode / bit depth conversion | 🧩 | `doc.changeMode`, `bitsPerChannel` |
+| Color mode, bit depth, ICC profile conversion | ✅ | `ps_canvas` `convert`: RGB, CMYK, grayscale, Lab; 8/16 bit (32 untested) |
 
 ## Layers
 
@@ -61,13 +61,13 @@ Every change is one history step ("MCP: …"); if a command fails, the step is r
 | Generative Fill / Expand, Neural Filters | ❌ ❔ | Cloud features with dialogs and credits; no scripting route confirmed |
 | Content-Aware Fill | 🧩 ❔ | batchPlay `fill` with content-aware |
 | Painting brush strokes | ❌ | No API draws strokes. Pixels can be written with `imaging.putPixels` 🧩 |
-| Read pixel values | 🧩 | `imaging.getPixels` |
+| Read pixel colors; average, main colors, brightness, clipping, transparency of an area | ✅ | `ps_pixels`, document or one layer |
 
 ## Automation
 
 | Feature | Status | Notes |
 |---|---|---|
 | Run any UXP JavaScript / batchPlay | ✅ | `ps_run_js` (turn off with `PS_MCP_DISABLE_SCRIPT=1`) |
-| Play recorded Actions | 🧩 | `app.actionTree` / `action.play()` |
+| List and play recorded Actions | ✅ | `ps_actions`, one undo step. An Action with dialogs or stops waits for the user |
 | Plugin self-update | ✅ | `ps_update_plugin` / panel button (0.4.0 → 0.4.1 tested live) |
 | macOS | ❔ | Code paths support it; not tested on a Mac yet |
