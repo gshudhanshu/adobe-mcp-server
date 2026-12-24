@@ -150,7 +150,7 @@ Sources: [After Effects Scripting Guide](https://ae-scripting.docsforadobe.dev/)
 |---|---|---|
 | Audio levels and keyframes | ✅ | `ae_set_layer` / `ae_keyframes` with "Audio/Audio Levels" |
 | Mute | ✅ | `ae_set_layer` |
-| Beats, pauses and loudness of audio | ☑️ | `ae_analyze_audio` reads the media file with ffmpeg (After Effects exposes no waveform). Tested on files; reading a layer and adding its markers is not tested live yet |
+| Beats, pauses and loudness of audio | ☑️ | `ae_analyze_audio` reads the media file with ffmpeg (After Effects exposes no waveform). Reading files and trimmed layers tested live; adding markers is not tested live yet |
 
 ## Essential Graphics and MOGRT
 
