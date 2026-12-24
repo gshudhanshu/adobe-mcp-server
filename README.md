@@ -10,13 +10,13 @@ Let AI agents (Claude, Cursor, Codex, VS Code…) work inside **Adobe After Effe
 
 | App | What the agent can do | Needs |
 |---|---|---|
-| **After Effects** 2024–2027 | Build comps, animate layers, keyframes and expressions, effects and presets, text, masks, shapes, 3D, render queue, rendered frame previews | Nothing (optional panel makes commands faster) |
+| **After Effects** 2024–2027 | Build comps, animate layers, keyframes and expressions, effects and presets, text, masks, shapes, 3D, render queue, rendered frame previews, beats and pauses from audio | Nothing (a background runner, recommended, keeps it from coming to the front) |
 | **Premiere Pro** 25.6+ *(preview)* | Read projects and timelines, import media, organize bins, build sequences, insert, overwrite, trim, ripple delete, markers, effects, keyframes, transitions, volume, Motion Graphics templates, relink and proxies, metadata, export, FCP XML / OTIO / AAF, transcripts, jump cuts, ducking, audio sync, vertical versions | A small plugin |
 | **Photoshop** 24.2+ *(preview)* | Documents, pixel, text, color and adjustment layers, filters, Select Subject, Remove Background, masks, layer styles, canvas and crop, color modes, recorded Actions, pixel measurements, placed images, previews | A small plugin |
-| **Illustrator** 2025 *(preview)* | Documents, artboards, layers, shapes and paths, text in any installed font, Pathfinder, masks, align and distribute, swatches and gradients, placed images, PNG, JPG and SVG export, previews | Nothing (optional status panel) |
+| **Illustrator** 2025 *(preview)* | Documents, artboards, layers, shapes, Bezier curves and SVG paths, dashed strokes, text in any installed font (also on a path or inside a shape), Pathfinder, masks, align and distribute, swatches and gradients, placed images, PNG, JPG and SVG export, previews | Nothing (optional status panel) |
 
 - **Checks its own work.** Every change is read back from the app. Each result says *verified*, *partial* (with what didn't apply) or *not applied*. A tool that fails never reports success.
-- **Sees the result.** `ae_preview_frame`, `ps_preview` and `ai_preview` return an image, so the agent can look before saying it's done.
+- **Sees the result.** `ae_preview_frame`, `pr_preview_frame`, `ps_preview` and `ai_preview` return an image, so the agent can look before saying it's done.
 - **One undo per action.** Each change is a single step in Edit › Undo (or the History panel), named `MCP: …` where the app allows.
 - **Shows what it's doing.** In every app a docked Adobe MCP panel shows the running command and recent commands with their result.
 - **Uses names, not just numbers.** Refer to comps, layers and items by name, index or a stable id.
@@ -35,6 +35,19 @@ Let AI agents (Claude, Cursor, Codex, VS Code…) work inside **Adobe After Effe
 4. Ask your AI: *"Check the After Effects connection"* (or Premiere, Photoshop, Illustrator).
 
 After Effects and Illustrator work even without step 3.
+
+**Optional: [ffmpeg](https://ffmpeg.org)** for the audio tools (jump cuts, ducking, audio sync, beats, loudness). Windows: `winget install ffmpeg`. macOS: `brew install ffmpeg`. Then restart your AI app.
+
+## Things to ask
+
+- **After Effects:** *"Make a 5-second title that fades in and slides up, then show me a frame."*
+- **After Effects:** *"Where are the beats in the music layer? Line the title animation up with them."*
+- **Premiere Pro:** *"Remove the pauses from this interview, then cut every 'um' using the transcript."*
+- **Premiere Pro:** *"Lower the music while someone is speaking, and make a vertical version of this sequence."*
+- **Premiere Pro:** *"Line up the camera clip with the separate audio recording."*
+- **Photoshop:** *"Remove the background, add a drop shadow, and tell me if any highlights are clipped."*
+- **Photoshop:** *"Play my 'Web export' Action on this document."*
+- **Illustrator:** *"Draw a heart with smooth curves and run the text 'Forever' along its edge."*
 
 ## Install
 
@@ -221,8 +234,11 @@ npx -y adobe-mcp-server@latest doctor
 ```
 ```
 After Effects: C:\Program Files\Adobe\Adobe After Effects 2027\Support Files\AfterFX.com (running)
-Panel: open
-Premiere plugin: connected (Premiere 27.0.0, plugin 0.2.0) via hub port 47653 [owner]
+Background runner or panel: active
+Premiere plugin: connected (Premiere 27.0.0, plugin 0.6.0) via hub port 47653 [owner]
+Photoshop plugin: connected (Photoshop 26.5.0, plugin 0.6.0)
+Illustrator: C:\Program Files\Adobe\Adobe Illustrator 2025\Support Files\Contents\Windows\Illustrator.exe (running)
+Illustrator round trip: OK in 140 ms (Illustrator 29.3.1, 1 documents open)
 Round trip: OK in 97 ms via panel (AE 27.0.1x10, project "MyProject.aep")
 ```
 
@@ -231,7 +247,7 @@ Round trip: OK in 97 ms via panel (AE 27.0.1x10, project "MyProject.aep")
 - **Server:** restart your AI app. With `adobe-mcp-server@latest` in its config, `npx` fetches the new version from npm when it starts. If you installed it globally, run `npm install -g adobe-mcp-server` again.
 - **Panel:** click **Check for updates** in the Adobe MCP panel, then **Reload panel**. Reload loads the newest panel code without restarting After Effects.
 - **Docked panel in Program Files / Applications:** run `npx -y adobe-mcp-server@latest update` as administrator. It checks the version and refreshes every installed panel file.
-- **Premiere plugin:** click **Update plugin** in the Adobe MCP panel (it appears when your server has a newer plugin), or ask your AI to run `pr_update_plugin`. Then restart Premiere. The plugin installs its own files, so this works even when your AI app runs in a sandbox. **Check for updates** in the panel asks GitHub for a newer server.
+- **Premiere and Photoshop plugins:** click **Update plugin** in the Adobe MCP panel (it appears when your server has a newer plugin), or ask your AI to run `pr_update_plugin` or `ps_update_plugin`. Then restart that app. The plugin installs its own files, so this works even when your AI app runs in a sandbox. **Check for updates** in the panel asks npm for a newer server.
 - **Automatic notice:** `ae_status` tells your AI when a new version is out. The check runs at most twice a day, and `ADOBE_MCP_NO_UPDATE_CHECK=1` turns it off.
 
 ## Uninstall
@@ -246,7 +262,11 @@ Round trip: OK in 97 ms via panel (AE 27.0.1x10, project "MyProject.aep")
 |---|---|
 | `After Effects did not answer` | Enable **Allow Scripts to Write Files and Access Network** (see above). Close any open dialog in AE. |
 | `After Effects is showing a dialog` | Ask the AI to call `ae_dialogs`. It returns a screenshot of the dialog and can close it. |
-| Timeouts while Media Encoder or Premiere renders an AE comp | Open the Adobe MCP panel. Commands then go straight to your AE window. |
+| Timeouts while Media Encoder or Premiere renders an AE comp | Start the background runner or open the Adobe MCP panel (see [After Effects setup](#after-effects-setup)). Commands then go straight to your AE window. |
+| After Effects comes to the front on every command | Start the background runner (see [After Effects setup](#after-effects-setup)). `ae_status` shows which route is in use. |
+| `Audio analysis needs ffmpeg` | Install ffmpeg and restart your AI app, or set `ADOBE_MCP_FFMPEG` to its full path. |
+| Premiere can't transcribe: the language pack is missing | Download it in Premiere (**Window › Text › Transcript**), or ask the AI to import a Whisper transcript file with `pr_transcript`. |
+| Jump cuts of a sequence come out as nested pieces | Expected: splitting clips in place needs Premiere 27.1. Cut from the clip instead of the sequence to get normal clips. The original sequence is never changed. |
 | `npx` not found (Windows clients) | Use `"command": "cmd", "args": ["/c", "npx", "-y", "adobe-mcp-server@latest"]`. |
 | Wrong After Effects version picked | Set `AE_MCP_EXECUTABLE` to the full path of `AfterFX.com` (Windows) or the `.app` (macOS). |
 | `The Adobe MCP plugin in Premiere Pro is not connected` | Run `install premiere` **from your own terminal** (an AI app may write to a private copy of AppData that Premiere can't see), then restart Premiere. Check **Window › UXP Plugins › Adobe MCP**. |
@@ -255,6 +275,10 @@ Round trip: OK in 97 ms via panel (AE 27.0.1x10, project "MyProject.aep")
 | Anything else | Ask the AI to call `ae_logs`, or run `doctor`, and [open an issue](https://github.com/gshudhanshu/adobe-mcp-server/issues). |
 
 ## Tools
+
+107 tools: After Effects 24, Premiere Pro 39, Photoshop 21, Illustrator 23. **What works and what Adobe doesn't allow:** [After Effects](COVERAGE.md), [Premiere Pro](COVERAGE-premiere.md), [Photoshop](COVERAGE-photoshop.md), [Illustrator](COVERAGE-illustrator.md).
+
+### After Effects
 
 | Tool | What it does |
 |---|---|
@@ -279,6 +303,8 @@ Round trip: OK in 97 ms via panel (AE 27.0.1x10, project "MyProject.aep")
 | `ae_dialogs` | Detect a blocking dialog, return a screenshot of it, close it |
 | `ae_logs` | Recent commands with timing and errors |
 | `ae_run_script` | Run any ExtendScript for gaps the other tools don't cover. Turn it off with `AE_MCP_DISABLE_SCRIPT=1` |
+
+Property paths look like `Position`, `Transform/Opacity`, `Text/Source Text`, or `Effects/Gaussian Blur/Blurriness`. Names are case-insensitive, and matchNames (`ADBE Transform Group/ADBE Position`) work in every language version of After Effects.
 
 ### Premiere Pro (preview)
 
@@ -327,11 +353,7 @@ Sequences are picked by id or name. If you leave it out, the open sequence is us
 
 Clips are addressed as `{ "track": "V1", "start": 4 }` (or `index`), with an optional `name` safety check. Edits apply to the linked audio/video part too, snap to frames, and are each one undo step (`MCP: ...` in Edit › Undo). Every edit reads the timeline back: the result lists what was placed, moved or removed, and anything that didn't come out as asked.
 
-**Full feature list:** see [COVERAGE.md](COVERAGE.md) (After Effects), [COVERAGE-premiere.md](COVERAGE-premiere.md) (Premiere Pro), [COVERAGE-photoshop.md](COVERAGE-photoshop.md) and [COVERAGE-illustrator.md](COVERAGE-illustrator.md) for what works with a dedicated tool, what needs `ae_run_script`, and what Adobe's scripting API can't do.
-
-Property paths look like `Position`, `Transform/Opacity`, `Text/Source Text`, or `Effects/Gaussian Blur/Blurriness`. Names are case-insensitive, and matchNames (`ADBE Transform Group/ADBE Position`) work in every language version of After Effects.
-
-### Photoshop
+### Photoshop (preview)
 
 | Tool | What it does |
 |---|---|
@@ -365,8 +387,9 @@ Property paths look like `Position`, `Transform/Opacity`, `Text/Source Text`, or
 | `ai_export` | PNG, JPG or SVG per artboard, without changing the open document |
 | `ai_preview` | See an artboard as an image |
 | `ai_artboards` / `ai_layers` | Add, remove, resize, rename, fit artboards; add, lock, hide, reorder, delete layers, move items |
-| `ai_add_shape` | Rectangle (rounded), ellipse, polygon, star, line, path |
-| `ai_add_text` | Point or area text with font, size, color, alignment, leading, tracking |
+| `ai_add_shape` | Rectangle (rounded), ellipse, polygon, star, line, path; dashed strokes, caps and joins |
+| `ai_draw_path` | Bezier curves from SVG path data or anchors with handles, and compound paths |
+| `ai_add_text` | Point or area text, text on a path or inside a shape, threaded frames; font, size, color, alignment, leading, tracking |
 | `ai_set_item` | Position, size, rotation, opacity, blend mode, fill, stroke, name, hidden, locked, stacking, text, each read back |
 | `ai_item_op` | Group, ungroup, duplicate, delete, select, clipping mask, compound path, outline text, expand, align, distribute |
 | `ai_pathfinder` | Unite, minus front, intersect, exclude, divide, minus back, trim, merge, crop, outline |
@@ -458,7 +481,8 @@ If commands time out, enable **Preferences › Scripting & Expressions › Allow
 - [x] Premiere Pro: plugin, connection hub, project and timeline reading, import, sequences, frame preview
 - [x] Premiere Pro editing: insert/overwrite, move, trim, ripple delete, duplicate, enable, markers (razor on 27.1+)
 - [x] Premiere Pro: effects and keyframes, transitions, volume, MOGRTs, export, transcripts
-- [x] Photoshop: documents, layers, text, adjustments, filters, selections, canvas, place image, preview, history
+- [x] Premiere Pro from audio: jump cuts, transcript cuts, ducking, audio sync, vertical versions
+- [x] Photoshop: documents, layers, text, adjustments, filters, selections, canvas, color modes, Actions, pixel measurements, place image, preview, history
 - [x] Photoshop: Select Subject / Sky, Remove Background, layer masks, layer styles
 - [ ] Photoshop: Generative Fill, export presets, smart object editing, more adjustments
 - [x] Illustrator: documents, artboards, layers, shapes, text, Pathfinder, masks, align, swatches, gradients, placed images, PNG/JPG/SVG export, preview, undo

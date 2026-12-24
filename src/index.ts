@@ -63,7 +63,7 @@ async function doctor() {
   console.log(`adobe-mcp-server ${VERSION}`);
   console.log(`Bridge folder: ${bridgeRoot()}`);
   console.log(`After Effects: ${ae ? `${ae.executable} (${ae.running ? "running" : "not running"})` : "not found"}`);
-  console.log(`Panel: ${bridge.panelStatus().alive ? "open" : "not open (optional)"}`);
+  console.log(`Background runner or panel: ${bridge.panelStatus().alive ? "active" : "not active (optional; without it, commands bring After Effects to the front)"}`);
   const hub = new Hub();
   await hub.start();
   const pr = await hub.waitFor("premiere", 4000);
@@ -237,11 +237,11 @@ function help() {
 
 Usage:
   adobe-mcp-server                 Start the MCP server (stdio). This is what MCP clients run.
-  adobe-mcp-server doctor          Check that After Effects, Premiere Pro and Photoshop can be reached.
+  adobe-mcp-server doctor          Check that After Effects, Premiere Pro, Photoshop and Illustrator can be reached.
   adobe-mcp-server install          Set up every Adobe app found (run as administrator for the docked After Effects panel).
   adobe-mcp-server install premiere   Install the Premiere Pro plugin (required for pr_* tools).
   adobe-mcp-server install photoshop  Install the Photoshop plugin (required for ps_* tools).
-  adobe-mcp-server install-panel   Optional: install the After Effects panel for faster commands.
+  adobe-mcp-server install-panel   Optional: install the After Effects background runner and panel (faster, stays in the background).
   adobe-mcp-server install illustrator  Optional: a dockable Illustrator panel showing what the AI is doing.
   adobe-mcp-server uninstall aftereffects|premiere|photoshop|illustrator  Remove a plugin or panel.
   adobe-mcp-server update          Check for a new version and refresh the panel files.
