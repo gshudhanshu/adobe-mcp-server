@@ -26,7 +26,7 @@ after(() => {
   relay?.stop();
   owner?.stop();
   rmSync(home, { recursive: true, force: true });
-  rmSync(join("test", ".tmp"), { recursive: true, force: true });
+  rmSync(join("test", ".tmp", `hub-${process.pid}.mjs`), { force: true }); // other tests use this folder too
 });
 
 function connectPlugin(cfg, extra = "") {
