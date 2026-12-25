@@ -2,19 +2,23 @@
 // things that break MCP clients. Needs `npm run build` first.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
 const DIST = "dist/index.js";
 
 test("tool schemas are client-safe", { skip: !existsSync(DIST) && "run npm run build first" }, async () => {
+  // Not the real folder: starting the server rewrites the panel files After Effects uses.
+  const home = mkdtempSync(join(tmpdir(), "adobe-mcp-schema-"));
   const client = new Client({ name: "schema-test", version: "0" });
   await client.connect(
     new StdioClientTransport({
       command: process.execPath,
       args: [DIST],
-      env: { ...process.env, ADOBE_MCP_NO_UPDATE_CHECK: "1" },
+      env: { ...process.env, ADOBE_MCP_HOME: home, ADOBE_MCP_NO_UPDATE_CHECK: "1" },
     }),
   );
   try {
