@@ -1,6 +1,6 @@
 {
   "name": "adobe-mcp-server",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "description": "MCP server for Adobe After Effects, Premiere Pro, Photoshop and Illustrator: AI agents build, edit and preview their work, with every change read back.",
   "type": "module",
   "bin": {
