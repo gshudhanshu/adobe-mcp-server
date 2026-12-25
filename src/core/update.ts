@@ -15,8 +15,22 @@ export interface UpdateInfo {
   howTo: string;
 }
 
-export const HOW_TO_UPDATE =
-  "Restart your AI app (with `adobe-mcp-server@latest` in its config, npx fetches the new version on start), then in After Effects click \"Reload panel\" in the Adobe MCP panel. To refresh every app's plugin at once, run `npx -y adobe-mcp-server@latest install` (as administrator for the docked After Effects panel).";
+/** How to update depends on how this server was started: only npx fetches a new version by itself. */
+export function howToUpdate(script = process.argv[1] ?? ""): string {
+  let file = script;
+  try { file = fs.realpathSync(script); } catch { /* keep as given */ }
+  const after = "then in After Effects click \"Reload panel\" in the Adobe MCP panel. To refresh every app's plugin at once, run `npx -y adobe-mcp-server@latest install` (as administrator for the docked After Effects panel).";
+  const m = /^(.*)[\\/]node_modules[\\/]adobe-mcp-server[\\/]/.exec(file);
+  if (m && /[\\/]_npx[\\/]/.test(file)) {
+    return `Restart your AI app (with \`adobe-mcp-server@latest\` in its config, npx fetches the new version on start), ${after}`;
+  }
+  if (m) {
+    const root = m[1]!;
+    const local = fs.existsSync(path.join(root, "package.json"));
+    return `Your AI app runs a fixed copy in ${root}, so restarting alone does not update it. Run \`npm install ${local ? `--prefix "${root}"` : "-g"} adobe-mcp-server@latest\`, restart your AI app, ${after}`;
+  }
+  return `Your AI app runs a source checkout (${file}). Pull the new version, run \`npm install\` and \`npm run build\`, restart your AI app, ${after}`;
+}
 
 /** a > b for dotted numeric versions ("0.10.0" > "0.9.3"). */
 export function isNewer(a: string, b: string): boolean {
@@ -66,7 +80,7 @@ export async function checkForUpdate(current: string, force = false): Promise<Up
     latest,
     available: !!latest && current !== "dev" && isNewer(latest, current),
     checkedAt,
-    howTo: HOW_TO_UPDATE,
+    howTo: howToUpdate(),
   };
   try {
     fs.mkdirSync(bridgeRoot(), { recursive: true });

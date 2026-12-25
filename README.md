@@ -245,7 +245,7 @@ Round trip: OK in 97 ms via panel (AE 27.0.1x10, project "MyProject.aep")
 ## Updating
 
 - **Server:** restart your AI app. With `adobe-mcp-server@latest` in its config, `npx` fetches the new version from npm when it starts. If you installed it globally, run `npm install -g adobe-mcp-server` again.
-- **Panel:** click **Check for updates** in the Adobe MCP panel, then **Reload panel**. Reload loads the newest panel code without restarting After Effects.
+- **Panel:** click **Check for updates** in the Adobe MCP panel. It asks npm and tells you how to update your install; afterwards click **Reload panel**. Reload loads the newest panel code without restarting After Effects.
 - **Docked panel in Program Files / Applications:** run `npx -y adobe-mcp-server@latest update` as administrator. It checks the version and refreshes every installed panel file.
 - **Premiere and Photoshop plugins:** click **Update plugin** in the Adobe MCP panel (it appears when your server has a newer plugin), or ask your AI to run `pr_update_plugin` or `ps_update_plugin`. Then restart that app. The plugin installs its own files, so this works even when your AI app runs in a sandbox. **Check for updates** in the panel asks npm for a newer server.
 - **Automatic notice:** `ae_status` tells your AI when a new version is out. The check runs at most twice a day, and `ADOBE_MCP_NO_UPDATE_CHECK=1` turns it off.

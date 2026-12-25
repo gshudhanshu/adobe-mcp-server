@@ -71,20 +71,55 @@
         }
         return false;
     }
-    function showUpdate(verbose) {
-        var u = readUpdate(), msg = "v" + VERSION;
-        if (u && u.available && u.latest) msg = "v" + VERSION + "  \u2192  v" + u.latest + " available. Restart your AI app, then Reload panel.";
-        else if (u && u.current && newer(u.current, VERSION)) msg = "v" + VERSION + ": the server has v" + u.current + ". Click Reload panel.";
-        else if (verbose) msg = "v" + VERSION + ": up to date" + (u && u.checkedAt ? " (checked " + String(u.checkedAt).substr(0, 10) + ")" : "") + ".";
+    // The version of the panel file "Reload panel" would load.
+    function copyVersion() {
+        try {
+            if (!userCopy.exists) return null;
+            userCopy.encoding = "UTF-8"; userCopy.open("r"); var t = userCopy.read(4000); userCopy.close();
+            var m = /VERSION = "(\d[^"]*)"/.exec(t);
+            return m ? m[1] : null;
+        } catch (e) { return null; }
+    }
+    // Ask npm directly: update.json only holds the answer the server got at its last check.
+    // The reply is matched as text, never evaluated.
+    function askNpm() {
+        try {
+            var out = system.callSystem((isWin ? "curl.exe" : "/usr/bin/curl") + " -s -m 8 https://registry.npmjs.org/-/package/adobe-mcp-server/dist-tags");
+            var m = /"latest"\s*:\s*"(\d+\.\d+\.\d+[^"]*)"/.exec(String(out));
+            return m ? m[1] : null;
+        } catch (e) { return null; }
+    }
+    // update-message:start (tested in test/update.test.mjs)
+    function updateMessage(mine, copy, server, latest, checked) {
+        if (latest && (newer(latest, mine) || (server && newer(latest, server)))) {
+            if (copy && !newer(latest, copy) && newer(copy, mine)) return "v" + mine + ": v" + copy + " is ready. Click Reload panel.";
+            if (!newer(latest, mine)) return "v" + mine + ": the server is still v" + server + ". Click Check for updates to see how to update it.";
+            return "v" + mine + "  \u2192  v" + latest + " available. Click Check for updates to see how to get it.";
+        }
+        if (copy && newer(copy, mine)) return "v" + mine + ": v" + copy + " is ready. Click Reload panel.";
+        if (checked === "failed") return "v" + mine + ": could not reach npm to check for updates.";
+        if (checked) return "v" + mine + ": up to date (checked just now).";
+        return "v" + mine;
+    }
+    // update-message:end
+    function showUpdate(latest, checked) {
+        var u = readUpdate(), server = u && /^\d/.test(u.current || "") ? u.current : null;
+        if (u && u.latest && (!latest || newer(u.latest, latest))) latest = u.latest;
+        var msg = updateMessage(VERSION, copyVersion(), server, latest, checked);
         updateText.text = msg;
         // Long messages need more than one line.
         updateText.preferredSize = [-1, msg.length > 45 ? 45 : 16];
         fit();
-        return u;
+        return { latest: latest, server: server, howTo: u && u.howTo, ready: /Click Reload panel/.test(msg) };
     }
     checkBtn.onClick = function () {
-        var u = showUpdate(true);
-        if (u && u.available) alert("Adobe MCP v" + u.latest + " is available (you have v" + VERSION + ").\n\n" + u.howTo);
+        updateText.text = "Checking...";
+        try { w.update(); } catch (e) {}
+        var npm = askNpm();
+        var r = showUpdate(npm, npm ? "ok" : "failed");
+        if (r.ready || !r.latest) return;
+        if (newer(r.latest, VERSION) || (r.server && newer(r.latest, r.server)))
+            alert("Adobe MCP v" + r.latest + " is available (panel v" + VERSION + (r.server ? ", server v" + r.server : "") + ").\n\n" + (r.howTo || "Restart your AI app, then click Reload panel."));
     };
     reloadBtn.onClick = function () {
         if (!userCopy.exists) { alert("No panel file at " + userCopy.fsName + ".\nStart your AI app once so the MCP server writes it."); return; }
@@ -193,7 +228,7 @@
 
     status.text = toggle.value ? listenText() : "Paused";
     if (!toggle.value) setDot([0.6, 0.6, 0.6]);
-    showUpdate(false);
+    showUpdate(null, "");
     if (toggle.value) heartbeat();
     try { app.cancelTask($.global.__adobeMcpTask); } catch (e) {}
     $.global.__adobeMcpTask = app.scheduleTask("$.global.__adobeMcpTick()", 150, true);
