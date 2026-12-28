@@ -421,10 +421,12 @@ var AIMCP_OPS = (function () {
 
     // ------------------------------------------------------------------ pages and layers
     O.pages = function (a) {
-        var d = doc(a.doc), rc = A.receipt(), p, i, n = d.pages.length, m, made = [], s;
+        var d = doc(a.doc), rc = A.receipt(), p, i, n = d.pages.length, m, made = [], s, at;
         if (a.op === "add") {
             for (i = 0; i < (a.count || 1); i++) {
-                p = a.at === undefined ? d.pages.add(LocationOptions.AT_END) : (a.at > d.pages.length ? d.pages.add(LocationOptions.AT_END) : d.pages.add(LocationOptions.BEFORE, d.pages[a.at - 1 + i]));
+                at = a.at === undefined ? d.pages.length : Math.min(a.at - 1 + i, d.pages.length); // BEFORE misses the place in a two-page spread
+                if (at) d.pages.add(LocationOptions.AFTER, d.pages[at - 1]); else d.pages.add(LocationOptions.AT_BEGINNING);
+                p = d.pages[at];
                 if (a.parent) p.appliedMaster = a.parent === "None" ? NothingEnum.NOTHING : page(d, a.parent).parent;
                 made.push(pageRef(p));
             }
@@ -454,6 +456,29 @@ var AIMCP_OPS = (function () {
                     if (a.sectionPrefix !== undefined) { s.sectionPrefix = a.sectionPrefix; s.includeSectionPrefix = !!a.sectionPrefix; }
                 });
                 rc.page = pageInfo(p);
+            } else if (a.op === "guides") {
+                function guide(vertical, at) { p.guides.add(workLayer(d), { orientation: vertical ? HorizontalOrVertical.VERTICAL : HorizontalOrVertical.HORIZONTAL, location: at }); }
+                var want, g = a.guides || {}, b = p.bounds, mp = p.marginPreferences, in_ = g.within === "margins", lines = [[], []], k, from, size, cnt, gap;
+                // On a left-hand page of a spread "left" is the outer margin.
+                var left = p.side === PageSideOptions.LEFT_HAND ? mp.right : mp.left, right = p.side === PageSideOptions.LEFT_HAND ? mp.left : mp.right;
+                for (k = 0; k < 2; k++) { // 0: vertical guides (columns), 1: horizontal (rows)
+                    want = (k ? g.horizontal : g.vertical) || []; for (i = 0; i < want.length; i++) lines[k].push(pt(want[i]));
+                    cnt = k ? g.rows : g.columns; gap = g.gutter === undefined ? 12 : pt(g.gutter);
+                    if (cnt) {
+                        size = k ? b[2] - b[0] : b[3] - b[1]; from = 0;
+                        if (in_) { from = k ? mp.top : left; size -= k ? mp.top + mp.bottom : left + right; }
+                        size = (size - gap * (cnt - 1)) / cnt; if (size <= 0) fail("The gutter leaves no room for " + cnt + (k ? " rows." : " columns."));
+                        for (i = 0; i < cnt; i++) { if (i || in_) lines[k].push(from + i * (size + gap)); if (i < cnt - 1 || in_) lines[k].push(from + i * (size + gap) + size); }
+                    }
+                }
+                if (!g.clear && !lines[0].length && !lines[1].length) fail("Pass guides: vertical, horizontal, columns, rows or clear.");
+                if (g.clear) for (i = p.guides.length - 1; i >= 0; i--) { if (p.guides[i].locked) p.guides[i].locked = false; p.guides[i].remove(); }
+                n = p.guides.length;
+                for (k = 0; k < 2; k++) { lines[k].sort(function (x, y) { return x - y; }); for (i = 0; i < lines[k].length; i++) if (!i || lines[k][i] - lines[k][i - 1] > 0.01) guide(!k, lines[k][i]); }
+                made = { vertical: [], horizontal: [] };
+                for (i = 0; i < p.guides.length; i++) made[p.guides[i].orientation === HorizontalOrVertical.VERTICAL ? "vertical" : "horizontal"].push(R(p.guides[i].location));
+                rc.applied.push("guides"); rc.guides = made; n = 0; for (k = 0; k < 2; k++) for (i = 0; i < lines[k].length; i++) if (!i || lines[k][i] - lines[k][i - 1] > 0.01) n++;
+                if (g.clear) A.check(rc, "guides", n, p.guides.length);
             } else if (a.op === "override") { // parent items become editable on this page
                 m = p.appliedMaster; if (!m) fail("This page has no parent."); made = m.allPageItems; s = [];
                 for (i = 0; i < made.length; i++) if (made[i].parent instanceof MasterSpread || made[i].parent instanceof Page) { try { s.push(itemInfo(made[i].override(p))); } catch (e) { rc.failed.push({ what: "item " + made[i].id, error: e.message }); } }
@@ -806,17 +831,108 @@ var AIMCP_OPS = (function () {
         o.ok = !low.length && !o.results.length && !o.problems.oversetText && !o.problems.fonts && !o.problems.links;
         return o;
     };
+    function topicList(ts) { var o = [], i, j, t, e, pg; for (i = 0; i < ts.length; i++) { t = ts[i]; e = { topic: t.name }; pg = []; for (j = 0; j < t.pageReferences.length; j++) try { pg.push(pageRef(t.pageReferences[j].sourceText.parentTextFrames[0].parentPage)); } catch (x) { pg.push(null); } if (pg.length) e.pages = pg; if (t.topics.length) e.sub = topicList(t.topics); o.push(e); } return o; }
+    /** Index: "Fruit/Apples" is Apples under Fruit. */
+    O.index = function (a) {
+        var d = doc(a.doc), rc = A.receipt(), ix = d.indexes.length ? d.indexes[0] : null, i, j, t, ts, path, ps, st, p, m, q;
+        if (a.op === "list") return { topics: ix ? topicList(ix.topics) : [] };
+        if (a.op === "add") {
+            if (!ix) ix = d.indexes.add();
+            for (i = 0; i < a.entries.length; i++) A.attempt(rc, a.entries[i].topic || a.entries[i].find, function () {
+                var e = a.entries[i], where = [], n = 0, s;
+                path = String(e.topic || e.find).split("/"); t = ix;
+                app.findTextPreferences = NothingEnum.NOTHING; app.changeTextPreferences = NothingEnum.NOTHING;
+                var keepOpt = [app.findChangeTextOptions.caseSensitive, app.findChangeTextOptions.wholeWord];
+                try {
+                    app.findChangeTextOptions.caseSensitive = !!e.caseSensitive; app.findChangeTextOptions.wholeWord = e.wholeWord !== false;
+                    app.findTextPreferences.findWhat = e.find || path[path.length - 1];
+                    where = (e.item === undefined ? d : story(d, e.item)).findText();
+                } finally { app.findTextPreferences = NothingEnum.NOTHING; app.findChangeTextOptions.caseSensitive = keepOpt[0]; app.findChangeTextOptions.wholeWord = keepOpt[1]; }
+                if (!where.length) fail("\"" + (e.find || path[path.length - 1]) + "\" is not in the text.");
+                for (j = 0; j < path.length; j++) { s = t.topics.itemByName(path[j]); t = s.isValid ? s : t.topics.add(path[j]); }
+                for (j = where.length - 1; j >= 0; j--) {
+                    s = where[j].parentTextFrames; if (!s.length || !s[0].parentPage || isParent(s[0].parentPage)) continue; // overset or on a parent page
+                    t.pageReferences.add(where[j].insertionPoints[0], PageReferenceType.CURRENT_PAGE); n++;
+                }
+                if (!n) fail("It is only in text that doesn't fit or on a parent page.");
+            });
+        } else if (a.op === "remove") {
+            path = a.topic.split("/"); t = ix; if (!ix) fail("There is no index.");
+            for (j = 0; j < path.length; j++) { t = t.topics.itemByName(path[j]); if (!t.isValid) fail("No topic \"" + a.topic + "\"."); }
+            t.remove(); rc.applied.push("remove");
+        } else if (a.op === "generate") {
+            if (!ix || !ix.topics.length) fail("The index is empty.", "Add topics first.");
+            var o = d.indexGenerationOptions; o.title = a.title || "Index"; o.replaceExistingIndex = a.replace !== false; if (a.titleStyle) o.titleStyle = style(d, "paragraph", a.titleStyle);
+            o.includeBookDocuments = false;
+            p = page(d, a.page); q = p.bounds; m = p.marginPreferences; app.activeDocument = d; if (app.layoutWindows.length) app.layoutWindows[0].activePage = p;
+            st = ix.generate(p, [q[1] + m.left, q[0] + m.top], workLayer(d)); st = st && st.length ? st[0] : st;
+            if (!st || !st.isValid) fail("InDesign made no index.");
+            rc.applied.push("generate"); rc.text = String(st.contents).substr(0, 1500); if (st.textContainers.length) rc.item = itemInfo(st.textContainers[0]);
+        }
+        rc.topics = topicList(d.indexes[0].topics);
+        return rc;
+    };
+
+    function book(ref) {
+        var i, n = [], hit = null;
+        for (i = 0; i < app.books.length; i++) { n.push(app.books[i].name); if (ref === undefined ? app.books.length === 1 : app.books[i].name === ref || File(ref).fsName === app.books[i].fullName.fsName) hit = app.books[i]; }
+        if (hit) return hit;
+        if (ref !== undefined && File(ref).exists && /\.indb$/i.test(ref)) return app.open(File(ref));
+        fail(ref === undefined ? (n.length ? "Several books are open: pass book." : "No book is open.") : "No open book or file \"" + ref + "\".", n.length ? "Open: " + n.join(", ") : "Use op create, or pass the path of an .indb file.");
+    }
+    function bookInfo(b) { var o = { book: b.name, path: b.fullName.fsName, documents: [] }, i, c, src = null; try { src = b.styleSourceDocument.name; } catch (e) {} for (i = 0; i < b.bookContents.length; i++) { c = b.bookContents[i]; o.documents.push({ name: c.name, path: c.fullName.fsName, pages: c.documentPageRange, status: String(c.status).toLowerCase(), styleSource: src === c.name }); } return o; }
+    function part(b, name) { var i; for (i = 0; i < b.bookContents.length; i++) if (b.bookContents[i].name === name || b.bookContents[i].fullName.fsName === File(name).fsName) return b.bookContents[i]; fail("\"" + name + "\" is not in the book."); }
+    O.book = function (a) {
+        var rc = A.receipt(), b, i, n, f, c, P = app.pdfExportPreferences, preset, out;
+        if (a.op === "list") { out = []; for (i = 0; i < app.books.length; i++) out.push(bookInfo(app.books[i])); return { books: out }; }
+        if (a.op === "create") { f = File(a.path); if (f.exists) fail(a.path + " exists.", "Choose a new name."); b = app.books.add(f); }
+        else b = book(a.book);
+        if (a.op === "close") { b.save(); b.close(SaveOptions.NO); rc.applied.push("close"); return rc; }
+        if (a.documents && (a.op === "create" || a.op === "add")) for (i = 0; i < a.documents.length; i++) A.attempt(rc, a.documents[i], function () { f = File(a.documents[i]); if (!f.exists) fail("File not found."); b.bookContents.add(f); });
+        if (a.op === "remove") for (i = 0; i < a.documents.length; i++) A.attempt(rc, a.documents[i], function () { part(b, a.documents[i]).remove(); });
+        if (a.op === "move") { n = part(b, a.documents[0]); if (!a.at || a.at > b.bookContents.length) fail("Pass at: 1 to " + b.bookContents.length + "."); c = -1; for (i = 0; i < b.bookContents.length; i++) if (b.bookContents[i].id === n.id) c = i + 1; if (c !== a.at) n.move(a.at > c ? LocationOptions.AFTER : LocationOptions.BEFORE, b.bookContents[a.at - 1]); }
+        if (a.op === "synchronize") { if (a.styleSource) b.styleSourceDocument = part(b, a.styleSource); b.synchronize(); }
+        if (a.op === "export") {
+            if (!b.bookContents.length) fail("The book is empty.");
+            if (a.preset) { preset = app.pdfExportPresets.itemByName(a.preset); if (!preset.isValid) fail("No PDF preset \"" + a.preset + "\".", "Presets: " + app.pdfExportPresets.everyItem().name.join(", ")); }
+            keeping(P, ["pageRange", "viewPDF"], function () { P.pageRange = PageRange.ALL_PAGES; P.viewPDF = false; if (preset) b.exportFile(ExportFormat.PDF_TYPE, File(a.path), false, preset); else b.exportFile(ExportFormat.PDF_TYPE, File(a.path), false); });
+        }
+        if (a.op !== "export") { b.repaginate(); b.updateAllNumbers(); b.save(); }
+        if (a.op !== "create" || !a.documents) rc.applied.push(a.op);
+        out = bookInfo(b); for (i in out) rc[i] = out[i];
+        return rc;
+    };
+    /** The text of a cross-reference; its page number is a marker character, so look the page up. */
+    function refText(src) {
+        var i, h, pg = "?";
+        for (i = 0; i < src.parent.hyperlinks.length; i++) { h = src.parent.hyperlinks[i]; if (h.isValid && h.source && h.source.id === src.id) { try { pg = h.destination.destinationText.parentTextFrames[0].parentPage.name; } catch (e) {} break; } }
+        return String(src.sourceText.contents).replace(/\u0018/g, pg);
+    }
     O.references = function (a) {
         var d = doc(a.doc), rc = A.receipt(), ps, src, dst, h, s, i, e, st, out = [], p, n, keep = {};
         if (a.op === "list") {
             for (i = 0; i < d.hyperlinks.length; i++) { h = d.hyperlinks[i]; e = { name: h.name }; try { dst = h.destination; if (dst instanceof HyperlinkURLDestination) e.url = dst.destinationURL; else if (dst instanceof HyperlinkPageDestination) e.page = pageRef(dst.destinationPage); } catch (x) {} out.push(e); }
-            return { hyperlinks: out, bookmarks: d.bookmarks.everyItem().name, tocStyles: d.tocStyles.everyItem().name };
+            for (i = 0, p = []; i < d.crossReferenceSources.length; i++) { s = d.crossReferenceSources[i]; try { p.push({ text: refText(s).substr(0, 100), format: s.appliedFormat.name, page: pageRef(s.sourceText.parentTextFrames[0].parentPage) }); } catch (x) {} }
+            return { hyperlinks: out, crossReferences: p, formats: d.crossReferenceFormats.everyItem().name, bookmarks: d.bookmarks.everyItem().name, tocStyles: d.tocStyles.everyItem().name };
         }
         if (a.op === "link") {
             dst = a.url ? d.hyperlinkURLDestinations.add(a.url) : d.hyperlinkPageDestinations.add(page(d, a.toPage));
             if (a.find !== undefined) { ps = parts(story(d, a.item), a); for (i = 0; i < ps.length; i++) { src = d.hyperlinkTextSources.add(ps[i]); h = d.hyperlinks.add(src, dst, { visible: false }); } rc.places = ps.length; }
             else { src = d.hyperlinkPageItemSources.add(item(d, a.item)); h = d.hyperlinks.add(src, dst, { visible: false }); }
             rc.applied.push("link"); rc.link = h.name;
+        } else if (a.op === "crossRef") {
+            // The text at `find` (or the end of the item) becomes a live reference to a paragraph elsewhere.
+            e = String(a.format || "Paragraph Text & Page Number"); st = d.crossReferenceFormats.itemByName(e); if (!st.isValid) fail("No format \"" + e + "\".", "Formats: " + d.crossReferenceFormats.everyItem().name.join(", "));
+            ps = parts(story(d, a.toItem), { find: a.toText, all: false }); n = ps[0].paragraphs[0];
+            dst = null; for (i = 0; i < d.paragraphDestinations.length; i++) { h = d.paragraphDestinations[i].destinationText; if (h && h.isValid && h.parentStory.id === n.parentStory.id && h.index === n.insertionPoints[0].index) dst = d.paragraphDestinations[i]; }
+            if (!dst) dst = d.paragraphDestinations.add(n.insertionPoints[0]);
+            s = story(d, a.item); p = s.insertionPoints[-1];
+            if (a.find !== undefined) { ps = parts(s, { find: a.find, all: false })[0]; p = ps.insertionPoints[0].index; ps.remove(); p = s.insertionPoints[p]; }
+            src = d.crossReferenceSources.add(p, st); h = d.hyperlinks.add(src, dst, { visible: false }); src.update();
+            rc.applied.push("crossRef"); rc.text = refText(src); if (!rc.text) fail("The cross-reference is empty.");
+        } else if (a.op === "updateCrossRefs") {
+            for (i = 0; i < d.crossReferenceSources.length; i++) A.attempt(rc, "reference " + (i + 1), function () { d.crossReferenceSources[i].update(); out.push(refText(d.crossReferenceSources[i])); });
+            rc.crossReferences = out; if (!out.length) rc.note = "There are no cross-references.";
         } else if (a.op === "bookmark") { dst = a.item !== undefined ? d.hyperlinkTextDestinations.add(story(d, a.item).insertionPoints[0]) : d.hyperlinkPageDestinations.add(page(d, a.toPage)); d.bookmarks.add(dst, { name: a.name }); rc.applied.push("bookmark"); }
         else if (a.op === "toc") {
             s = d.tocStyles.itemByName("MCP " + (a.title || "Contents"));

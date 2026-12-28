@@ -33,7 +33,7 @@ const INSTRUCTIONS = `Controls Adobe After Effects (ae_* tools), Premiere Pro (p
 - Illustrator: start with ai_status, then ai_document_info / ai_list_items for item uuids. Coordinates are points from the active artboard's top-left, y down. Each ai_* change is one undo step (ai_history). Use ai_preview to look at the result.
 - Photoshop: start with ps_status, then ps_document_info for layer ids. Each change is one history step (ps_history undoes it). Use ps_preview to look at the result.
 - InDesign: start with id_status, then id_document_info / id_list_items for item ids. Points from the page's top left, or "10 mm"; pages count from 1. Look with id_preview, and fix overset text before exporting.
-- Audition: start with au_status. au_new_session builds a session in one call; au_mix changes levels, EQ and effects into a new session file; au_process runs one file through effects; au_mixdown exports.
+- Audition: start with au_status. au_new_session builds a session in one call; au_mix changes levels, EQ and effects into a new session file; au_duck lowers music under speech; au_process runs files through effects or to a loudness target; au_mixdown exports.
 - Media Encoder: start with me_status, then me_presets for a preset name. me_add_job queues a render, me_wait checks the finished file on disk. The queue is shared with the user: ask before stopping or clearing it.
 - Premiere: start with pr_status, then pr_list_sequences. Pass sequence ids explicitly; results that fell back to the open sequence say usedActiveSequence. Use pr_preview_frame to look at the edit.
 - Start with ae_status, then ae_project_overview / ae_comp_info to learn the project. Use ids from those results.

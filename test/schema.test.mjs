@@ -47,7 +47,7 @@ test("tool schemas are client-safe", { skip: !existsSync(DIST) && "run npm run b
     const { id, au, ...always } = bytes;
     const total = Object.values(always).reduce((a, b) => a + b, 0);
     assert.ok(total < 125_000, `the default tool list is ${total} bytes`);
-    assert.ok(id < 25_000 && au < 20_000, `InDesign ${id}, Audition ${au} bytes`);
+    assert.ok(id < 30_000 && au < 24_000, `InDesign ${id}, Audition ${au} bytes`);
   } finally {
     await client.close();
   }

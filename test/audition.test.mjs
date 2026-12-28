@@ -48,6 +48,15 @@ test("mistakes are refused, not guessed", () => {
   assert.throws(() => s.track("B"));
 });
 
+test("a clip's source is the part it plays, wherever the session moved", () => {
+  const s = make(), t = s.addTrack({ name: "Voice" });
+  s.addClip(t, { file: src.path, start: 2, in: 1, out: 4 }, src);
+  const [c, ...more] = s.sources(t, "C:/elsewhere");
+  assert.equal(more.length, 0);
+  assert.equal(c.file.replace(/\\/g, "/"), src.path);
+  assert.deepEqual([c.start, c.from, c.seconds], [2, 1, 3]);
+});
+
 test("effects that crash Audition are not offered", () => {
   const names = m.EFFECTS.map((e) => e.name);
   for (const n of ["Dry/Wet Mixer", "Enhance Audio"]) assert.ok(!names.includes(n), n);

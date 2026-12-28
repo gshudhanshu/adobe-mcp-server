@@ -71,8 +71,8 @@ The audio requests (pauses, beats, music levels) need [ffmpeg](https://ffmpeg.or
 | **Premiere Pro** | 25.6+ | Sequences, trims, effects, transitions, titles, transcripts, jump cuts, audio sync, export | [Full list](COVERAGE-premiere.md) |
 | **Photoshop** | 24.2+ | Layers, text, masks, filters, Remove Background, layer styles, color modes, Actions | [Full list](COVERAGE-photoshop.md) |
 | **Illustrator** | 2025 | Shapes, curves, text on paths, Pathfinder, gradients, artboards, PNG, JPG and SVG export | [Full list](COVERAGE-illustrator.md) |
-| **InDesign** | 2027 | Pages, text, styles, tables, images, GREP, contents, data merge, preflight, packaging, PDF and EPUB | [Full list](COVERAGE-indesign.md) |
-| **Audition** | 2027, Windows | Build and mix sessions, EQ, effects, rack presets, automation, markers, loudness, export | [Full list](COVERAGE-audition.md) |
+| **InDesign** | 2027 | Pages, text, styles, tables, images, GREP, contents, index, books, data merge, preflight, packaging, PDF and EPUB | [Full list](COVERAGE-indesign.md) |
+| **Audition** | 2027, Windows | Build and mix sessions, EQ, effects, rack presets, automation, lowering music under speech, loudness targets, many files at once, export | [Full list](COVERAGE-audition.md) |
 | **Media Encoder** | 27.0+ | Queue files, sequences and comps, presets, progress, watch folders. *New: not tested in the app yet* | [Full list](COVERAGE-mediaencoder.md) |
 
 Each list shows what works, what works partly, and what Adobe doesn't allow.
@@ -197,7 +197,7 @@ Run `npx -y adobe-mcp-server@latest` as a **stdio** server. To skip downloading 
 
 ## Tools
 
-164 tools: After Effects 24, Premiere Pro 39, Photoshop 21, Illustrator 23, InDesign 28, Audition 19, Media Encoder 10. **What works and what Adobe doesn't allow:** [After Effects](COVERAGE.md), [Premiere Pro](COVERAGE-premiere.md), [Photoshop](COVERAGE-photoshop.md), [Illustrator](COVERAGE-illustrator.md), [InDesign](COVERAGE-indesign.md), [Audition](COVERAGE-audition.md), [Media Encoder](COVERAGE-mediaencoder.md).
+168 tools: After Effects 24, Premiere Pro 39, Photoshop 21, Illustrator 23, InDesign 30, Audition 21, Media Encoder 10. **What works and what Adobe doesn't allow:** [After Effects](COVERAGE.md), [Premiere Pro](COVERAGE-premiere.md), [Photoshop](COVERAGE-photoshop.md), [Illustrator](COVERAGE-illustrator.md), [InDesign](COVERAGE-indesign.md), [Audition](COVERAGE-audition.md), [Media Encoder](COVERAGE-mediaencoder.md).
 
 <details>
 <summary><b>After Effects</b>: all 24 tools</summary>
@@ -332,21 +332,22 @@ Clips are addressed as `{ "track": "V1", "start": 4 }` (or `index`), with an opt
 </details>
 
 <details>
-<summary><b>InDesign</b>: all 28 tools</summary>
+<summary><b>InDesign</b>: all 30 tools</summary>
 
 | Tool | What it does |
 |---|---|
 | `id_status` / `id_launch` / `id_dialogs` | Connection, version, open documents; start InDesign; see or close a dialog |
 | `id_document_info` | Pages, margins, parents, layers, and problems: text that doesn't fit, missing fonts and links |
 | `id_new_document` / `id_open` / `id_save` / `id_close` | Documents, in points or mm; .indd, .indt and .idml |
-| `id_pages` / `id_layers` | Add, move, remove pages; parent pages, margins, numbering; layers |
+| `id_pages` / `id_layers` | Add, move, remove pages; parent pages, margins, guides, numbering; layers |
 | `id_list_items` | Items with id, position, text, image resolution |
 | `id_add_item` | Text, image, shape, line, or a text document that adds pages until it fits |
 | `id_set_items` / `id_item_op` | Position and style; duplicate, group, align, stack, link text frames |
 | `id_text` / `id_find_change` | Read, write and format text; page numbers, footnotes; find and change with GREP |
 | `id_styles` / `id_colors` | Paragraph, character, object, table and cell styles; swatches, spot colors, gradients |
 | `id_table` | Create, fill, format, add rows, merge cells |
-| `id_references` | Table of contents, hyperlinks, bookmarks |
+| `id_references` | Table of contents, cross-references, hyperlinks, bookmarks |
+| `id_index` / `id_book` | Index; several documents as one book with running page numbers and one PDF |
 | `id_data_merge` | One page per row of a CSV file |
 | `id_links` / `id_preflight` / `id_package` | Placed files; check before printing; collect everything for the printer |
 | `id_export` / `id_preview` | PDF, PNG, JPG, EPUB, HTML; see a page as an image |
@@ -356,7 +357,7 @@ Clips are addressed as `{ "track": "V1", "start": 4 }` (or `index`), with an opt
 </details>
 
 <details>
-<summary><b>Audition</b>: all 19 tools (Windows)</summary>
+<summary><b>Audition</b>: all 21 tools (Windows)</summary>
 
 | Tool | What it does |
 |---|---|
@@ -365,9 +366,10 @@ Clips are addressed as `{ "track": "V1", "start": 4 }` (or `index`), with an opt
 | `au_open` / `au_save` / `au_close` | Audio files and sessions; convert format, sample rate, bit depth |
 | `au_new_session` | Build a whole session in one call: tracks, buses, clips, levels, EQ, effects, sends, fades, automation |
 | `au_mix` | Change levels, EQ, effects and automation of a session, saved as a new file |
-| `au_effects` / `au_process` | List effects, settings and presets; run a file through a chain of them |
+| `au_effects` / `au_process` | List effects, settings and presets; run one or many files through a chain of them, to a loudness target such as -16 LUFS |
+| `au_duck` / `au_trim_silence` | Lower music under speech; shorten long pauses |
 | `au_mixdown` | Export a session, with its loudness |
-| `au_tracks` / `au_clips` / `au_markers` | Edit the open session; add markers |
+| `au_tracks` / `au_clips` / `au_markers` | Edit the open session; add and remove markers |
 | `au_command` | Any of Audition's menu commands and favorites, on a time range |
 | `au_transport` / `au_analyze` | Play, stop, record; loudness, true peak, silence |
 | `au_run_jsx` | Escape hatch: Audition ExtendScript |

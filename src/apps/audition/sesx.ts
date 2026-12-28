@@ -1,6 +1,7 @@
 // Audition session files (.sesx) are XML and hold what Audition's scripting can't reach:
 // volume, pan, EQ, fades, routing and effect racks. This reads, builds and changes them.
 // Everything was checked by letting Audition 27.0.1 open and save the result.
+import { resolve } from "node:path";
 import { cdata, el, findAll, isElement, kid, kids, parseXml, setText, textOf, writeXml, type XmlElement, type XmlNode } from "../../core/xml.js";
 import { EFFECTS, type EffectDef } from "./effects.js";
 import { dbToFader, faderToDb, fromUnit, toUnit } from "./units.js";
@@ -261,6 +262,17 @@ export class Session {
     this.root.attrs.duration = String(Math.max(Number(this.root.attrs.duration), s + b - a));
     this.set(clip, { ...c, name: undefined });
     return clip;
+  }
+
+  /** Which part of which file every clip of a track plays; `folder` is where the session is. */
+  sources(t: XmlElement, folder: string): { file: string; start: number; from: number; seconds: number }[] {
+    const files = new Map(findAll(this.sesx, "file").map((f) => [f.attrs.id, f.attrs]));
+    return this.clipsOf(t).map((c) => {
+      const f = files.get(c.attrs.fileID);
+      if (!f) throw new Error(`The clip "${c.attrs.name}" has no file.`);
+      const n = (k: string) => Number(c.attrs[k]) / this.sampleRate;
+      return { file: f.absolutePath || resolve(folder, f.relativePath), start: n("startPoint"), from: n("sourceInPoint"), seconds: n("endPoint") - n("startPoint") };
+    });
   }
 
   /** The file moves to another folder: relative media paths would point elsewhere, the absolute ones stay. */

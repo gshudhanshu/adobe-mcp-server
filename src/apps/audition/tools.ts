@@ -3,7 +3,7 @@ import * as path from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { absPath, DESTRUCTIVE, READ, registerAppTools, WRITE } from "../../core/app-tools.js";
-import { findSilence, decodePcm } from "../../core/audio.js";
+import { decodePcm, duckKeyframes, findSilence, keptAfterCuts, normalizeRanges, requireFfmpeg } from "../../core/audio.js";
 import { handle, ok, receipt } from "../../core/respond.js";
 import { AU_WINDOWS, AuditionBridge, auditionHost } from "./bridge.js";
 import { EFFECTS } from "./effects.js";
@@ -29,6 +29,7 @@ const trackOnly = {
 };
 const fades = { fadeIn: z.number().min(0).optional(), fadeOut: z.number().min(0).optional() };
 const format = { sampleRate: z.number().int().min(6000).max(192000).optional(), bitDepth: z.union([z.literal(16), z.literal(24), z.literal(32)]).optional(), channels: z.union([z.literal(1), z.literal(2)]).optional() };
+const lufs = z.number().min(-50).max(-5).optional().describe("Set the loudness, e.g. -16 podcast, -14 streaming, -23 broadcast.");
 const timeout = z.number().int().min(10).max(3600).default(300);
 
 export function registerAuditionTools(server: McpServer, bridge = new AuditionBridge()) {
@@ -153,13 +154,98 @@ export function registerAuditionTools(server: McpServer, bridge = new AuditionBr
   }));
 
   server.registerTool("au_process", {
-    title: "Process a file with effects",
-    description: "Run an audio file through a chain of effects or a rack preset and save the result as a new file (.wav, .mp3, .flac ...). Reports loudness before and after (needs ffmpeg).",
-    inputSchema: { file: absPath, out: absPath, effects, volume: z.number().max(15).optional().describe("dB, after the effects."), ...format, timeoutSeconds: timeout },
+    title: "Process files: effects and loudness",
+    description: "Run audio through effects or a rack preset and/or to a loudness target, and save new files (.wav, .mp3, .flac ...). One file with out, or several with files and outDir (about 15 s each). Reports loudness before and after (needs ffmpeg).",
+    inputSchema: {
+      file: absPath.optional(), out: absPath.optional(), files: z.array(absPath).min(1).max(50).optional(), outDir: absPath.optional(), extension: z.enum([".wav", ".aif", ".flac", ".mp3", ".ogg", ".aac"]).optional().describe("With outDir; default .wav."),
+      effects: effects.optional(), volume: z.number().min(-60).max(40).optional().describe("dB, after the effects."), targetLufs: lufs, ceiling: z.number().min(-20).max(0).default(-1).describe("Highest true peak in dB; limits only if needed."), ...format, timeoutSeconds: timeout,
+    },
     annotations: WRITE,
-  }, handle(async ({ file, out, effects: fx, timeoutSeconds, ...o }) => {
-    if (fs.existsSync(out)) throw new Error(`${out} exists. Choose a new name.`);
-    return receipt(await work.process(file, out, fx, { ...o, timeoutMs: timeoutSeconds * 1000 }));
+  }, handle(async ({ file, out, files, outDir, extension, effects: fx, timeoutSeconds, ...o }) => {
+    if (!fx?.length && o.targetLufs === undefined && o.volume === undefined) throw new Error("Pass effects, targetLufs or volume.");
+    if (o.volume !== undefined && o.targetLufs !== undefined) throw new Error("Pass volume or targetLufs, not both.");
+    if (!!file === !!files || !!file !== !!out || !!files !== !!outDir) throw new Error("Pass file and out, or files and outDir.");
+    const opts = { ...o, timeoutMs: timeoutSeconds * 1000 };
+    if (file && out) {
+      if (fs.existsSync(out)) throw new Error(`${out} exists. Choose a new name.`);
+      return receipt(await work.process(file, out, fx ?? [], opts));
+    }
+    const jobs = files!.map((f) => ({ f, to: path.join(outDir!, path.basename(f, path.extname(f)) + (extension ?? ".wav")) }));
+    const taken = jobs.filter((j, i) => fs.existsSync(j.to) || jobs.some((k, n) => n < i && k.to.toLowerCase() === j.to.toLowerCase())).map((j) => j.to);
+    if (taken.length) throw new Error(`These would be overwritten: ${taken.join(", ")}. Choose another outDir.`);
+    fs.mkdirSync(outDir!, { recursive: true });
+    const rc = { applied: [] as string[], failed: [] as unknown[], mismatches: [] as unknown[], files: [] as unknown[] };
+    for (const { f, to } of jobs) {
+      try {
+        const r = await work.process(f, to, fx ?? [], opts);
+        rc.applied.push(path.basename(f)); rc.mismatches.push(...r.mismatches);
+        rc.files.push({ path: r.path, before: r.before, after: r.after });
+      } catch (e) {
+        rc.failed.push({ what: path.basename(f), error: (e as Error).message });
+        if (!(await auditionHost.find(true))?.running) { rc.failed.push({ what: "the rest", error: "Audition is not running any more." }); break; }
+      }
+    }
+    return receipt(rc);
+  }));
+
+  server.registerTool("au_trim_silence", {
+    title: "Shorten pauses",
+    description: "Cut long pauses from an audio file and save the result as a new file. Lists what was cut. Needs ffmpeg.",
+    inputSchema: {
+      file: absPath, out: absPath, minSilence: z.number().min(0.1).default(0.7).describe("Shorter pauses stay as they are."), keep: z.number().min(0).max(5).default(0.3).describe("Seconds of each pause to leave."),
+      silenceDb: z.number().optional().describe("Default automatic."), effects: effects.optional(), targetLufs: lufs, timeoutSeconds: timeout,
+    },
+    annotations: WRITE,
+  }, handle(async (a) => {
+    requireFfmpeg();
+    if (fs.existsSync(a.out)) throw new Error(`${a.out} exists. Choose a new name.`);
+    if (a.keep >= a.minSilence) throw new Error("keep must be shorter than minSilence.");
+    const src = await work.source(a.file), pcm = await decodePcm(a.file, { rate: 16000 });
+    const f = findSilence(pcm, 16000, { thresholdDb: a.silenceDb, minSilence: a.minSilence, padding: a.keep / 2 });
+    if (!f.silences.length) { if (src.opened) await work.close(src.id); return ok({ cuts: 0, note: `No pause of ${a.minSilence} s or more, so nothing was written.`, thresholdDb: f.thresholdDb }); }
+    const keep = keptAfterCuts(f.silences, src.seconds).filter((k) => k.end - k.start > 0.011);
+    if (!keep.length) throw new Error("The whole file counts as silence. Pass a lower silenceDb.");
+    if (keep.length > 1000) throw new Error(`${keep.length} pieces are too many. Raise minSilence.`);
+    const r = await work.process(a.file, a.out, a.effects ?? [], { keep, targetLufs: a.targetLufs, timeoutMs: a.timeoutSeconds * 1000 });
+    if (src.opened) await work.close(src.id).catch(() => undefined);
+    return receipt({ ...r, was: src.seconds, cuts: f.silences.length, thresholdDb: f.thresholdDb, cut: f.silences.slice(0, 100) });
+  }));
+
+  server.registerTool("au_duck", {
+    title: "Lower music under speech",
+    description: "Find the speech on the voice tracks of a session and write volume automation that dips the music tracks under it. Saves a new .sesx and opens it. Needs ffmpeg.",
+    inputSchema: {
+      session: ref.optional().describe(".sesx path, or an open saved session; default: the active one."), path: absPath.describe("New .sesx file."),
+      voice: z.array(ref).min(1).describe("Track names or indexes."), music: z.array(ref).min(1), by: z.number().min(1).max(60).default(12).describe("dB to lower."),
+      attack: z.number().min(0.01).max(5).default(0.3), release: z.number().min(0.01).max(10).default(0.8), minGap: z.number().min(0).max(30).default(1).describe("Stay down in shorter pauses, seconds."), silenceDb: z.number().optional(),
+    },
+    annotations: WRITE,
+  }, handle(async (a) => {
+    requireFfmpeg();
+    if (path.extname(a.path).toLowerCase() !== ".sesx" || fs.existsSync(a.path)) throw new Error("path must be a new .sesx file.");
+    const { file, session: s } = await work.readSession(a.session), folder = path.dirname(file);
+    const speech = [];
+    for (const v of a.voice) for (const c of s.sources(s.track(v), folder)) {
+      const found = findSilence(await decodePcm(c.file, { start: c.from, duration: c.seconds, rate: 16000 }), 16000, { thresholdDb: a.silenceDb, minSilence: 0.4, padding: 0.05 });
+      for (const r of found.speech) speech.push({ start: c.start + r.start, end: Math.min(c.start + r.end, c.start + c.seconds) });
+    }
+    if (!speech.length) throw new Error("No speech was found on the voice tracks.");
+    const heard = normalizeRanges(speech, 0, Infinity), all = s.describe().tracks;
+    let ranges: { start: number; end: number }[] = [];
+    for (const m of a.music) {
+      const t = s.track(m), now = all.find((x) => x.name === s.nameOf(t) && s.track(x.index) === t)!, clips = s.sources(t, folder);
+      if (!clips.length) throw new Error(`"${now.name}" has no clips.`);
+      if ("volumePoints" in now) throw new Error(`"${now.name}" already has volume automation, which this would replace. Remove it or lower its clips instead.`);
+      if (typeof now.volume !== "number") throw new Error(`"${now.name}" is silent.`);
+      const end = Math.max(...clips.map((c) => c.start + c.seconds)), d = duckKeyframes(heard, 0, end, { duckDb: now.volume - a.by, baseDb: now.volume, attack: a.attack, release: a.release, minGap: a.minGap });
+      if (!d.keyframes.length) throw new Error(`The speech and "${now.name}" never play at the same time.`);
+      s.set(t, { volumePoints: d.keyframes.map((k): [number, number] => [k.time, k.db]) });
+      ranges = d.ranges;
+    }
+    s.moved(folder, path.dirname(a.path));
+    fs.writeFileSync(a.path, s.toString());
+    const d = await work.open(a.path);
+    return receipt({ ...d, from: file, lowered: ranges, ...(await compare(work, s.describe(), d.id)) });
   }));
 
   server.registerTool("au_mixdown", {
@@ -201,11 +287,24 @@ export function registerAuditionTools(server: McpServer, bridge = new AuditionBr
   }, handle(async (a) => write("clips", a)));
 
   server.registerTool("au_markers", {
-    title: "Add markers",
-    description: "Add markers or ranges (seconds) to an audio file or session. Read them with au_document_info.",
-    inputSchema: { doc, markers: z.array(z.object({ start: z.number().min(0), duration: z.number().min(0).optional(), name: z.string().optional(), description: z.string().optional(), type: z.enum(["Cue", "CD Track", "Subclip", "Cart Timer"]).optional() })).min(1) },
-    annotations: WRITE,
+    title: "Markers",
+    description: "Add markers or ranges (seconds) to an audio file or session, or remove some (names or indexes from au_document_info) or all.",
+    inputSchema: { doc, remove: z.union([z.literal("all"), z.array(ref).min(1)]).optional(), markers: z.array(z.object({ start: z.number().min(0), duration: z.number().min(0).optional(), name: z.string().optional(), description: z.string().optional(), type: z.enum(["Cue", "CD Track", "Subclip", "Cart Timer"]).optional() })).min(1).optional() },
+    annotations: DESTRUCTIVE,
   }, handle(async (a) => {
+    if (!a.markers === !a.remove) throw new Error("Pass markers or remove.");
+    if (a.remove) {
+      // Audition can only delete them all from a script: put the others back.
+      const d = await work.activate(a.doc), read = async () => (await bridge.call<{ markers: { index: number; name: string; start: number; duration?: number; type: string; description?: string }[] }>("documentInfo", { doc: d.id })).markers;
+      const old = await read(), gone = (m: (typeof old)[0]) => a.remove === "all" || (a.remove as (string | number)[]).some((x) => (typeof x === "number" ? x === m.index : x === m.name));
+      const keep = old.filter((m) => !gone(m)), missing = a.remove === "all" ? [] : a.remove.filter((x) => !old.some((m) => x === m.index || x === m.name));
+      if (missing.length) throw new Error(`No marker ${missing.join(", ")}. Markers: ${old.map((m) => `${m.index} ${m.name}`).join(", ") || "none"}.`);
+      if (!old.length) return ok({ removed: 0, markers: [] });
+      await bridge.call("command", { doc: d.id, id: "Edit.DeleteAllMarkers" }, { write: true });
+      if (keep.length) await bridge.call("addMarkers", { doc: d.id, markers: keep.map((m) => ({ ...m, type: { cue: "Cue", "cd track": "CD Track", subclip: "Subclip", "cart timer": "Cart Timer" }[m.type.toLowerCase()] ?? m.type })) }, { write: true });
+      const now = await read();
+      return receipt({ applied: ["remove"], failed: [], mismatches: now.length === keep.length ? [] : [{ what: "markers", want: keep.length, got: now.length }], removed: old.length - now.length, markers: now });
+    }
     const rc = await bridge.call<{ applied: string[]; failed: unknown[]; mismatches: unknown[]; countBefore: number }>("addMarkers", a, { write: true });
     const now = (await bridge.call<{ markers: { start: number; name: string }[] }>("documentInfo", { doc: a.doc })).markers, { countBefore, ...rest } = rc;
     if (now.length !== countBefore + rc.applied.length) rc.mismatches.push({ what: "markers", want: countBefore + rc.applied.length, got: now.length });

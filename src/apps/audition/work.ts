@@ -2,7 +2,7 @@
 // writes files only after a script has ended.
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { hasFfmpeg, measureLoudness } from "../../core/audio.js";
+import { hasFfmpeg, measureLoudness, requireFfmpeg } from "../../core/audio.js";
 import { BridgeError } from "../../core/errors.js";
 import { auditionHost, type AuditionBridge } from "./bridge.js";
 import { readPresets, type RackPreset } from "./presets.js";
@@ -109,26 +109,67 @@ export class AuditionWork {
     return { path: file, seconds: i.seconds, channels: i.channels, sampleRate: i.sampleRate, bitDepth: i.bitDepth, opened: !d.alreadyOpen, id: d.id };
   }
 
-  /** Put one file through an effect rack: a throwaway session, mixed down and saved. */
-  async process(file: string, out: string, effects: EffectSpec[], o: SaveOptions & { volume?: number; timeoutMs: number }) {
-    if (path.resolve(file).toLowerCase() === path.resolve(out).toLowerCase()) throw new Error("Write to a new file: au_process keeps the original.");
-    const src = await this.source(file), presets = await this.presets();
-    if (src.channels > 2) throw new Error("au_process handles mono and stereo files.");
-    const s = newSession({ sampleRate: src.sampleRate, bitDepth: 32, channels: src.channels === 1 ? "mono" : "stereo" }, () => presets);
-    const t = s.addTrack({ name: "Process" });
-    s.addClip(t, { file }, src);
-    s.set(t, { effects, volume: o.volume });
-    const tmp = path.join(this.bridge.previewsDir, `process-${Date.now()}.sesx`);
-    fs.writeFileSync(tmp, s.toString());
-    let session: AuDoc | undefined, mix: AuDoc | undefined;
+  /**
+   * Put one file through an effect rack: a throwaway session, mixed down and saved.
+   * `keep` plays only those parts, one after the other. `targetLufs` sets the loudness, with a
+   * limiter on the output when the peaks would pass `ceiling`.
+   */
+  async process(file: string, out: string, effects: EffectSpec[], o: SaveOptions & { volume?: number; timeoutMs: number; keep?: { start: number; end: number; at: number }[]; targetLufs?: number; ceiling?: number }) {
+    if (path.resolve(file).toLowerCase() === path.resolve(out).toLowerCase()) throw new Error("Write to a new file: the original is kept.");
+    if (o.targetLufs !== undefined) requireFfmpeg();
+    const src = await this.source(file), presets = await this.presets(), rubbish: string[] = [], docs: string[] = src.opened ? [src.id] : [];
+    const stem = path.join(this.bridge.previewsDir, `process-${Date.now()}`), ceiling = o.ceiling ?? -1;
     try {
-      session = await this.open(tmp);
-      mix = await this.mixdown(session.id, false, o.timeoutMs);
-      const saved = await this.save(mix.id, out, { bitDepth: o.bitDepth ?? (src.bitDepth === 16 || src.bitDepth === 24 ? src.bitDepth : 32), sampleRate: o.sampleRate, channels: o.channels });
-      return { ...saved, seconds: mix.seconds, before: await loudness(file), after: await loudness(out), effects: s.effectsOf(t) };
+      if (src.channels > 2) throw new Error("Only mono and stereo files can be processed.");
+      const before = await loudness(file);
+      let gain = o.volume ?? 0, limit = false, measured = before, lastOff = Infinity, note: string | undefined;
+      if (o.targetLufs !== undefined) {
+        if (before?.lufs == null) throw new Error(`${file} is silent, so it has no loudness to set.`);
+        // Effects change the level, so with them the first pass only measures.
+        if (!effects.length && !o.keep) gain = o.targetLufs - before.lufs;
+        if (!effects.length) limit = (before.truePeakDb ?? 0) + gain > ceiling;
+      }
+      for (let pass = 1; ; pass++) {
+        const s = newSession({ sampleRate: src.sampleRate, bitDepth: 32, channels: src.channels === 1 ? "mono" : "stereo" }, () => presets);
+        const t = s.addTrack({ name: "Process" });
+        if (o.keep) for (const k of o.keep) s.addClip(t, { file, start: k.at, in: k.start, out: k.end, fadeIn: 0.005, fadeOut: 0.005 }, src);
+        else s.addClip(t, { file }, src);
+        s.set(t, { effects });
+        // The gain goes on the output, after the effects, and the limiter after it.
+        const boost: EffectSpec[] = gain ? [{ effect: "Amplify", params: { Left: `${r2(gain)} dB`, Right: `${r2(gain)} dB` } }] : [];
+        const limiter: EffectSpec[] = limit ? [{ effect: "Hard Limiter", params: { "Maximum Amplitude": `${ceiling} dB`, "Input Boost": "0 dB", "Limit True Peak": true } }] : [];
+        if (boost.length || limiter.length) s.set(s.track("Mix"), { effects: [...boost, ...limiter] });
+        const tmp = `${stem}-${pass}.sesx`;
+        rubbish.push(tmp);
+        fs.writeFileSync(tmp, s.toString());
+        const session = await this.open(tmp);
+        docs.push(session.id);
+        const mix = await this.mixdown(session.id, false, o.timeoutMs);
+        docs.push(mix.id);
+        if (o.targetLufs !== undefined) {
+          const probe = `${stem}-${pass}.wav`;
+          rubbish.push(probe);
+          await this.save(mix.id, probe, { copy: true });
+          measured = await loudness(probe);
+          if (measured?.lufs == null) throw new Error("The result is silent.");
+          const off = o.targetLufs - measured.lufs, hot = (measured.truePeakDb ?? -99) + (limit ? 0 : off) > ceiling + 0.1;
+          // Pushing harder into the limiter only squashes the sound once it stops getting louder.
+          const stuck = limit && pass > 1 && off > 0.3 && off > lastOff * 0.6;
+          if (stuck) note = `The peaks are too high for ${o.targetLufs} LUFS under ${ceiling} dB; this is as loud as it gets without squashing the sound.`;
+          if (!stuck && pass < 4 && (Math.abs(off) > 0.3 || (hot && !limit))) {
+            lastOff = limit ? off : Infinity; gain += off; limit ||= hot;
+            await this.close(mix.id, session.id);
+            continue;
+          }
+        }
+        const saved = await this.save(mix.id, out, { bitDepth: o.bitDepth ?? (src.bitDepth === 16 || src.bitDepth === 24 ? src.bitDepth : 32), sampleRate: o.sampleRate, channels: o.channels });
+        const after = await loudness(out), mismatches: unknown[] = [];
+        if (o.targetLufs !== undefined && after?.lufs != null && Math.abs(after.lufs - o.targetLufs) > 0.7) mismatches.push({ what: "loudness", want: o.targetLufs, got: after.lufs });
+        return { ...saved, seconds: mix.seconds, before, after, effects: s.effectsOf(t), ...(gain ? { gainDb: r2(gain) } : {}), ...(limit ? { limitedTo: ceiling } : {}), ...(note ? { note } : {}), applied: ["file"], failed: [], mismatches };
+      }
     } finally {
-      await this.close(mix?.id, session?.id, src.opened ? src.id : undefined).catch(() => undefined);
-      try { fs.unlinkSync(tmp); } catch { /* still in use */ }
+      await this.close(...docs).catch(() => undefined);
+      for (const f of rubbish) try { fs.unlinkSync(f); } catch { /* still in use */ }
     }
   }
 
@@ -151,6 +192,7 @@ export async function loudness(file: string) {
 function crashed(e: unknown) {
   return new BridgeError("Audition closed itself during the mixdown.", "One of the effects may have crashed it. Start it with au_launch (it may ask about recovering the session), then try again without the last effect.", "not_applied");
 }
+const r2 = (n: number) => Math.round(n * 100) / 100;
 const realpath = (p: string) => { try { return fs.realpathSync.native(p); } catch { return p; } };
 /** Audition keeps a file it is writing open; Windows then refuses to open it for writing. */
 const locked = (p: string) => { try { fs.closeSync(fs.openSync(p, "r+")); return false; } catch { return true; } };

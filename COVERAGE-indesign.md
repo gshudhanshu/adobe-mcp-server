@@ -32,7 +32,8 @@ Last reviewed 2026-12-29.
 | Layers | ✅ | `id_layers` |
 | See a page | ✅ | `id_preview`. Parent pages can't be exported, so preview a page that uses them |
 | Undo and redo | ✅ | `id_history` |
-| Books | 🧩 | |
+| Guides, and grids of columns and rows | ✅ | `id_pages` with `guides` |
+| Books: create, order, numbering, synchronize, one PDF | ✅ | `id_book`. InDesign can't undo these |
 
 ## Items
 
@@ -73,7 +74,9 @@ Last reviewed 2026-12-29.
 |---|---|---|
 | Table of contents, hyperlinks, bookmarks | ✅ | `id_references` |
 | Update a table of contents | ☑️ | `updateToc` |
-| Index, cross-references, conditional text, XML | 🧩 | |
+| Index: mark every place a word occurs, build and refresh it | ✅ | `id_index`. One document at a time; an index across a whole book is 🧩 |
+| Cross-references ("see ... on page 5") | ✅ | `id_references` with `crossRef`, `updateCrossRefs` |
+| Conditional text, XML, endnotes | 🧩 | |
 | Data merge from CSV | ✅ | `id_data_merge`: write `<<Column>>` in the text |
 | Data merge with images | 🧩 | |
 | Links: list, relink a folder, embed | ✅ | `id_links` |

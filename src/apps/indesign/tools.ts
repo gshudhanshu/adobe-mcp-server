@@ -105,9 +105,10 @@ export function registerInDesignTools(server: McpServer, bridge = new InDesignBr
 
   server.registerTool("id_pages", {
     title: "Pages and parents",
-    description: "add, remove, duplicate, move or set (size, margins, columns, parent, numbering) pages; addParent; override makes a page's parent items editable there.",
+    description: "add, remove, duplicate, move or set (size, margins, columns, parent, numbering) pages; addParent; guides (listed in the reply); override makes a page's parent items editable there.",
     inputSchema: {
-      doc, op: z.enum(["add", "remove", "duplicate", "move", "set", "addParent", "override"]), page, count: int().min(1).max(500).optional(), at: int().min(1).optional().describe("New position."),
+      doc, op: z.enum(["add", "remove", "duplicate", "move", "set", "addParent", "override", "guides"]), page,
+      guides: z.object({ vertical: z.array(len).optional(), horizontal: z.array(len).optional(), columns: int().min(1).max(50).optional(), rows: int().min(1).max(50).optional(), gutter: len.optional(), within: z.enum(["page", "margins"]).optional(), clear: z.boolean().optional() }).optional(), count: int().min(1).max(500).optional(), at: int().min(1).optional().describe("New position."),
       parent: z.string().optional().describe('Parent page name or "None".'), width: len.optional(), height: len.optional(), margins: z.union([len, z.record(len)]).optional(), columns: int().min(1).optional(), gutter: len.optional(),
       startNumber: int().optional(), numberStyle: z.enum(["arabic", "roman", "ROMAN", "letters", "LETTERS"]).optional(), sectionPrefix: z.string().optional(), name: z.string().optional(), prefix: z.string().optional(), withItems: z.boolean().optional(),
     },
@@ -239,17 +240,50 @@ export function registerInDesignTools(server: McpServer, bridge = new InDesignBr
   }));
 
   server.registerTool("id_references", {
-    title: "Contents, links and bookmarks", description: "toc builds a table of contents from paragraph styles; updateToc; link makes text (find) or an item a hyperlink to a url or page; bookmark; list.",
+    title: "Contents, links and cross-references", description: "crossRef puts a live \"see ... on page 5\" at find (replacing it) or the end of item, pointing to the paragraph with toText in toItem; updateCrossRefs. toc builds a table of contents from paragraph styles; updateToc; link makes text (find) or an item a hyperlink to a url or page; bookmark; list.",
     inputSchema: {
-      doc, op: z.enum(["list", "toc", "updateToc", "link", "bookmark"]), item: id.optional(), find: z.string().optional(), all: z.boolean().optional(), url: z.string().optional(), toPage: int().min(1).optional().describe("Target page; toc: where to put it."),
+      doc, op: z.enum(["list", "toc", "updateToc", "link", "bookmark", "crossRef", "updateCrossRefs"]), toItem: id.optional(), toText: z.string().optional(), format: z.string().optional().describe("Cross-reference format; list shows them."), item: id.optional(), find: z.string().optional(), all: z.boolean().optional(), url: z.string().optional(), toPage: int().min(1).optional().describe("Target page; toc: where to put it."),
       name: z.string().optional(), title: z.string().optional(), titleStyle: z.string().optional(), levels: z.array(z.object({ style: z.string(), entryStyle: z.string().optional() })).optional(),
     },
     annotations: WRITE,
   }, handle(async (a) => {
     if (a.op === "toc" && !a.levels?.length) throw new Error("Pass levels: the paragraph styles to collect.");
+    if (a.op === "crossRef" && (a.item === undefined || a.toItem === undefined || !a.toText)) throw new Error("Pass item, toItem and toText.");
     if ((a.op === "link" || a.op === "updateToc") && a.item === undefined) throw new Error("Pass item.");
     if (a.op === "link" && !a.url && !a.toPage) throw new Error("Pass url or toPage.");
     return a.op === "list" ? read("references", a) : write("references", a);
+  }));
+
+  server.registerTool("id_index", {
+    title: "Index", description: "Index: add marks every place a word occurs, generate puts the finished index on a page (or refreshes it).",
+    inputSchema: {
+      doc, op: z.enum(["list", "add", "remove", "generate"]), topic: z.string().optional().describe("remove: which."), page, title: z.string().optional(), titleStyle: z.string().optional(), replace: z.boolean().optional().describe("Default true: refresh the existing index."),
+      entries: z.array(z.object({ topic: z.string().optional().describe('"Fruit/Apples" is Apples under Fruit; default: find.'), find: z.string().optional(), item: id.optional(), wholeWord: z.boolean().optional(), caseSensitive: z.boolean().optional() })).min(1).optional(),
+    },
+    annotations: DESTRUCTIVE,
+  }, handle(async (a) => {
+    if (a.op === "add" && (!a.entries || a.entries.some((e) => !e.topic && !e.find))) throw new Error("Pass entries, each with topic or find.");
+    if (a.op === "remove" && !a.topic) throw new Error("Pass topic.");
+    return a.op === "list" ? read("index", a) : write("index", a);
+  }));
+
+  server.registerTool("id_book", {
+    title: "Books", description: "Several documents as one .indb book: page numbers run on, styles synchronize, one PDF. Not undoable.",
+    inputSchema: {
+      op: z.enum(["list", "create", "add", "remove", "move", "synchronize", "export", "close"]), book: z.string().optional().describe("Open book's name or .indb path."), path: absPath.optional().describe("New .indb, or the .pdf to export."),
+      documents: z.array(z.string()).min(1).optional().describe(".indd paths in order; remove and move: names."), at: int().min(1).optional(), styleSource: z.string().optional(), preset: z.string().optional().describe("PDF preset."),
+    },
+    annotations: DESTRUCTIVE,
+  }, handle(async (a) => {
+    if (a.op === "list") return read("book", a);
+    if (["add", "remove", "move"].includes(a.op) && !a.documents) throw new Error("Pass documents.");
+    if (a.op === "create" && !/\.indb$/i.test(a.path ?? "")) throw new Error("path must be a new .indb file.");
+    if (a.op !== "export") return write("book", a);
+    if (!/\.pdf$/i.test(a.path ?? "")) throw new Error("path must be a .pdf file.");
+    if (fs.existsSync(a.path!)) throw new Error(`${a.path} exists. Choose a new name.`);
+    const r = await write("book", a, 300_000);
+    if (!fs.existsSync(a.path!)) throw new Error("InDesign did not write the PDF.");
+    return r;
   }));
 
   server.registerTool("id_data_merge", {

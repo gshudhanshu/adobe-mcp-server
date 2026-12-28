@@ -42,8 +42,8 @@
    "key": "id",
    "name": "InDesign",
    "coverage": {
-    "works": 42,
-    "script": 6,
+    "works": 46,
+    "script": 5,
     "missing": 1
    }
   },
@@ -51,7 +51,7 @@
    "key": "au",
    "name": "Audition",
    "coverage": {
-    "works": 27,
+    "works": 31,
     "script": 4,
     "missing": 10
    }
@@ -418,7 +418,7 @@
   {
    "name": "id_pages",
    "app": "id",
-   "summary": "Add, remove, duplicate, move or set (size, margins, columns, parent, numbering) pages; addParent; override makes a page's parent items editable there.",
+   "summary": "Add, remove, duplicate, move or set (size, margins, columns, parent, numbering) pages; addParent; guides (listed in the reply); override makes a page's parent items editable there.",
    "readOnly": false
   },
   {
@@ -502,7 +502,19 @@
   {
    "name": "id_references",
    "app": "id",
-   "summary": "Toc builds a table of contents from paragraph styles; updateToc; link makes text (find) or an item a hyperlink to a url or page; bookmark; list.",
+   "summary": "CrossRef puts a live \"see ...",
+   "readOnly": false
+  },
+  {
+   "name": "id_index",
+   "app": "id",
+   "summary": "Index: add marks every place a word occurs, generate puts the finished index on a page (or refreshes it).",
+   "readOnly": false
+  },
+  {
+   "name": "id_book",
+   "app": "id",
+   "summary": "Several documents as one .indb book: page numbers run on, styles synchronize, one PDF.",
    "readOnly": false
   },
   {
@@ -586,7 +598,19 @@
   {
    "name": "au_process",
    "app": "au",
-   "summary": "Run an audio file through a chain of effects or a rack preset and save the result as a new file (.wav, .mp3, .flac ...).",
+   "summary": "Run audio through effects or a rack preset and/or to a loudness target, and save new files (.wav, .mp3, .flac ...).",
+   "readOnly": false
+  },
+  {
+   "name": "au_trim_silence",
+   "app": "au",
+   "summary": "Cut long pauses from an audio file and save the result as a new file.",
+   "readOnly": false
+  },
+  {
+   "name": "au_duck",
+   "app": "au",
+   "summary": "Find the speech on the voice tracks of a session and write volume automation that dips the music tracks under it.",
    "readOnly": false
   },
   {
@@ -610,7 +634,7 @@
   {
    "name": "au_markers",
    "app": "au",
-   "summary": "Add markers or ranges (seconds) to an audio file or session.",
+   "summary": "Add markers or ranges (seconds) to an audio file or session, or remove some (names or indexes from au_document_info) or all.",
    "readOnly": false
   },
   {
