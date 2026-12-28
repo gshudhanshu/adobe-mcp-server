@@ -1,63 +1,89 @@
+<div align="center">
+
 # Adobe MCP Server
 
+**Tell your AI what you want. It does the work inside After Effects, Premiere Pro, Photoshop and Illustrator.**
+
+[![npm](https://img.shields.io/npm/v/adobe-mcp-server.svg?color=1c7c7d)](https://www.npmjs.com/package/adobe-mcp-server)
+[![Downloads](https://img.shields.io/npm/dt/adobe-mcp-server.svg?color=1c7c7d)](https://www.npmjs.com/package/adobe-mcp-server)
 [![CI](https://github.com/gshudhanshu/adobe-mcp-server/actions/workflows/ci.yml/badge.svg)](https://github.com/gshudhanshu/adobe-mcp-server/actions/workflows/ci.yml)
-[![npm](https://img.shields.io/npm/v/adobe-mcp-server.svg)](https://www.npmjs.com/package/adobe-mcp-server)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-1c7c7d.svg)](LICENSE)
+[![GitHub stars](https://img.shields.io/github/stars/gshudhanshu/adobe-mcp-server?style=social)](https://github.com/gshudhanshu/adobe-mcp-server/stargazers)
 
-**Website:** [gshudhanshu.github.io/adobe-mcp-server](https://gshudhanshu.github.io/adobe-mcp-server/), with screenshots, setup for every AI app, and a searchable list of every tool.
+[Quick start](#quick-start) · [What to ask](#what-to-ask) · [Tools](#tools) · [Setup help](docs/SETUP.md) · [Website](https://gshudhanshu.github.io/adobe-mcp-server/)
 
-Let AI agents (Claude, Cursor, Codex, VS Code…) work inside **Adobe After Effects**, **Premiere Pro**, **Photoshop** and **Illustrator**, in the app you already have open. The agent makes the change, gets back what actually changed, and can look at the result as an image before it says it's done.
+</div>
 
-| App | What the agent can do | Needs |
-|---|---|---|
-| **After Effects** 2024–2027 | Build comps, animate layers, keyframes and expressions, effects and presets, text, masks, shapes, 3D, render queue, rendered frame previews, beats and pauses from audio | Nothing (a background runner, recommended, keeps it from coming to the front) |
-| **Premiere Pro** 25.6+ *(preview)* | Read projects and timelines, import media, organize bins, build sequences, insert, overwrite, trim, ripple delete, markers, effects, keyframes, transitions, volume, Motion Graphics templates, relink and proxies, metadata, export, FCP XML / OTIO / AAF, transcripts, jump cuts, ducking, audio sync, vertical versions | A small plugin |
-| **Photoshop** 24.2+ *(preview)* | Documents, pixel, text, color and adjustment layers, filters, Select Subject, Remove Background, masks, layer styles, canvas and crop, color modes, recorded Actions, pixel measurements, placed images, previews | A small plugin |
-| **Illustrator** 2025 *(preview)* | Documents, artboards, layers, shapes, Bezier curves and SVG paths, dashed strokes, text in any installed font (also on a path or inside a shape), Pathfinder, masks, align and distribute, swatches and gradients, placed images, PNG, JPG and SVG export, previews | Nothing (optional status panel) |
+| Before | After |
+|:---:|:---:|
+| <img src="https://raw.githubusercontent.com/gshudhanshu/adobe-mcp-server/main/site/img/ps-before.jpg" alt="A teal vase in front of a cluttered, colourful background" width="420"> | <img src="https://raw.githubusercontent.com/gshudhanshu/adobe-mcp-server/main/site/img/ps-showcase.jpg" alt="The same vase cut out on a plain backdrop, with a soft shadow and the title Vessel" width="420"> |
 
-- **Checks its own work.** Every change is read back from the app. Each result says *verified*, *partial* (with what didn't apply) or *not applied*. A tool that fails never reports success.
-- **Sees the result.** `ae_preview_frame`, `pr_preview_frame`, `ps_preview` and `ai_preview` return an image, so the agent can look before saying it's done.
-- **One undo per action.** Each change is a single step in Edit › Undo (or the History panel), named `MCP: …` where the app allows.
-- **Shows what it's doing.** In every app a docked Adobe MCP panel shows the running command and recent commands with their result.
-- **Uses names, not just numbers.** Refer to comps, layers and items by name, index or a stable id.
-- **Handles dialogs.** If a dialog blocks the app, the agent is told what it says and can close it, instead of waiting forever.
-- **Windows and macOS.** Open source, MIT. The plugins talk to the server only on 127.0.0.1, with a private token.
+<p align="center"><sub>Real result: background removed, shadow and title added in Photoshop, using 16 of this server's tool calls. The layers stay editable.</sub></p>
+
+It works with Claude, Cursor, Codex, VS Code, Gemini, Windsurf and any other app that supports MCP, on Windows and macOS. It's free and open source.
+
+> ⭐ **Don't forget to star this repo** if it saves you time. It helps other editors and designers find it.
 
 ## Quick start
 
-1. Install **[Node.js 20 or newer](https://nodejs.org)**.
-2. Add the server to your AI app (pick yours below).
-3. Set up your Adobe apps with one command, in your own terminal (on Windows, opened with **Run as administrator** for the docked After Effects panel):
-   ```
-   npx -y adobe-mcp-server@latest install
-   ```
-   Then restart those apps.
-4. Ask your AI: *"Check the After Effects connection"* (or Premiere, Photoshop, Illustrator).
+**1.** Install [Node.js 20 or newer](https://nodejs.org).
 
-After Effects and Illustrator work even without step 3.
+**2.** Add the server to your AI app. For Claude Code:
 
-**Optional: [ffmpeg](https://ffmpeg.org)** for the audio tools (jump cuts, ducking, audio sync, beats, loudness). Windows: `winget install ffmpeg`. macOS: `brew install ffmpeg`. Then restart your AI app.
-
-## Things to ask
-
-- **After Effects:** *"Make a 5-second title that fades in and slides up, then show me a frame."*
-- **After Effects:** *"Where are the beats in the music layer? Line the title animation up with them."*
-- **Premiere Pro:** *"Remove the pauses from this interview, then cut every 'um' using the transcript."*
-- **Premiere Pro:** *"Lower the music while someone is speaking, and make a vertical version of this sequence."*
-- **Premiere Pro:** *"Line up the camera clip with the separate audio recording."*
-- **Photoshop:** *"Remove the background, add a drop shadow, and tell me if any highlights are clipped."*
-- **Photoshop:** *"Play my 'Web export' Action on this document."*
-- **Illustrator:** *"Draw a heart with smooth curves and run the text 'Forever' along its edge."*
-
-## Install
-
-The same command works in every client:
-
-```
-npx -y adobe-mcp-server@latest
+```bash
+claude mcp add adobe -s user -- npx -y adobe-mcp-server@latest
 ```
 
-<details open>
+Using something else? [Pick your app below](#add-it-to-your-ai-app).
+
+**3.** Set up your Adobe apps. Run this in your own terminal, then restart them:
+
+```bash
+npx -y adobe-mcp-server@latest install
+```
+
+On Windows, open the terminal with **Run as administrator** so the After Effects files can be installed too.
+
+**4.** For After Effects, turn on **Preferences › Scripting & Expressions › Allow Scripts to Write Files and Access Network**.
+
+Now ask your AI: *"Check the After Effects connection."* If something doesn't work, see [Setup and troubleshooting](docs/SETUP.md).
+
+## What to ask
+
+| App | Try this |
+|---|---|
+| 🎬 **After Effects** | *"Make a 5-second title that fades in and slides up, then show me a frame."*<br>*"Find the beats in the music layer and line the title animation up with them."* |
+| ✂️ **Premiere Pro** | *"Remove the pauses from this interview, then cut every 'um' using the transcript."*<br>*"Lower the music while someone is speaking, and make a vertical version."* |
+| 🖼️ **Photoshop** | *"Remove the background, add a drop shadow, and tell me if any highlights are clipped."*<br>*"Play my 'Web export' Action on this document."* |
+| ✏️ **Illustrator** | *"Draw a heart with smooth curves and run the text 'Forever' along its edge."* |
+
+The audio requests (pauses, beats, music levels) need [ffmpeg](https://ffmpeg.org): `winget install ffmpeg` on Windows, `brew install ffmpeg` on macOS.
+
+## Which apps it works with
+
+| App | Versions | What your AI can do | Limits |
+|---|---|---|---|
+| **After Effects** | 2024–2027 | Comps, layers, keyframes, expressions, effects, text, masks, shapes, 3D, rendering | [Full list](COVERAGE.md) |
+| **Premiere Pro** *(preview)* | 25.6+ | Sequences, trims, effects, transitions, titles, transcripts, jump cuts, audio sync, export | [Full list](COVERAGE-premiere.md) |
+| **Photoshop** *(preview)* | 24.2+ | Layers, text, masks, filters, Remove Background, layer styles, color modes, Actions | [Full list](COVERAGE-photoshop.md) |
+| **Illustrator** *(preview)* | 2025 | Shapes, curves, text on paths, Pathfinder, gradients, artboards, PNG, JPG and SVG export | [Full list](COVERAGE-illustrator.md) |
+
+Each list shows what works, what works partly, and what Adobe doesn't allow.
+
+## Why use this one
+
+- **It checks its own work.** Every change is read back from the app, so a tool that fails never reports success.
+- **It can see the result.** The AI gets a preview image and can fix mistakes before saying it's done.
+- **Easy to undo.** Each change is a single undo step, named `MCP: …` where the app allows.
+- **It stays out of your way.** With the setup above, After Effects keeps working in the background while you use other programs.
+- **It doesn't get stuck silently.** If a dialog blocks the app, your AI is told what it says and can close it.
+- **It stays on your computer.** The plugins accept commands only from your own machine, protected by a private token.
+
+Curious how? Read [How it works](docs/HOW-IT-WORKS.md).
+
+## Add it to your AI app
+
+<details>
 <summary><b>Claude Code</b></summary>
 
 ```bash
@@ -162,123 +188,12 @@ Edit `~/.gemini/settings.json`:
 Run `npx -y adobe-mcp-server@latest` as a **stdio** server. To skip downloading on every start, install it once (`npm install -g adobe-mcp-server`) and use `adobe-mcp-server` as the command.
 </details>
 
-## Set up all your Adobe apps at once
-
-Run this once in your own terminal (not from inside an AI app). On Windows, open it with **Run as administrator** (signed in as yourself) so the After Effects panel can go into the app's folder. On macOS, run it without `sudo`, so the plugins go into your own Library:
-
-```sh
-npx -y adobe-mcp-server@latest install
-```
-
-It finds which Adobe apps you have and sets up each one: the Photoshop and Premiere Pro plugins, the Illustrator status panel, and for After Effects the background runner and panel. Then restart those apps. Without admin rights everything except the After Effects files still installs. The sections below cover each app on its own.
-
-## Premiere Pro setup
-
-Premiere Pro has no command-line way to run scripts, so it needs a small UXP plugin (Premiere Pro **25.6 or newer**).
-
-1. **Install the plugin.** Run this in your own terminal (PowerShell, Terminal), not from inside an AI app:
-   ```bash
-   npx -y adobe-mcp-server@latest install premiere
-   ```
-   It copies the plugin into Adobe's plugin folder, the same place Creative Cloud puts plugins. No signing, no Developer Mode, no UXP Developer Tool.
-2. **Restart Premiere Pro.** The plugin starts with Premiere and connects to the MCP server by itself. To see its status, open **Window › UXP Plugins › Adobe MCP**.
-3. Ask your AI: *"Check the Premiere Pro connection"*.
-
-The plugin connects to the MCP server on `127.0.0.1` (port 47653, change it with `ADOBE_MCP_PORT`), using a private token that the installer saves next to it. Nothing else on your computer or network can send it commands. When several AI apps run the server at the same time, they share one connection.
-
-Remove it with `npx -y adobe-mcp-server@latest uninstall premiere`.
-
-## Photoshop setup
-
-Photoshop also uses a small UXP plugin (Photoshop **24.2 or newer**).
-
-1. **Install the plugin.** In your own terminal (not from inside an AI app):
-   ```bash
-   npx -y adobe-mcp-server@latest install photoshop
-   ```
-2. **Restart Photoshop.** The plugin loads with Photoshop and connects on its own; you don't need to open its panel (it's under **Plugins › Adobe MCP** if you want to see its status).
-3. Ask your AI: *"Check the Photoshop connection"*.
-
-Every change is one history step named "MCP: …", so you can undo it in Photoshop too. Remove it with `npx -y adobe-mcp-server@latest uninstall photoshop`. Feature matrix: [COVERAGE-photoshop.md](COVERAGE-photoshop.md).
-
-## Illustrator setup
-
-Nothing to install. Open Illustrator (tested with 2025; older versions with ExtendScript should work), then ask your AI: *"Check the Illustrator connection"*.
-
-- On Windows the server calls Illustrator through COM; on macOS through AppleScript (`do javascript`). The first call may take a second or two.
-- Coordinates are points from the top-left of the active artboard, with y growing downward.
-- Every ai_* change is one step in Edit › Undo; `ai_history` undoes it too.
-- If Illustrator shows a dialog, scripts wait behind it. `ai_status` says so, and `ai_dialogs` shows it (with a screenshot) or closes it.
-
-**Optional: a docked status panel.** It shows whether your AI app is connected, the command running now, and the recent commands with their result (verified, partly applied or failed, with the error). Commands work without it.
-
-```sh
-npx -y adobe-mcp-server@latest install illustrator
-```
-
-Restart Illustrator, then open **Window › Extensions › Adobe MCP** and dock it anywhere. Illustrator only offers older-style (CEP) panels to outside developers, and it loads unsigned ones only when `PlayerDebugMode` is on. The installer turns it on for your user account (Windows: `HKCU\Software\Adobe\CSXS.9` to `CSXS.13`; macOS: `com.adobe.CSXS.<n>` defaults). That setting lets any unsigned CEP panel load. To undo: `uninstall illustrator`, then delete the `PlayerDebugMode` values if no other panel needs them.
-
-Feature matrix: [COVERAGE-illustrator.md](COVERAGE-illustrator.md).
-
-## After Effects setup
-
-- **Allow scripts to write files.** In **Edit › Preferences › Scripting & Expressions** (macOS: **After Effects › Settings**), tick **Allow Scripts to Write Files and Access Network**. Results come back through files, so this is required.
-- **Recommended: work in the background.** Run `npx -y adobe-mcp-server@latest install` from a terminal opened **as administrator** (macOS: with `sudo`) and restart After Effects. A small startup script then runs commands inside After Effects, so it **never comes to the front** while you work in another program, and commands are about 8× faster (about 100 ms instead of 800 ms). Without it, commands go through After Effects' command line, which brings AE to the front each time; `ae_status` tells you which route is in use.
-  - **No restart, no admin:** **File › Scripts › Run Script File…** › `%USERPROFILE%\.adobe-mcp\AdobeMCP-background.jsx` (macOS: `~/Library/Application Support/adobe-mcp/AdobeMCP-background.jsx`) starts it for this session. The server writes this file every time it starts.
-- **Optional: the Adobe MCP panel** (**Window › AdobeMCP.jsx**, installed by the same command) shows what's running and the recent commands with their result. Its **Enabled** box pauses the background runner too. Without admin rights, run `%USERPROFILE%\.adobe-mcp\AdobeMCP.jsx` the same way to get it floating.
-
-### Check it works
-
-```bash
-npx -y adobe-mcp-server@latest doctor
-```
-```
-After Effects: C:\Program Files\Adobe\Adobe After Effects 2027\Support Files\AfterFX.com (running)
-Background runner or panel: active
-Premiere plugin: connected (Premiere 27.0.0, plugin 0.6.0) via hub port 47653 [owner]
-Photoshop plugin: connected (Photoshop 26.5.0, plugin 0.6.0)
-Illustrator: C:\Program Files\Adobe\Adobe Illustrator 2025\Support Files\Contents\Windows\Illustrator.exe (running)
-Illustrator round trip: OK in 140 ms (Illustrator 29.3.1, 1 documents open)
-Round trip: OK in 97 ms via panel (AE 27.0.1x10, project "MyProject.aep")
-```
-
-## Updating
-
-- **Server:** restart your AI app. With `adobe-mcp-server@latest` in its config, `npx` fetches the new version from npm when it starts. If you installed it globally, run `npm install -g adobe-mcp-server` again.
-- **Panel:** click **Check for updates** in the Adobe MCP panel. It asks npm and tells you how to update your install; afterwards click **Reload panel**. Reload loads the newest panel code without restarting After Effects.
-- **Docked panel in Program Files / Applications:** run `npx -y adobe-mcp-server@latest update` as administrator. It checks the version and refreshes every installed panel file.
-- **Premiere and Photoshop plugins:** click **Update plugin** in the Adobe MCP panel (it appears when your server has a newer plugin), or ask your AI to run `pr_update_plugin` or `ps_update_plugin`. Then restart that app. The plugin installs its own files, so this works even when your AI app runs in a sandbox. **Check for updates** in the panel asks npm for a newer server.
-- **Automatic notice:** `ae_status` tells your AI when a new version is out. The check runs at most twice a day, and `ADOBE_MCP_NO_UPDATE_CHECK=1` turns it off.
-
-## Uninstall
-
-1. Remove the `adobe` entry from your AI app's MCP config, or run `claude mcp remove adobe`.
-2. Remove the app files: `npx -y adobe-mcp-server@latest uninstall aftereffects` (as administrator on Windows; it removes the panel and the background runner), and the same with `premiere`, `photoshop` or `illustrator`.
-3. Delete the bridge folder: `%USERPROFILE%\.adobe-mcp` (macOS: `~/Library/Application Support/adobe-mcp`).
-
-## Troubleshooting
-
-| Symptom | Fix |
-|---|---|
-| `After Effects did not answer` | Enable **Allow Scripts to Write Files and Access Network** (see above). Close any open dialog in AE. |
-| `After Effects is showing a dialog` | Ask the AI to call `ae_dialogs`. It returns a screenshot of the dialog and can close it. |
-| Timeouts while Media Encoder or Premiere renders an AE comp | Start the background runner or open the Adobe MCP panel (see [After Effects setup](#after-effects-setup)). Commands then go straight to your AE window. |
-| After Effects comes to the front on every command | Start the background runner (see [After Effects setup](#after-effects-setup)). `ae_status` shows which route is in use. |
-| `Audio analysis needs ffmpeg` | Install ffmpeg and restart your AI app, or set `ADOBE_MCP_FFMPEG` to its full path. |
-| Premiere can't transcribe: the language pack is missing | Download it in Premiere (**Window › Text › Transcript**), or ask the AI to import a Whisper transcript file with `pr_transcript`. |
-| Jump cuts of a sequence come out as nested pieces | Expected: splitting clips in place needs Premiere 27.1. Cut from the clip instead of the sequence to get normal clips. The original sequence is never changed. |
-| `npx` not found (Windows clients) | Use `"command": "cmd", "args": ["/c", "npx", "-y", "adobe-mcp-server@latest"]`. |
-| Wrong After Effects version picked | Set `AE_MCP_EXECUTABLE` to the full path of `AfterFX.com` (Windows) or the `.app` (macOS). |
-| `The Adobe MCP plugin in Premiere Pro is not connected` | Run `install premiere` **from your own terminal** (an AI app may write to a private copy of AppData that Premiere can't see), then restart Premiere. Check **Window › UXP Plugins › Adobe MCP**. |
-| Premiere's Home screen stays in front after the AI opens a project | Close it with the **×** at its top right. Premiere's API can't close it. |
-| A Premiere export or preview never finishes | Templates made in After Effects render through After Effects in the background and can stall. `pr_export` returns "rendering" instead of hanging; check later with `pr_export_status`. Other tools keep working. |
-| Anything else | Ask the AI to call `ae_logs`, or run `doctor`, and [open an issue](https://github.com/gshudhanshu/adobe-mcp-server/issues). |
-
 ## Tools
 
 107 tools: After Effects 24, Premiere Pro 39, Photoshop 21, Illustrator 23. **What works and what Adobe doesn't allow:** [After Effects](COVERAGE.md), [Premiere Pro](COVERAGE-premiere.md), [Photoshop](COVERAGE-photoshop.md), [Illustrator](COVERAGE-illustrator.md).
 
-### After Effects
+<details>
+<summary><b>After Effects</b>: all 24 tools</summary>
 
 | Tool | What it does |
 |---|---|
@@ -306,7 +221,10 @@ Round trip: OK in 97 ms via panel (AE 27.0.1x10, project "MyProject.aep")
 
 Property paths look like `Position`, `Transform/Opacity`, `Text/Source Text`, or `Effects/Gaussian Blur/Blurriness`. Names are case-insensitive, and matchNames (`ADBE Transform Group/ADBE Position`) work in every language version of After Effects.
 
-### Premiere Pro (preview)
+</details>
+
+<details>
+<summary><b>Premiere Pro</b>: all 39 tools</summary>
 
 | Tool | What it does |
 |---|---|
@@ -353,7 +271,10 @@ Sequences are picked by id or name. If you leave it out, the open sequence is us
 
 Clips are addressed as `{ "track": "V1", "start": 4 }` (or `index`), with an optional `name` safety check. Edits apply to the linked audio/video part too, snap to frames, and are each one undo step (`MCP: ...` in Edit › Undo). Every edit reads the timeline back: the result lists what was placed, moved or removed, and anything that didn't come out as asked.
 
-### Photoshop (preview)
+</details>
+
+<details>
+<summary><b>Photoshop</b>: all 21 tools</summary>
 
 | Tool | What it does |
 |---|---|
@@ -376,7 +297,10 @@ Clips are addressed as `{ "track": "V1", "start": 4 }` (or `index`), with an opt
 | `ps_history` | List, undo, redo |
 | `ps_run_js` | Escape hatch: Photoshop UXP JavaScript / batchPlay |
 
-### Illustrator (preview)
+</details>
+
+<details>
+<summary><b>Illustrator</b>: all 23 tools</summary>
 
 | Tool | What it does |
 |---|---|
@@ -398,56 +322,23 @@ Clips are addressed as `{ "track": "V1", "start": 4 }` (or `index`), with an opt
 | `ai_history` | Undo / redo N steps |
 | `ai_run_jsx` | Escape hatch: Illustrator ExtendScript |
 
-## How it works
+</details>
 
-```
-MCP client ⇄ adobe-mcp-server (Node) ⇄ job file ⇄ After Effects (ExtendScript)
-                                         ├─ background runner or panel picks it up (fast, AE stays behind), or
-                                         └─ AfterFX -r / AppleScript DoScriptFile (no install; brings AE to the front)
-```
-Each call becomes one self-contained job with a unique id, and its result comes back in a file with that id. Results can't be mixed up or stale. The runner, the panel or the command line claims a job by renaming it, so a job never runs twice. Dialogs are suppressed while a job runs, so a script can't hang After Effects on a modal dialog.
+## What's next
 
-## Results you can trust
+- **More apps:** Media Encoder, Audition, Animate and InDesign
+- **After Effects:** text animators, Motion Graphics template export
+- **Photoshop:** Generative Fill, smart object editing
+- **Illustrator:** character styles, live effects, Image Trace
 
-Every change is read back from After Effects, and the result says what really happened:
+Want something sooner? [Open an issue](https://github.com/gshudhanshu/adobe-mcp-server/issues) and say what you'd use it for.
 
-| `outcome` | Meaning |
-|---|---|
-| `verified` | Applied, and the value read back matches the request |
-| `partial` | Some of it applied; `failed` / `mismatches` say what didn't (e.g. a value out of range, a marker that replaced another) |
-| `not_applied` | Nothing was confirmed (reported as an error, never as success) |
-| `unknown` | After Effects started the command but never answered (e.g. a long render). Check before retrying; nothing is re-sent automatically |
+## Contributing
 
-Each change is one undo step named `MCP: ...`.
+Bug reports, test results on your setup (macOS especially) and new tools are all welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md); items marked 🧩 in [COVERAGE.md](COVERAGE.md) make good first pull requests. Report security issues privately ([SECURITY.md](SECURITY.md)).
 
-## Errors and dialogs
-
-- Script errors come back with the message, ExtendScript line and a hint.
-- If After Effects is blocked by a dialog, the tool fails fast with the dialog's title; `ae_dialogs` returns a **screenshot of the dialog** and can close it (same as Esc: OK for errors, Cancel for questions).
-- Commands that time out are cancelled, so they never run later by surprise.
-- `ae_logs` shows recent commands with timing and errors.
-
-## When an app is busy or stuck
-
-A command never hangs your AI app. If Photoshop, Premiere Pro or After Effects doesn't answer in time, the call ends with a clear message: whether the app never picked the command up (a dialog may be open) or started it and is still working (it may still finish, so don't repeat it blindly).
-
-The status tools (`ae_status`, `pr_status`, `ps_status`) answer even while a command is stuck, and include a `busy` report:
-
-- the command the app is running, and for how long
-- how many commands are waiting behind it
-- commands that timed out but may still be running, and ones that finished late (with whether they succeeded)
-- for After Effects, the text of any open dialog
-
-```json
-"busy": {
-  "running": { "cmd": "runJs", "started": true, "runningForSeconds": 2 },
-  "queued": 1,
-  "timedOut": [],
-  "summary": "Photoshop has been running \"runJs\" for 2s. 1 more command is waiting behind it. Wait, or check Photoshop for an open dialog, before sending more changes."
-}
-```
-
-## Development
+<details>
+<summary><b>Build and test it yourself</b></summary>
 
 ```bash
 npm install && npm run build && npm test
@@ -455,45 +346,14 @@ node test/live/client.mjs '[["ae_status"]]'          # call tools against a runn
 node test/live/client.mjs "$(cat test/live/batch1.json)"  # live write tests (use a blank project)
 ```
 
-## Contributing
+</details>
 
-Contributions are welcome: bug reports, live-test results on your setup (macOS especially), new tools, and coverage findings. Start with [CONTRIBUTING.md](CONTRIBUTING.md); items marked 🧩 in [COVERAGE.md](COVERAGE.md) make good first pull requests. Report security issues privately ([SECURITY.md](SECURITY.md)).
+## Credits and license
 
-## Configuration
+Inspired by [Dakkshin/after-effects-mcp](https://github.com/Dakkshin/after-effects-mcp) (MIT). This is an independent implementation. Not affiliated with or endorsed by Adobe.
 
-| Variable | Purpose |
-|---|---|
-| `AE_MCP_EXECUTABLE` | Path to `AfterFX.com` (Windows) or the `.app` (macOS) if auto-detection picks the wrong version |
-| `AE_MCP_DISABLE_SCRIPT=1` | Remove the `ae_run_script` tool |
-| `AI_MCP_EXECUTABLE` | Path to `Illustrator.exe` (Windows) or the `.app` (macOS) if auto-detection picks the wrong version |
-| `AI_MCP_DISABLE_SCRIPT=1` | Remove the `ai_run_jsx` tool |
-| `ADOBE_MCP_APPS` | Which apps' tools to list, e.g. `ai,ps` (default: `ae,pr,ps,ai`). Fewer tools use less of your AI's context |
-| `ADOBE_MCP_FFMPEG` | Full path to ffmpeg, if it isn't on the PATH |
-| `ADOBE_MCP_HOME` | Override the bridge folder (default `%USERPROFILE%\.adobe-mcp` on Windows, `~/Library/Application Support/adobe-mcp` on macOS) |
+[MIT](LICENSE)
 
-If commands time out, enable **Preferences › Scripting & Expressions › Allow Scripts to Write Files and Access Network** in After Effects.
+---
 
-## Roadmap
-
-- [x] After Effects core: comps, layers, keyframes, expressions, effects, preview, render
-- [ ] Text animators, shape operators, Essential Graphics / MOGRT export, aerender jobs
-- [ ] One-command setup for every MCP client, plus a `.mcpb` bundle
-- [x] Premiere Pro: plugin, connection hub, project and timeline reading, import, sequences, frame preview
-- [x] Premiere Pro editing: insert/overwrite, move, trim, ripple delete, duplicate, enable, markers (razor on 27.1+)
-- [x] Premiere Pro: effects and keyframes, transitions, volume, MOGRTs, export, transcripts
-- [x] Premiere Pro from audio: jump cuts, transcript cuts, ducking, audio sync, vertical versions
-- [x] Photoshop: documents, layers, text, adjustments, filters, selections, canvas, color modes, Actions, pixel measurements, place image, preview, history
-- [x] Photoshop: Select Subject / Sky, Remove Background, layer masks, layer styles
-- [ ] Photoshop: Generative Fill, export presets, smart object editing, more adjustments
-- [x] Illustrator: documents, artboards, layers, shapes, text, Pathfinder, masks, align, swatches, gradients, placed images, PNG/JPG/SVG export, preview, undo
-- [x] Illustrator: Bezier curves and SVG paths, stroke styles, text on paths, threaded text
-- [ ] Illustrator: character styles, live effects, Image Trace, symbols, Actions
-- [ ] UXP bridge for After Effects once UXP leaves beta
-
-## Credits
-
-Inspired by [Dakkshin/after-effects-mcp](https://github.com/Dakkshin/after-effects-mcp) (MIT). This is an independent implementation.
-
-## License
-
-MIT
+<p align="center">⭐ <b>Finding it useful? <a href="https://github.com/gshudhanshu/adobe-mcp-server">Star the repo on GitHub</a></b> and share it with an editor or designer you know.</p>
