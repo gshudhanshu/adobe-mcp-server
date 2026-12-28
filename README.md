@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/gshudhanshu/adobe-mcp-server/main/site/img/banner.jpg" alt="A film strip, an animation curve, a cut-out runner and a vector leaf, floating side by side" width="100%">
+<img src="https://raw.githubusercontent.com/gshudhanshu/adobe-mcp-server/main/site/img/banner.jpg" alt="Adobe MCP Server for After Effects, Premiere Pro, Photoshop and Illustrator. The request &quot;Cut out this shoe and make it leap&quot; next to a leaping running shoe with a vector outline, a keyframed motion path and a transparent cut-out" width="100%">
 
 # Adobe MCP Server
 
@@ -18,9 +18,9 @@
 
 | Before | After |
 |:---:|:---:|
-| <img src="https://raw.githubusercontent.com/gshudhanshu/adobe-mcp-server/main/site/img/shoe-before.jpg" alt="A coral running shoe on a cluttered desk" width="420"> | <img src="https://raw.githubusercontent.com/gshudhanshu/adobe-mcp-server/main/site/img/shoe-after.jpg" alt="The same shoe cut out and tilted on a teal backdrop, over the headline FASTER" width="420"> |
+| <img src="https://raw.githubusercontent.com/gshudhanshu/adobe-mcp-server/main/site/img/shoe-before.jpg" alt="A coral running shoe on a cluttered desk" width="420"> | <img src="https://raw.githubusercontent.com/gshudhanshu/adobe-mcp-server/main/site/img/shoe-after.jpg" alt="The same shoe cut out and leaping on a peach backdrop, in front of the headline FASTER" width="420"> |
 
-<p align="center"><sub>A real edit: this server's tools removed the background and added the backdrop, headline and shadow in Photoshop, in 14 calls. Every layer stays editable. The banner and the sample photo were made with ChatGPT.</sub></p>
+<p align="center"><sub>A real edit: this server's tools removed the background and added the backdrop, headline and shadows in Photoshop, in 18 calls. Every layer stays editable. The banner artwork and the sample photo were made with ChatGPT.</sub></p>
 
 It works with Claude, Cursor, Codex, VS Code, Gemini, Windsurf and any other app that supports MCP, on Windows and macOS. It's free and open source.
 

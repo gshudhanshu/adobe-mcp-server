@@ -9,14 +9,14 @@
  {
   "tool": "ps_document_info",
   "args": {
-   "doc": 60
+   "doc": 100
   },
   "outcome": "read"
  },
  {
   "tool": "ps_layer_op",
   "args": {
-   "doc": 60,
+   "doc": 100,
    "op": "duplicate",
    "layer": 1,
    "name": "Shoe"
@@ -26,7 +26,7 @@
  {
   "tool": "ps_layer_op",
   "args": {
-   "doc": 60,
+   "doc": 100,
    "op": "removeBackground",
    "layer": "Shoe"
   },
@@ -35,7 +35,7 @@
  {
   "tool": "ps_set_layer",
   "args": {
-   "doc": 60,
+   "doc": 100,
    "layer": 1,
    "visible": false
   },
@@ -52,7 +52,7 @@
  {
   "tool": "ps_layer_op",
   "args": {
-   "doc": 60,
+   "doc": 100,
    "op": "moveTo",
    "layer": "Backdrop",
    "target": "Shoe",
@@ -63,13 +63,13 @@
  {
   "tool": "ps_add_layer",
   "args": {
-   "doc": 60,
+   "doc": 100,
    "type": "text",
    "name": "Headline",
    "text": "FASTER",
    "font": "Impact",
    "fontSize": 520,
-   "color": "#ffd9a0",
+   "color": "#15242c",
    "position": [
     60,
     499
@@ -80,11 +80,11 @@
  {
   "tool": "ps_set_layer",
   "args": {
-   "doc": 60,
+   "doc": 100,
    "layer": "Headline",
    "position": [
-    60,
-    70
+    56,
+    58
    ]
   },
   "outcome": "verified"
@@ -92,7 +92,7 @@
  {
   "tool": "ps_layer_op",
   "args": {
-   "doc": 60,
+   "doc": 100,
    "op": "moveTo",
    "layer": "Headline",
    "target": "Shoe",
@@ -101,17 +101,63 @@
   "outcome": "verified"
  },
  {
+  "tool": "ps_add_layer",
+  "args": {
+   "doc": 100,
+   "type": "pixel",
+   "name": "Ground shadow"
+  },
+  "outcome": "verified"
+ },
+ {
+  "tool": "ps_layer_op",
+  "args": {
+   "doc": 100,
+   "op": "moveTo",
+   "layer": "Ground shadow",
+   "target": "Shoe",
+   "placement": "below"
+  },
+  "outcome": "verified"
+ },
+ {
+  "tool": "ps_selection",
+  "args": {
+   "doc": 100,
+   "op": "ellipse",
+   "bounds": [
+    480,
+    976,
+    1380,
+    1006
+   ],
+   "feather": 13,
+   "layer": "Ground shadow",
+   "fill": "#7a2f1a",
+   "fillOpacity": 55
+  },
+  "outcome": "verified"
+ },
+ {
+  "tool": "ps_selection",
+  "args": {
+   "doc": 100,
+   "op": "none"
+  },
+  "outcome": "verified"
+ },
+ {
   "tool": "ps_set_layer",
   "args": {
-   "doc": 60,
+   "doc": 100,
    "layer": "Shoe",
    "scale": [
-    84
+    88
    ],
-   "rotate": -12,
+   "rotate": 20,
    "position": [
-    230,
-    335
+    215,
+    338
    ]
   },
   "outcome": "verified"
@@ -119,14 +165,14 @@
  {
   "tool": "ps_layer_style",
   "args": {
-   "doc": 60,
+   "doc": 100,
    "layer": "Shoe",
    "style": "dropShadow",
    "params": {
-    "color": "#00131a",
-    "opacity": 65,
-    "size": 60,
-    "distance": 45,
+    "color": "#5a1f10",
+    "opacity": 45,
+    "size": 50,
+    "distance": 30,
     "angle": 100
    }
   },
@@ -135,11 +181,11 @@
  {
   "tool": "ps_add_layer",
   "args": {
-   "doc": 60,
+   "doc": 100,
    "type": "adjustment",
    "adjustment": "vibrance",
    "params": {
-    "vibrance": 15
+    "vibrance": 12
    },
    "name": "Vibrance"
   },
@@ -148,7 +194,7 @@
  {
   "tool": "ps_preview",
   "args": {
-   "doc": 60,
+   "doc": 100,
    "maxSize": 1536
   },
   "outcome": "read"
