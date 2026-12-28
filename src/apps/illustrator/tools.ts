@@ -7,7 +7,9 @@ import { describeActivity } from "../../core/hub.js";
 import { shrinkImage } from "../../core/image.js";
 import { handle, ok, receipt } from "../../core/respond.js";
 import { AI_WINDOWS, IllustratorBridge } from "./bridge.js";
-import { findIllustrator, launchIllustrator } from "./host.js";
+import { launchResult } from "../../core/app-tools.js";
+import { describeStartup, launchedRecently, STATUS_WAIT_MS } from "../../core/startup.js";
+import { illustratorHost } from "./host.js";
 import { anchorsFrom, bezierBounds, parseSvgPath, transformSubpaths, type AnchorInput, type Subpath } from "./svgpath.js";
 
 // ------------------------------------------------------------ shared schemas
@@ -42,12 +44,12 @@ export function registerIllustratorTools(server: McpServer, bridge = new Illustr
       annotations: READ,
     },
     handle(async () => {
-      const ai = await findIllustrator(true);
-      if (!ai?.running) {
+      const ai = await illustratorHost.find(true);
+      if (!ai?.running && !launchedRecently(AI_WINDOWS)) {
         return ok({
           connected: false,
           installed: ai ? { executable: ai.executable, version: ai.year } : null,
-          hint: ai ? "Illustrator is installed but not running. Call ai_launch, wait until it has loaded, then call ai_status again." : "Illustrator was not found. Install it, or set AI_MCP_EXECUTABLE.",
+          hint: ai ? "Illustrator is installed but not running. Call ai_launch." : "Illustrator was not found. Install it, or set AI_MCP_EXECUTABLE.",
         });
       }
       const act = bridge.activity();
@@ -56,9 +58,11 @@ export function registerIllustratorTools(server: McpServer, bridge = new Illustr
         const dialog = describeAppDialogs(AI_WINDOWS, await getAppDialogs(AI_WINDOWS));
         return ok({ connected: true, responding: "busy", busy, ...(dialog ? { dialog, hint: "Call ai_dialogs to see or close it." } : {}) });
       }
+      const starting = describeStartup("Illustrator", "ai", await bridge.waitUntilStarted(STATUS_WAIT_MS));
+      if (starting) return ok({ connected: false, starting: true, message: starting.message, hint: starting.hint });
       const t0 = Date.now();
       const res = await bridge.call<Record<string, unknown>>("status", {}, { timeoutMs: 20_000 });
-      return ok({ connected: true, roundTripMs: Date.now() - t0, version: ai.year, ...res, ...(busy ? { busy } : {}) });
+      return ok({ connected: true, roundTripMs: Date.now() - t0, version: (ai ?? (await illustratorHost.find()))?.year, ...res, ...(busy ? { busy } : {}) });
     }),
   );
 
@@ -66,16 +70,18 @@ export function registerIllustratorTools(server: McpServer, bridge = new Illustr
     "ai_launch",
     {
       title: "Launch Illustrator",
-      description: "Start Illustrator (optionally opening a file). Returns at once; Illustrator takes 20-60 s to load, so call ai_status after that.",
+      description: "Start Illustrator (optionally opening a file) and wait until it has loaded (up to 45 s; if it needs longer, the next command waits for the rest).",
       inputSchema: { file: absPath.optional().describe("An .ai, .pdf, .svg or .eps file to open.") },
       annotations: WRITE,
     },
     handle(async ({ file }) => {
-      const ai = await findIllustrator(true);
+      const ai = await illustratorHost.find(true);
       if (!ai) throw new Error("Illustrator is not installed (or set AI_MCP_EXECUTABLE).");
-      if (ai.running) return ok({ alreadyRunning: true, hint: file ? "Use ai_open to open the file." : undefined });
-      await launchIllustrator(ai, file);
-      return ok({ launching: ai.executable, version: ai.year });
+      if (!ai.running) await illustratorHost.launch(ai, file);
+      return ok({
+        ...(ai.running ? { alreadyRunning: true, ...(file ? { note: "Use ai_open to open the file." } : {}) } : { launched: ai.executable, version: ai.year }),
+        ...(await launchResult("Illustrator", "ai", () => bridge.waitUntilStarted(STATUS_WAIT_MS))),
+      });
     }),
   );
 

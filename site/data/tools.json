@@ -6,7 +6,7 @@
    "key": "ae",
    "name": "After Effects",
    "coverage": {
-    "works": 35,
+    "works": 36,
     "script": 52,
     "missing": 13
    }
@@ -76,7 +76,7 @@
   {
    "name": "ae_launch",
    "app": "ae",
-   "summary": "Start After Effects (optionally opening a .aep project).",
+   "summary": "Start After Effects (optionally opening a .aep project) and wait until it has loaded (up to 45 s; if it needs longer, the next command waits for the rest).",
    "readOnly": false
   },
   {
@@ -220,7 +220,7 @@
   {
    "name": "ai_launch",
    "app": "ai",
-   "summary": "Start Illustrator (optionally opening a file).",
+   "summary": "Start Illustrator (optionally opening a file) and wait until it has loaded (up to 45 s; if it needs longer, the next command waits for the rest).",
    "readOnly": false
   },
   {
@@ -358,7 +358,7 @@
   {
    "name": "id_launch",
    "app": "id",
-   "summary": "Start InDesign.",
+   "summary": "Start InDesign and wait until it has loaded (up to 45 s; if it needs longer, the next command waits for the rest).",
    "readOnly": false
   },
   {
@@ -538,7 +538,7 @@
   {
    "name": "au_launch",
    "app": "au",
-   "summary": "Start Audition.",
+   "summary": "Start Audition and wait until it has loaded (up to 45 s; if it needs longer, the next command waits for the rest).",
    "readOnly": false
   },
   {

@@ -152,6 +152,7 @@ If commands time out, enable **Preferences › Scripting & Expressions › Allow
 | Symptom | Fix |
 |---|---|
 | `After Effects did not answer` | Enable **Allow Scripts to Write Files and Access Network** (see above). Close any open dialog in AE. |
+| `… is still starting. Nothing was sent to it` | Normal on a slow start. Commands wait up to 2 minutes until the app has finished loading; ask the AI to try again. If the app shows a question while it loads ("quit unexpectedly"), answer it first. |
 | `After Effects is showing a dialog` | Ask the AI to call `ae_dialogs`. It returns a screenshot of the dialog and can close it. |
 | Timeouts while Media Encoder or Premiere renders an AE comp | Start the background runner or open the Adobe MCP panel (see [After Effects setup](#after-effects-setup)). Commands then go straight to your AE window. |
 | After Effects comes to the front on every command | Start the background runner (see [After Effects setup](#after-effects-setup)). `ae_status` shows which route is in use. |

@@ -15,7 +15,7 @@ import { installMediaEncoderPlugin, uninstallMediaEncoderPlugin } from "./apps/m
 import { registerMediaEncoderTools } from "./apps/mediaencoder/tools.js";
 import { registerPhotoshopTools } from "./apps/photoshop/tools.js";
 import { IllustratorBridge } from "./apps/illustrator/bridge.js";
-import { findIllustrator } from "./apps/illustrator/host.js";
+import { illustratorHost } from "./apps/illustrator/host.js";
 import { registerIllustratorTools } from "./apps/illustrator/tools.js";
 import { auditionHost, AuditionBridge } from "./apps/audition/bridge.js";
 import { registerAuditionTools } from "./apps/audition/tools.js";
@@ -93,7 +93,7 @@ async function doctor() {
   const me = await hub.waitFor("mediaencoder", 1500);
   console.log(`Media Encoder plugin: ${me ? `connected (Media Encoder ${me.appVersion}, plugin ${me.pluginVersion})` : `not connected. Install with "adobe-mcp-server install mediaencoder", then restart Media Encoder and open the Adobe MCP panel (needs version 27 or newer).`}`);
   hub.stop();
-  const ai = await findIllustrator(true);
+  const ai = await illustratorHost.find(true);
   console.log(`Illustrator: ${ai ? `${ai.executable} (${ai.running ? "running" : "not running"})` : "not found"}`);
   if (ai?.running) {
     try {

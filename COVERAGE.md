@@ -17,6 +17,7 @@ Sources: [After Effects Scripting Guide](https://ae-scripting.docsforadobe.dev/)
 
 | Feature | Status | How |
 |---|---|---|
+| Start After Effects | ✅ | `ae_launch` waits until it has loaded. Commands sent while it is still loading wait too |
 | Project info, list comps and footage | ✅ | `ae_status`, `ae_project_overview` |
 | Save, Save As | ✅ | `ae_save_project` |
 | New / open / close project | 🧩 | `app.newProject()`, `app.open()`, `project.close()` (tested via `ae_run_script`) |

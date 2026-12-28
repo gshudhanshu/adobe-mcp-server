@@ -9,7 +9,7 @@ export interface DialogApp {
   process: string;
   /** Wildcard for the main window's class, e.g. "AE_CApplication*", "illustrator". */
   mainClass: string;
-  /** The app can ask something while it starts, before its main window exists (Audition after a crash). */
+  /** The app can ask something while it starts, before its main window exists ("quit unexpectedly" after a crash). */
   startup?: boolean;
   /** Name used in messages, e.g. "After Effects". */
   label: string;
@@ -66,6 +66,11 @@ public static class AeMcpWin {
     EnumChildWindows(h, (c, l) => { var t = Text(c); if (t.Length > 0 && IsWindowVisible(c) && !t.StartsWith("OS_") && !t.StartsWith("DroverLord")) r.Add(t); return true; }, IntPtr.Zero);
     return r;
   }
+  public static bool HasButton(IntPtr h) {
+    bool r = false;
+    EnumChildWindows(h, (c, l) => { if (IsWindowVisible(c) && Cls(c) == "Button" && Text(c).Length > 0) r = true; return !r; }, IntPtr.Zero);
+    return r;
+  }
 }
 '@
 }
@@ -89,7 +94,7 @@ foreach ($w in $wins) {
 $starting = $false
 if (-not $main -and $env:AEMCP_STARTUP) {
   foreach ($w in $wins) {
-    if ([AeMcpWin]::Cls($w) -ne '#32770' -or [AeMcpWin]::Text($w) -eq '' -or -not ($wins -contains [AeMcpWin]::GetWindow($w, 4))) { continue }
+    if ([AeMcpWin]::Cls($w) -ne '#32770' -or [AeMcpWin]::Text($w) -eq '' -or -not (($wins -contains [AeMcpWin]::GetWindow($w, 4)) -or [AeMcpWin]::HasButton($w))) { continue }
     $starting = $true; $blocked = $true
     $dialogs += [pscustomobject]@{ hwnd = [int64]$w; title = [AeMcpWin]::Text($w); cls = '#32770'; text = @([AeMcpWin]::ChildTexts($w) | Select-Object -First 20) }
   }

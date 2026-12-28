@@ -1,18 +1,18 @@
 import type { DialogApp } from "../../core/dialogs.js";
 import { buildScriptJob, ScriptBridge } from "../../core/script-bridge.js";
-import { deliverJob, findIllustrator, type AiInstall } from "./host.js";
+import { deliverJob, illustratorHost } from "./host.js";
 import LIB from "./jsx/lib.jsx";
 import OPS from "./jsx/ops.jsx";
 
-export const AI_WINDOWS: DialogApp = { process: "Illustrator", mainClass: "illustrator", label: "Illustrator" };
+export const AI_WINDOWS: DialogApp = { process: "Illustrator", mainClass: "illustrator", startup: true, label: "Illustrator" };
 
 /** Illustrator over COM / AppleScript. One call is one undo step (tested on 29.3). */
-export class IllustratorBridge extends ScriptBridge<AiInstall> {
+export class IllustratorBridge extends ScriptBridge {
   constructor() {
     super({
       key: "illustrator", label: "Illustrator", prefix: "ai", windows: AI_WINDOWS, env: "AI_MCP_EXECUTABLE",
       undoHint: "If anything changed before the error, ai_history undo reverts this whole call.",
-      find: findIllustrator, deliver: deliverJob, buildJob: buildAiJob,
+      find: illustratorHost.find, deliver: deliverJob, buildJob: buildAiJob,
     });
   }
 }

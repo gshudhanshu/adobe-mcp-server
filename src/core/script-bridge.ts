@@ -6,6 +6,7 @@ import { describeAppDialogs, getAppDialogs, type DialogApp } from "./dialogs.js"
 import { BridgeError, HostError } from "./errors.js";
 import type { Activity } from "./hub.js";
 import { appDirs, jsxLiteral, jsxPath, type AppDirs } from "./paths.js";
+import { describeStartup, launchedRecently, START_WAIT_MS, waitUntilStarted, type Startup } from "./startup.js";
 
 declare const __VERSION__: string;
 
@@ -14,6 +15,8 @@ export interface RunOptions {
   write?: boolean;
   timeoutMs?: number;
   label?: string;
+  /** How long to wait for an app that is still starting (on top of timeoutMs). */
+  startWaitMs?: number;
 }
 
 const DIALOG_CHECK_AFTER_MS = 3_000;
@@ -24,7 +27,7 @@ class DialogBlockedError extends Error {
   constructor(public description: string) { super(description); }
 }
 
-export interface FoundApp { executable: string; year?: string; running: boolean }
+export interface FoundApp { executable: string; year?: string; running: boolean; pid?: number; startedAt?: number }
 export interface Delivery { done: Promise<{ error?: string }>; kill: () => void }
 
 /** What a ScriptBridge needs to know about one app. */
@@ -42,6 +45,8 @@ export interface ScriptApp<F extends FoundApp = FoundApp> {
   undoHint: string;
   find(force?: boolean): Promise<F | null>;
   deliver(app: F, jobFile: string, runnerDir: string, label: string): Delivery;
+  /** Extension of the job files. Default .jsx; Animate runs .jsfl. */
+  jobExt?: string;
   buildJob(id: string, body: string, args: unknown, resultFile: string, cancelFile: string, startedFile: string): string;
 }
 
@@ -108,16 +113,27 @@ export class ScriptBridge<F extends FoundApp = FoundApp> {
     };
   }
 
+  /** Wait until the app has finished starting (see startup.ts). */
+  async waitUntilStarted(maxMs: number): Promise<Startup> {
+    const found = await this.app.find(true);
+    if (!found) return { state: "notRunning" };
+    if (!found.running && !launchedRecently(this.app.windows)) return { state: "notRunning" };
+    return await waitUntilStarted(this.app.windows, maxMs, found);
+  }
+
   private async execute<T>(body: string, args: unknown, opts: RunOptions): Promise<T> {
     const { label: name, prefix } = this.app;
+    const startup = await this.waitUntilStarted(opts.startWaitMs ?? START_WAIT_MS);
+    const problem = describeStartup(name, prefix, startup);
+    if (problem) throw new BridgeError(problem.message, problem.hint, opts.write ? "not_applied" : undefined);
     const found = await this.app.find(true);
     if (!found) throw new BridgeError(`${name} was not found.`, `Install ${name}, or set ${this.app.env} to its executable.`);
-    if (!found.running) throw new BridgeError(`${name} is not running.`, `Call ${prefix}_launch (or open ${name}), wait until it has loaded, then try again.`);
+    if (!found.running) throw new BridgeError(`${name} is not running.`, `Call ${prefix}_launch (or open ${name}), then try again.`);
     // A dialog the user has open blocks scripts: if the job hasn't started after a few
     // seconds, waitForResult checks for one and cancels the job instead of waiting.
 
     const id = `${Date.now()}-${randomUUID().slice(0, 8)}`;
-    const jobFile = path.join(this.dirs.jobs, `${id}.jsx`);
+    const jobFile = path.join(this.dirs.jobs, `${id}${this.app.jobExt ?? ".jsx"}`);
     const resultFile = path.join(this.dirs.results, `${id}.json`);
     const cancelFile = path.join(this.dirs.jobs, `${id}.cancel`);
     const startedFile = path.join(this.dirs.jobs, `${id}.started`);
@@ -186,7 +202,13 @@ export class ScriptBridge<F extends FoundApp = FoundApp> {
     let failedAt = 0;
     while (Date.now() < deadline) {
       if (fs.existsSync(file)) {
-        try { return fs.readFileSync(file, "utf8"); } catch { /* being renamed */ }
+        try {
+          const text = fs.readFileSync(file, "utf8");
+          // An app that cannot rename files (Animate) copies the result into place: wait for all of it.
+          if (/\}\s*$/.test(text)) { JSON.parse(text.replace(/^\uFEFF/, "")); return text; }
+        } catch (e) {
+          if (e instanceof SyntaxError && Date.now() - fs.statSync(file).mtimeMs > 2_000) return fs.readFileSync(file, "utf8");
+        }
       }
       const err = deliveryError();
       if (err) {

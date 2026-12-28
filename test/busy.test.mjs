@@ -2,6 +2,7 @@
 // and status must still answer while a command is stuck.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { createServer } from "node:net";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -11,7 +12,8 @@ import { WebSocket } from "ws";
 
 const home = mkdtempSync(join(tmpdir(), "adobe-mcp-busy-"));
 process.env.ADOBE_MCP_HOME = home;
-process.env.ADOBE_MCP_PORT = String(48000 + Math.floor(Math.random() * 900));
+// A port Windows says is free: Docker and Hyper-V can hold whole ranges.
+process.env.ADOBE_MCP_PORT = String(await new Promise((r) => { const s = createServer(); s.listen(0, "127.0.0.1", () => { const { port } = s.address(); s.close(() => r(port)); }); }));
 let Hub, describeActivity, owner, relay, plugin;
 const out = join("test", ".tmp", `busy-${process.pid}.mjs`);
 

@@ -3,7 +3,7 @@ import { describeAppDialogs, dismissAppDialogs, getAppDialogs, type DialogApp, t
 
 export type { AeDialog, DialogState } from "../../core/dialogs.js";
 
-export const AE_WINDOWS: DialogApp = { process: "AfterFX", mainClass: "AE_CApplication*", label: "After Effects" };
+export const AE_WINDOWS: DialogApp = { process: "AfterFX", mainClass: "AE_CApplication*", startup: true, label: "After Effects" };
 
 /** Is After Effects showing a modal dialog? (Windows only; macOS reports supported=false.) */
 export function getDialogs(screenshotDir?: string): Promise<DialogState> {

@@ -5,7 +5,7 @@ import { buildScriptJob, ScriptBridge, type Delivery, type FoundApp } from "../.
 import BASE from "../../core/jsx/base.jsx";
 import OPS from "./jsx/ops.jsx";
 
-export const ID_WINDOWS: DialogApp = { process: "InDesign", mainClass: "indesign", label: "InDesign" };
+export const ID_WINDOWS: DialogApp = { process: "InDesign", mainClass: "indesign", startup: true, label: "InDesign" };
 
 export const indesignHost = createAppHost({
   label: "InDesign", env: "ID_MCP_EXECUTABLE", image: "InDesign.exe", folder: /^Adobe InDesign( CC)? \d/i, winExe: "InDesign.exe",

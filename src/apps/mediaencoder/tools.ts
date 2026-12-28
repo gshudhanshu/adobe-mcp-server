@@ -3,6 +3,8 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { BridgeError } from "../../core/errors.js";
 import { describeActivity, type Hub } from "../../core/hub.js";
+import { PLUGIN_APPS, pluginStatus, waitForPlugin } from "../../core/plugin-start.js";
+import { STATUS_WAIT_MS } from "../../core/startup.js";
 import { handle, ok, receipt } from "../../core/respond.js";
 import { checkForUpdate, isNewer } from "../../core/update.js";
 import { checkOutputs, checkPaths, type JobInfo } from "./files.js";
@@ -52,7 +54,7 @@ export function registerMediaEncoderTools(server: McpServer, hub: Hub, version: 
   };
 
   const raw = async (cmd: string, args: Record<string, unknown>, timeoutMs?: number) => {
-    await hub.waitFor(APP, 2500);
+    await waitForPlugin(hub, PLUGIN_APPS.mediaencoder);
     return await hub.call(APP, cmd, args, timeoutMs);
   };
 
@@ -65,7 +67,8 @@ export function registerMediaEncoderTools(server: McpServer, hub: Hub, version: 
       annotations: READ,
     },
     handle(async () => {
-      const info = await hub.waitFor(APP, 2500);
+      const { info, starting } = await pluginStatus(hub, PLUGIN_APPS.mediaencoder, STATUS_WAIT_MS);
+      if (starting) return ok(starting);
       if (!info) {
         return ok({
           connected: false,
@@ -97,7 +100,7 @@ export function registerMediaEncoderTools(server: McpServer, hub: Hub, version: 
       inputSchema: {},
       annotations: WRITE,
     },
-    handle(async () => { await hub.waitFor(APP, 2500); return receipt(await updatePlugin()); }),
+    handle(async () => { await waitForPlugin(hub, PLUGIN_APPS.mediaencoder); return receipt(await updatePlugin()); }),
   );
 
   server.registerTool(

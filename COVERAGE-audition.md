@@ -19,7 +19,7 @@ Last reviewed 2026-12-29.
 | Feature | Status | Notes |
 |---|---|---|
 | Connection, version, open documents | ✅ | `au_status` |
-| Start Audition; see or close a blocking dialog | ✅ | `au_launch`, `au_dialogs`. Also sees the "quit unexpectedly" question at startup |
+| Start Audition; see or close a blocking dialog | ✅ | `au_launch`, `au_dialogs`. Also sees the "quit unexpectedly" question at startup. Commands wait while Audition is still loading |
 | Open audio files and sessions | ✅ | `au_open` |
 | Save .wav, .aif, .flac, .mp3, .ogg, .ape, .aac, .wma | ✅ | `au_save`. The file is checked on disk |
 | Convert sample rate, bit depth, mono/stereo | ✅ | `au_save` with `copy` |

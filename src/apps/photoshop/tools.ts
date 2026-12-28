@@ -2,6 +2,8 @@ import * as path from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { describeActivity, type Hub } from "../../core/hub.js";
+import { PLUGIN_APPS, pluginStatus, waitForPlugin } from "../../core/plugin-start.js";
+import { STATUS_WAIT_MS } from "../../core/startup.js";
 import { handle, ok, receipt } from "../../core/respond.js";
 import { checkForUpdate, isNewer } from "../../core/update.js";
 import { bundledPhotoshopVersion, photoshopPackage } from "./install.js";
@@ -64,11 +66,11 @@ export function registerPhotoshopTools(server: McpServer, hub: Hub, version: str
   };
 
   const call = async (cmd: string, args: Record<string, unknown>, timeoutMs?: number) => {
-    await hub.waitFor(APP, 2500);
+    await waitForPlugin(hub, PLUGIN_APPS.photoshop);
     return ok(await hub.call(APP, cmd, args, timeoutMs));
   };
   const write = async (cmd: string, args: Record<string, unknown>, timeoutMs?: number) => {
-    await hub.waitFor(APP, 2500);
+    await waitForPlugin(hub, PLUGIN_APPS.photoshop);
     return receipt(await hub.call(APP, cmd, args, timeoutMs));
   };
 
@@ -81,7 +83,8 @@ export function registerPhotoshopTools(server: McpServer, hub: Hub, version: str
       annotations: READ,
     },
     handle(async () => {
-      const info = await hub.waitFor(APP, 2500);
+      const { info, starting } = await pluginStatus(hub, PLUGIN_APPS.photoshop, STATUS_WAIT_MS);
+      if (starting) return ok(starting);
       if (!info) {
         return ok({
           connected: false,
@@ -115,7 +118,7 @@ export function registerPhotoshopTools(server: McpServer, hub: Hub, version: str
       inputSchema: {},
       annotations: WRITE,
     },
-    handle(async () => { await hub.waitFor(APP, 2500); return receipt((await updatePlugin()) as Record<string, unknown>); }),
+    handle(async () => { await waitForPlugin(hub, PLUGIN_APPS.photoshop); return receipt((await updatePlugin()) as Record<string, unknown>); }),
   );
 
   server.registerTool(
@@ -453,7 +456,7 @@ export function registerPhotoshopTools(server: McpServer, hub: Hub, version: str
       annotations: READ,
     },
     handle(async (args) => {
-      await hub.waitFor(APP, 2500);
+      await waitForPlugin(hub, PLUGIN_APPS.photoshop);
       const r = (await hub.call(APP, "preview", args, 60_000)) as { data: string; mimeType: string; width: number; height: number; document: unknown };
       return {
         content: [

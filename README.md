@@ -82,6 +82,7 @@ Each list shows what works, what works partly, and what Adobe doesn't allow.
 - **It checks its own work.** Every change is read back from the app, so a tool that fails never reports success.
 - **It can see the result.** The AI gets a preview image and can fix mistakes before saying it's done.
 - **Easy to undo.** Each change is a single undo step, named `MCP: …` where the app allows.
+- **It waits for the app.** If an app is still loading, commands wait until it is ready instead of failing.
 - **It stays out of your way.** With the setup above, After Effects keeps working in the background while you use other programs.
 - **It doesn't get stuck silently.** If a dialog blocks the app, your AI is told what it says and can close it.
 - **It stays on your computer.** The plugins accept commands only from your own machine, protected by a private token.

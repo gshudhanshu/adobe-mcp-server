@@ -10,6 +10,7 @@ import {
   normalizeRanges, requireFfmpeg, type Range, type SilenceOpts,
 } from "../../core/audio.js";
 import type { Hub } from "../../core/hub.js";
+import { PLUGIN_APPS, waitForPlugin } from "../../core/plugin-start.js";
 import { handle, ok, receipt } from "../../core/respond.js";
 
 const APP = "premiere";
@@ -39,7 +40,7 @@ const ranges = z.array(z.object({ start: z.number().min(0), end: z.number().min(
 
 export function registerPremiereAudioTools(server: McpServer, hub: Hub) {
   const call = async (cmd: string, args: Record<string, unknown>, timeoutMs = 120_000) => {
-    await hub.waitFor(APP, 2500);
+    await waitForPlugin(hub, PLUGIN_APPS.premiere);
     return (await hub.call(APP, cmd, args, timeoutMs)) as Record<string, unknown>;
   };
 

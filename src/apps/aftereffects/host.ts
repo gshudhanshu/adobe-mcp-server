@@ -2,7 +2,10 @@ import { execFile } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { promisify } from "node:util";
+import { startDetached } from "../../core/app-host.js";
 import { BridgeError } from "../../core/errors.js";
+import { noteLaunch } from "../../core/startup.js";
+import { AE_WINDOWS } from "./dialogs.js";
 
 const run = promisify(execFile);
 
@@ -124,8 +127,8 @@ export async function sendScriptFile(ae: AeInstall, scriptPath: string): Promise
 export async function launchAfterEffects(ae: AeInstall, projectPath?: string): Promise<void> {
   if (process.platform === "win32") {
     const exe = ae.executable.replace(/AfterFX\.com$/i, "AfterFX.exe");
-    const { spawn } = await import("node:child_process");
-    spawn(exe, projectPath ? [projectPath] : [], { detached: true, stdio: "ignore", windowsHide: false, cwd: path.dirname(exe) }).unref();
+    noteLaunch(AE_WINDOWS);
+    startDetached(exe, projectPath ? [projectPath] : []);
     return;
   }
   if (process.platform === "darwin") {

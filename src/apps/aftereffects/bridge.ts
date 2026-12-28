@@ -6,9 +6,10 @@ import * as path from "node:path";
 import { BridgeError, HostError } from "../../core/errors.js";
 import { appDirs, jsxLiteral, jsxPath, type AppDirs } from "../../core/paths.js";
 import { waitForStableFile } from "../../core/image.js";
-import { describeDialogs, getDialogs } from "./dialogs.js";
+import { describeStartup, START_WAIT_MS, waitUntilStarted, type Startup } from "../../core/startup.js";
+import { AE_WINDOWS, describeDialogs, getDialogs } from "./dialogs.js";
 import { findAfterEffects, findHeadlessInstances, sendScriptFile } from "./host.js";
-import { userPanelPath } from "./install.js";
+import { backgroundInstalled, userPanelPath } from "./install.js";
 import LIB from "./jsx/lib.jsx";
 import OPS from "./jsx/ops.jsx";
 
@@ -20,6 +21,8 @@ export interface RunOptions {
   /** Name shown in AE's Edit > Undo menu. Omit for read-only jobs (no undo group). */
   undo?: string;
   timeoutMs?: number;
+  /** How long to wait for an After Effects that is still starting (on top of timeoutMs). */
+  startWaitMs?: number;
   /** Label for the log. */
   label?: string;
   /** Keep the queue locked until AE has finished writing this file (async exports). */
@@ -35,6 +38,9 @@ export interface JobResult<T = unknown> {
 
 const PANEL_FRESH_MS = 3_000;
 const PANEL_CLAIM_MS = 1_500;
+/** The background runner loads at the end of the start: give it this long before using the command line. */
+const RUNNER_LOAD_MS = 10_000;
+const JUST_STARTED_S = 120;
 const DIALOG_CHECK_AFTER_MS = 5_000;
 const DIALOG_CHECK_EVERY_MS = 10_000;
 
@@ -118,7 +124,23 @@ export class AfterEffectsBridge {
     return this.dirs.previews;
   }
 
+  /** Wait until After Effects has finished starting, and its background runner is up (see startup.ts). */
+  async waitUntilStarted(maxMs: number): Promise<Startup> {
+    const s = await waitUntilStarted(AE_WINDOWS, maxMs);
+    if (s.state === "ready" && s.age !== undefined && s.age < JUST_STARTED_S && !this.panelStatus().alive && backgroundInstalled()) {
+      const end = Date.now() + RUNNER_LOAD_MS;
+      while (Date.now() < end && !this.panelStatus().alive) await sleep(250);
+    }
+    return s;
+  }
+
   private async execute<T>(body: string, args: unknown, opts: RunOptions): Promise<JobResult<T>> {
+    const startup = await this.waitUntilStarted(opts.startWaitMs ?? START_WAIT_MS);
+    const problem = describeStartup("After Effects", "ae", startup);
+    if (problem) throw new BridgeError(problem.message, problem.hint, opts.undo ? "not_applied" : undefined);
+    if (startup.state === "notRunning" && !this.panelStatus().alive && !process.env.AE_MCP_EXECUTABLE) {
+      throw new BridgeError("After Effects is not running.", "Start After Effects (or call ae_launch) and try again.", opts.undo ? "not_applied" : undefined);
+    }
     const id = `${Date.now()}-${randomUUID().slice(0, 8)}`;
     const jobFile = path.join(this.dirs.jobs, `${id}.jsx`);
     const resultFile = path.join(this.dirs.results, `${id}.json`);

@@ -29,7 +29,7 @@ var AIMCP = (function () {
         }
         var parts = [];
         // Host objects a script returned by accident: their text, not a walk through the app.
-        try { if (typeof v.hasOwnProperty !== "function" || (v.reflect instanceof Reflection && v.reflect.name !== "Object" && v.reflect.name !== "Error")) return '"' + esc(String(v)) + '"'; }
+        try { if (typeof v.hasOwnProperty !== "function" || (typeof Reflection !== "undefined" && v.reflect instanceof Reflection && v.reflect.name !== "Object" && v.reflect.name !== "Error")) return '"' + esc(String(v)) + '"'; }
         catch (e) { return '"[object]"'; }
         for (var k in v) {
             if (!v.hasOwnProperty(k) || v[k] === undefined || typeof v[k] === "function") continue;

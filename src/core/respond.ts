@@ -1,5 +1,6 @@
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { outcomeOf } from "./activity-log.js";
+import { withSignal } from "./cancel.js";
 import { BridgeError, HostError, type Outcome } from "./errors.js";
 
 const MAX_TEXT = 60_000;
@@ -35,9 +36,9 @@ export function receipt(value: unknown): CallToolResult {
 
 /** Wrap a tool handler so thrown errors become MCP tool errors. */
 export function handle<A>(fn: (args: A) => Promise<CallToolResult>) {
-  return async (args: A): Promise<CallToolResult> => {
+  return async (args: A, extra?: { signal?: AbortSignal }): Promise<CallToolResult> => {
     try {
-      return await fn(args);
+      return await withSignal(extra?.signal, () => fn(args));
     } catch (e) {
       return fail(e);
     }

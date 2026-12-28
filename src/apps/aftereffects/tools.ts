@@ -6,7 +6,10 @@ import { z } from "zod";
 import { decodePcm, findBeats, findSilence, measureLoudness, requireFfmpeg } from "../../core/audio.js";
 import { shrinkImage } from "../../core/image.js";
 import { describeDialogs, dismissDialogs, getDialogs } from "./dialogs.js";
+import { launchResult } from "../../core/app-tools.js";
 import { describeActivity } from "../../core/hub.js";
+import { describeStartup, launchedRecently, STATUS_WAIT_MS } from "../../core/startup.js";
+import { AE_WINDOWS } from "./dialogs.js";
 import { handle, ok, receipt } from "../../core/respond.js";
 import { checkForUpdate } from "../../core/update.js";
 
@@ -80,7 +83,7 @@ export function registerAfterEffectsTools(server: McpServer, bridge = new AfterE
     handle(async () => {
       const ae = await findAfterEffects(true);
       const panel = bridge.panelStatus();
-      if (!ae?.running && !panel.alive) {
+      if (!ae?.running && !panel.alive && !launchedRecently(AE_WINDOWS)) {
         return ok({
           connected: false,
           installed: ae ? { executable: ae.executable, version: ae.year } : null,
@@ -98,6 +101,8 @@ export function registerAfterEffectsTools(server: McpServer, bridge = new AfterE
           ...(dialog ? { dialog, hint: "A dialog is open in After Effects. Call ae_dialogs to read or dismiss it." } : {}),
         });
       }
+      const starting = describeStartup("After Effects", "ae", await bridge.waitUntilStarted(STATUS_WAIT_MS));
+      if (starting) return ok({ connected: false, starting: true, message: starting.message, hint: starting.hint });
       const res = await bridge.call("status", {}, { timeoutMs: 20_000 });
       const upd = await checkForUpdate(VERSION).catch(() => null);
       return ok({
@@ -121,16 +126,18 @@ export function registerAfterEffectsTools(server: McpServer, bridge = new AfterE
     "ae_launch",
     {
       title: "Launch After Effects",
-      description: "Start After Effects (optionally opening a .aep project). Returns immediately; call ae_status after ~30s.",
+      description: "Start After Effects (optionally opening a .aep project) and wait until it has loaded (up to 45 s; if it needs longer, the next command waits for the rest).",
       inputSchema: { project: absPath.optional().describe("Absolute path to an .aep file to open.") },
       annotations: WRITE,
     },
     handle(async ({ project }) => {
       const ae = await findAfterEffects(true);
       if (!ae) throw new Error("After Effects is not installed (or set AE_MCP_EXECUTABLE).");
-      if (ae.running) return ok({ alreadyRunning: true });
-      await launchAfterEffects(ae, project);
-      return ok({ launching: ae.executable });
+      if (!ae.running) await launchAfterEffects(ae, project);
+      return ok({
+        ...(ae.running ? { alreadyRunning: true } : { launched: ae.executable }),
+        ...(await launchResult("After Effects", "ae", () => bridge.waitUntilStarted(STATUS_WAIT_MS))),
+      });
     }),
   );
 

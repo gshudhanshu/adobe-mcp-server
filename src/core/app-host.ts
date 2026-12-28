@@ -5,6 +5,7 @@ import * as path from "node:path";
 import { promisify } from "node:util";
 import { BridgeError } from "./errors.js";
 import type { FoundApp } from "./script-bridge.js";
+import { noteLaunch, processIds } from "./startup.js";
 
 const run = promisify(execFile);
 
@@ -27,19 +28,20 @@ export interface AppHost {
   launch(app: FoundApp, file?: string): Promise<void>;
 }
 
-const yearOf = (p: string) => /(?:^|[\\/])Adobe [A-Za-z ]+? (\d{4})/.exec(p)?.[1];
+const yearOf = (p: string) => /(?:^|[\\/])Adobe [A-Za-z ]+? (\d{4}|\(Beta\))/.exec(p)?.[1];
 
 /** The running copy wins, otherwise the newest installed one. */
 export function createAppHost(spec: HostSpec): AppHost {
   let cache: { at: number; value: FoundApp | null } | null = null;
   const macRunning = new RegExp(`${spec.label}[^/]*\\.app/Contents/MacOS/`);
 
-  async function running(): Promise<string | true | null> {
+  /** Process ids on Windows, the .app on macOS, null when it is not running. */
+  async function running(): Promise<string | number[] | null> {
     try {
       if (process.platform === "win32") {
         // A second copy started to pass on a script has no window and may already be gone.
-        const { stdout } = await run("tasklist", ["/FI", `IMAGENAME eq ${spec.image}`, "/NH", "/FO", "CSV"], { windowsHide: true, timeout: 10_000 });
-        return stdout.toLowerCase().includes(`"${spec.image.toLowerCase()}"`) ? true : null;
+        const pids = await processIds(spec.image);
+        return pids.length ? pids : null;
       }
       const { stdout } = await run("ps", ["-axo", "comm="], { timeout: 5_000 });
       const line = stdout.split("\n").find((l) => macRunning.test(l));
@@ -57,16 +59,17 @@ export function createAppHost(spec: HostSpec): AppHost {
     if (process.platform === "win32" && run1) {
       try {
         const name = spec.image.replace(/\.exe$/i, "");
+        // The path, the process id and the start time, to know whether it can still be loading.
         const { stdout } = await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
-          `[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-Process -Name '${name}' -ErrorAction SilentlyContinue | Where-Object Path | Sort-Object StartTime | Select-Object -First 1 -ExpandProperty Path`,
+          `[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-Process -Name '${name}' -ErrorAction SilentlyContinue | Where-Object Path | Sort-Object StartTime | Select-Object -First 1 | ForEach-Object { "$($_.Id)|$([DateTimeOffset]::new($_.StartTime).ToUnixTimeMilliseconds())|$($_.Path)" }`,
         ], { windowsHide: true, timeout: 15_000 });
-        const exe = stdout.trim();
-        if (exe) return { executable: exe, year: yearOf(exe), running: true };
+        const [pid, at, exe] = stdout.trim().split("|");
+        if (exe) return { executable: exe, year: yearOf(exe), running: true, pid: Number(pid), startedAt: Number(at) };
       } catch { /* fall through */ }
     }
     const base = process.platform === "win32" ? path.join(process.env.ProgramFiles ?? "C:\\Program Files", "Adobe") : "/Applications";
     let dirs: string[] = [];
-    try { dirs = fs.readdirSync(base).filter((d) => spec.folder.test(d)).sort().reverse(); } catch { /* none */ }
+    try { dirs = fs.readdirSync(base).filter((d) => spec.folder.test(d)).sort((a, b) => Number(/\(Beta\)/i.test(a)) - Number(/\(Beta\)/i.test(b)) || b.localeCompare(a)); } catch { /* none */ }
     for (const d of dirs) {
       if (spec.minYear && Number(/(\d{4})/.exec(d)?.[1] ?? 9999) < spec.minYear) continue;
       const exe = process.platform === "win32" ? path.join(base, d, spec.winExe) : path.join(base, d, `${d}.app`);
@@ -80,7 +83,8 @@ export function createAppHost(spec: HostSpec): AppHost {
       if (cache && Date.now() - cache.at < 60_000) {
         if (!force || !cache.value) return cache.value;
         // Started or quit since? Then look again: a running copy may be another version.
-        if (!!(await running()) === cache.value.running) return cache.value;
+        const now = await running(), pid = cache.value.pid;
+        if (!!now === cache.value.running && (!pid || !Array.isArray(now) || now.includes(pid))) return cache.value;
       }
       const value = await look();
       cache = { at: Date.now(), value };
@@ -88,11 +92,19 @@ export function createAppHost(spec: HostSpec): AppHost {
     },
     async launch(app, file) {
       if (process.platform === "win32") {
-        spawn(app.executable, file ? [file] : [], { detached: true, stdio: "ignore", cwd: path.dirname(app.executable) }).unref();
+        noteLaunch({ process: spec.image.replace(/\.exe$/i, ""), mainClass: "", label: spec.label });
+        startDetached(app.executable, file ? [file] : []);
       } else if (process.platform === "darwin") {
         await run("open", ["-a", app.executable, ...(file ? [file] : [])]);
       } else throw new BridgeError(`${spec.label} is not available on ${process.platform}.`);
       cache = null;
     },
   };
+}
+
+/** Start a program that stays open when this server ends. */
+export function startDetached(exe: string, args: string[]) {
+  const child = spawn(exe, args, { detached: true, stdio: "ignore", windowsHide: false, cwd: path.dirname(exe) });
+  child.on("error", () => { /* the launch tool reports that the app did not appear */ });
+  child.unref();
 }

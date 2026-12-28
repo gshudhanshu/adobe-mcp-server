@@ -4,6 +4,8 @@ import * as path from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { describeActivity, type Hub } from "../../core/hub.js";
+import { PLUGIN_APPS, pluginStatus, waitForPlugin } from "../../core/plugin-start.js";
+import { STATUS_WAIT_MS } from "../../core/startup.js";
 import { shrinkImage, waitForStableFile } from "../../core/image.js";
 import { bridgeRoot } from "../../core/paths.js";
 import { handle, ok, receipt } from "../../core/respond.js";
@@ -75,7 +77,8 @@ export function registerPremiereTools(server: McpServer, hub: Hub, version: stri
       annotations: READ,
     },
     handle(async () => {
-      const info = await hub.waitFor(APP, 2500);
+      const { info, starting } = await pluginStatus(hub, PLUGIN_APPS.premiere, STATUS_WAIT_MS);
+      if (starting) return ok(starting);
       if (!info) {
         return ok({
           connected: false,
@@ -858,7 +861,7 @@ function probeDuration(file: string): number | null {
 }
 
 async function ensureConnected(hub: Hub) {
-  await hub.waitFor(APP, 2500);
+  await waitForPlugin(hub, PLUGIN_APPS.premiere);
 }
 
 /** Premiere may add its own extension; accept frame-123.png or frame-123.png.png etc. */

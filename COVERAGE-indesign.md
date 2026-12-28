@@ -20,7 +20,7 @@ Last reviewed 2026-12-29.
 
 | Feature | Status | Notes |
 |---|---|---|
-| Connection, version, open documents; start InDesign; dialogs | ✅ | `id_status`, `id_launch`, `id_dialogs` |
+| Connection, version, open documents; start InDesign; dialogs | ✅ | `id_status`, `id_launch`, `id_dialogs`. Commands wait while InDesign is still loading |
 | New document: size, orientation, margins, columns, bleed, facing pages | ✅ | `id_new_document` |
 | New document from a preset | ☑️ | `id_new_document` with `preset` |
 | Open .indd and .idml | ✅ | `id_open` |
