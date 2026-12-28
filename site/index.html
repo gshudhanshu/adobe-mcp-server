@@ -7,7 +7,7 @@
 <meta name="description" content="Open-source MCP server that lets Claude, Cursor, Codex and other AI agents work inside After Effects, Premiere Pro, Photoshop and Illustrator. Every change is read back from the app.">
 <meta property="og:title" content="Adobe MCP Server">
 <meta property="og:description" content="Let AI agents work inside After Effects, Premiere Pro, Photoshop and Illustrator. Every change is read back from the app.">
-<meta property="og:image" content="img/ps-showcase.jpg">
+<meta property="og:image" content="https://gshudhanshu.github.io/adobe-mcp-server/img/shoe-after.jpg">
 <meta name="theme-color" content="#e8edef">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -49,10 +49,10 @@
 
   <figure class="hero-proof">
     <div class="proof">
-      <img src="img/ps-showcase.jpg" width="1600" height="1000" alt="A teal ceramic vase cut out from a busy background, with a soft drop shadow, on a plain beige backdrop next to the title Vessel.">
+      <img src="img/shoe-after.jpg" width="1536" height="1024" alt="A coral running shoe cut out from a busy desk photo, tilted, with a drop shadow, on a teal backdrop in front of the headline FASTER.">
     </div>
     <figcaption>
-      <p class="tape-head">Made in Photoshop through 16 tool calls, the same ones an agent makes. Every change came back verified.</p>
+      <p class="tape-head">Made in Photoshop through 14 tool calls, the same ones an agent makes. A tick means the change was read back and verified.</p>
       <ol class="tape" id="tape" aria-label="Tool calls that made this image"></ol>
     </figcaption>
   </figure>
@@ -115,23 +115,23 @@
   <figure class="compare">
     <div class="proof">
       <div class="ba" id="ba" style="--pos:50%">
-        <img src="img/ps-showcase.jpg" width="1600" height="1000" alt="After: the vase cut out on a plain backdrop with a shadow and a title.">
-        <div class="ba-before"><img src="img/ps-before.jpg" width="1600" height="1000" alt="Before: the same vase in front of a cluttered, colourful background."></div>
+        <img src="img/shoe-after.jpg" width="1536" height="1024" alt="After: the shoe cut out on a teal backdrop with a shadow and a headline.">
+        <div class="ba-before"><img src="img/shoe-before.jpg" width="1536" height="1024" alt="Before: the same shoe on a cluttered desk."></div>
         <span class="ba-line" aria-hidden="true"></span>
         <label class="sr" for="ba-range">Drag to compare before and after</label>
         <input id="ba-range" type="range" min="0" max="100" value="50">
       </div>
     </div>
-    <figcaption>Drag to compare. Left, the photo the agent was given. Right, its result: Select Subject, a layer mask, a backdrop, a drop shadow and two text layers. The <a href="https://github.com/gshudhanshu/adobe-mcp-server/blob/main/scripts/showcase-photoshop.mjs">script that made it</a> is in the repo.</figcaption>
+    <figcaption>Drag to compare. Left, a sample photo made with ChatGPT. Right, the result in Photoshop: Remove Background, a gradient backdrop, a headline and a drop shadow. The <a href="https://github.com/gshudhanshu/adobe-mcp-server/blob/main/scripts/showcase-photoshop.mjs">script that made it</a> is in the repo.</figcaption>
   </figure>
 
   <figure class="workspace">
     <div class="proof">
-      <img src="img/ps-workspace.jpg" width="1400" height="639" alt="The Photoshop window with the finished vase document open.">
+      <img src="img/shoe-workspace.jpg" width="1600" height="645" alt="The Photoshop window with the finished shoe document open.">
     </div>
     <div class="layers">
       <div class="proof tight">
-        <img src="img/ps-layers.png" width="534" height="676" alt="Photoshop's Layers panel: Vibrance adjustment, Caption and Title text layers, the Vase layer with a mask and a Drop Shadow effect, a Backdrop color fill, and the hidden original Background.">
+        <img src="img/shoe-layers.png" width="536" height="624" alt="Photoshop's Layers panel: Vibrance adjustment, the Shoe layer with a mask and a Drop Shadow effect, the Headline text layer, a Backdrop gradient fill, and the hidden original Background.">
       </div>
       <p>Real layers, not a flattened picture. The mask, the shadow and the text stay editable, and every step is in Photoshop's History, named <q>MCP: …</q>.</p>
     </div>

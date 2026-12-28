@@ -8,7 +8,7 @@ const uxp = require("uxp");
 const { app, core, action, imaging } = ps;
 const PC = ps.constants || {};
 
-const PLUGIN_VERSION = "0.6.0";
+const PLUGIN_VERSION = "0.6.1";
 const DEFAULT_PORT = 47653;
 
 let socket = null;
@@ -526,6 +526,7 @@ const COMMANDS = {
     const d = findDoc(args.doc), l = findLayer(d, args.layer);
     const applied = [], failed = [];
     const b0 = boundsOf(l);
+    let moveFrom = b0;
     await modal("Set layer", d, async () => {
       const step = async (field, fn) => { try { await fn(); applied.push(field); } catch (e) { failed.push({ field, error: String(e.message || e) }); } };
       if (args.name !== undefined) await step("name", () => { l.name = args.name; });
@@ -534,10 +535,12 @@ const COMMANDS = {
       if (args.fillOpacity !== undefined) await step("fillOpacity", () => { l.fillOpacity = args.fillOpacity; });
       if (args.blendMode !== undefined) await step("blendMode", () => { l.blendMode = enumKey(PC.BlendMode, args.blendMode); });
       if (args.locked !== undefined) await step("locked", () => { l.allLocked = args.locked; });
-      if (args.scale) await step("scale", () => l.scale(args.scale[0], args.scale[1] == null ? args.scale[0] : args.scale[1]));
-      if (args.rotate) await step("rotate", () => l.rotate(args.rotate));
-      if (args.position) await step("position", () => { const b = boundsOf(l); return l.translate(args.position[0] - b.left, args.position[1] - b.top); });
-      if (args.offset) await step("offset", () => l.translate(args.offset[0], args.offset[1]));
+      if (args.scale) await step("scale", () => transform(d, l, () => l.scale(args.scale[0], args.scale[1] == null ? args.scale[0] : args.scale[1])));
+      if (args.rotate) await step("rotate", () => transform(d, l, () => l.rotate(args.rotate)));
+      const bt = boundsOf(l); // position and offset are measured after scale and rotate
+      if (args.position) await step("position", () => { const b = boundsOf(l); return transform(d, l, () => l.translate(args.position[0] - b.left, args.position[1] - b.top)); });
+      if (args.offset) await step("offset", () => transform(d, l, () => l.translate(args.offset[0], args.offset[1])));
+      moveFrom = args.position ? { left: args.position[0], top: args.position[1] } : bt;
       if (args.text) {
         const t = safe0(() => l.textItem);
         if (!t) failed.push({ field: "text", error: "Not a text layer." });
@@ -556,8 +559,14 @@ const COMMANDS = {
     if (args.visible !== undefined && applied.includes("visible") && out.visible !== args.visible) mism.push({ field: "visible", requested: args.visible, actual: out.visible });
     if (args.opacity !== undefined) chk("opacity", args.opacity, out.opacity, 0.5);
     if (args.blendMode !== undefined) chk("blendMode", args.blendMode, out.blendMode);
-    if (args.position && out.bounds && (Math.abs(out.bounds.left - args.position[0]) > 1 || Math.abs(out.bounds.top - args.position[1]) > 1)) mism.push({ field: "position", requested: args.position, actual: [out.bounds.left, out.bounds.top] });
-    if (args.offset && out.bounds && b0 && (Math.abs(out.bounds.left - b0.left - args.offset[0]) > 1 || Math.abs(out.bounds.top - b0.top - args.offset[1]) > 1)) mism.push({ field: "offset", requested: args.offset, actual: [round(out.bounds.left - b0.left), round(out.bounds.top - b0.top)] });
+    const wantPos = args.position && [args.position[0] + (args.offset ? args.offset[0] : 0), args.position[1] + (args.offset ? args.offset[1] : 0)];
+    if (wantPos && out.bounds && (Math.abs(out.bounds.left - wantPos[0]) > 1 || Math.abs(out.bounds.top - wantPos[1]) > 1)) mism.push({ field: "position", requested: args.position, actual: [out.bounds.left, out.bounds.top] });
+    if (args.offset && !args.position && out.bounds && moveFrom && (Math.abs(out.bounds.left - moveFrom.left - args.offset[0]) > 1 || Math.abs(out.bounds.top - moveFrom.top - args.offset[1]) > 1)) mism.push({ field: "offset", requested: args.offset, actual: [round(out.bounds.left - moveFrom.left), round(out.bounds.top - moveFrom.top)] });
+    // Scale and rotate must change the layer's box (a half turn or a uniform fill may not, so those are not judged).
+    const same = b0 && out.bounds && Math.abs(out.bounds.width - b0.width) < 1 && Math.abs(out.bounds.height - b0.height) < 1;
+    const pixels = !/fill|adjust/i.test(out.kind || "");
+    if (same && pixels && args.scale && applied.includes("scale") && args.scale.some((v) => Math.abs(v - 100) > 1)) mism.push({ field: "scale", requested: args.scale, actual: "the layer's size did not change" });
+    if (same && pixels && !args.scale && args.rotate && applied.includes("rotate") && Math.abs(args.rotate % 90) > 1) mism.push({ field: "rotate", requested: args.rotate, actual: "the layer did not turn" });
     if (args.text && out.text) {
       if (args.text.contents !== undefined) chk("text.contents", args.text.contents, out.text.contents);
       if (args.text.color !== undefined && applied.includes("text.color")) { const want = "#" + colorOf(args.text.color).map((v) => v.toString(16).padStart(2, "0")).join(""); if (out.text.color && out.text.color !== want) mism.push({ field: "text.color", requested: want, actual: out.text.color }); }
@@ -717,9 +726,9 @@ const COMMANDS = {
       if (args.width || args.height) {
         const b = boundsOf(n);
         const sx = args.width ? args.width / b.width * 100 : null, sy = args.height ? args.height / b.height * 100 : null;
-        await n.scale(sx || sy, sy || sx);
+        await transform(d, n, () => n.scale(sx || sy, sy || sx));
       }
-      if (args.position) { const b = boundsOf(n); await n.translate(args.position[0] - b.left, args.position[1] - b.top); }
+      if (args.position) { const b = boundsOf(n); await transform(d, n, () => n.translate(args.position[0] - b.left, args.position[1] - b.top)); }
       return n;
     });
     const out = info(d, l), mism = [];
@@ -775,6 +784,20 @@ const COMMANDS = {
 function selectOnly(d, l) {
   l.selected = true;
   Array.from(d.activeLayers).forEach((x) => { if (x.id !== l.id) x.selected = false; });
+}
+// Photoshop applies translate/scale/rotate to the SELECTED layers, whatever layer object they are
+// called on. Select the wanted layer first, then put the user's selection back.
+async function transform(d, l, fn) {
+  const before = Array.from(d.activeLayers).map((x) => x.id);
+  if (before.length === 1 && before[0] === l.id) return fn();
+  selectOnly(d, l);
+  const now = Array.from(d.activeLayers).map((x) => x.id);
+  if (now.length !== 1 || now[0] !== l.id) throw fail("Could not select the layer, so nothing was moved.");
+  try { return await fn(); }
+  finally {
+    if (before.length) await play(before.map((id, i) => ({ _obj: "select", _target: [{ _ref: "layer", _id: id }], makeVisible: false, ...(i ? { selectionModifier: { _enum: "selectionModifierType", _value: "addToSelection" } } : {}) })));
+    else l.selected = false;
+  }
 }
 async function getProp(l, prop) {
   const r = await action.batchPlay([{ _obj: "get", _target: [{ _property: prop }, { _ref: "layer", _id: l.id }] }], {});

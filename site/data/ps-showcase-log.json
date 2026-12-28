@@ -2,80 +2,100 @@
  {
   "tool": "ps_open",
   "args": {
-   "path": "vase.png"
-  },
-  "outcome": "verified"
- },
- {
-  "tool": "ps_canvas",
-  "args": {
-   "doc": 118,
-   "op": "resizeImage",
-   "width": 1600,
-   "height": 1000
+   "path": "shoe-before.jpg"
   },
   "outcome": "verified"
  },
  {
   "tool": "ps_document_info",
   "args": {
-   "doc": 118
+   "doc": 60
   },
   "outcome": "read"
  },
  {
   "tool": "ps_layer_op",
   "args": {
-   "doc": 118,
+   "doc": 60,
    "op": "duplicate",
    "layer": 1,
-   "name": "Vase"
-  },
-  "outcome": "verified"
- },
- {
-  "tool": "ps_selection",
-  "args": {
-   "doc": 118,
-   "op": "subject",
-   "layer": "Vase"
-  },
-  "outcome": "verified"
- },
- {
-  "tool": "ps_mask",
-  "args": {
-   "doc": 118,
-   "layer": "Vase",
-   "op": "add"
-  },
-  "outcome": "verified"
- },
- {
-  "tool": "ps_selection",
-  "args": {
-   "doc": 118,
-   "op": "none"
-  },
-  "outcome": "verified"
- },
- {
-  "tool": "ps_add_layer",
-  "args": {
-   "doc": 118,
-   "type": "solid",
-   "name": "Backdrop",
-   "color": "#ecdcc8"
+   "name": "Shoe"
   },
   "outcome": "verified"
  },
  {
   "tool": "ps_layer_op",
   "args": {
-   "doc": 118,
+   "doc": 60,
+   "op": "removeBackground",
+   "layer": "Shoe"
+  },
+  "outcome": "verified"
+ },
+ {
+  "tool": "ps_set_layer",
+  "args": {
+   "doc": 60,
+   "layer": 1,
+   "visible": false
+  },
+  "outcome": "verified"
+ },
+ {
+  "tool": "ps_run_js",
+  "args": {
+   "undoName": "Gradient backdrop",
+   "code": "(gradient backdrop)"
+  },
+  "outcome": "read"
+ },
+ {
+  "tool": "ps_layer_op",
+  "args": {
+   "doc": 60,
    "op": "moveTo",
    "layer": "Backdrop",
-   "target": "Vase",
+   "target": "Shoe",
+   "placement": "below"
+  },
+  "outcome": "verified"
+ },
+ {
+  "tool": "ps_add_layer",
+  "args": {
+   "doc": 60,
+   "type": "text",
+   "name": "Headline",
+   "text": "FASTER",
+   "font": "Impact",
+   "fontSize": 520,
+   "color": "#ffd9a0",
+   "position": [
+    60,
+    499
+   ]
+  },
+  "outcome": "verified"
+ },
+ {
+  "tool": "ps_set_layer",
+  "args": {
+   "doc": 60,
+   "layer": "Headline",
+   "position": [
+    60,
+    70
+   ]
+  },
+  "outcome": "verified"
+ },
+ {
+  "tool": "ps_layer_op",
+  "args": {
+   "doc": 60,
+   "op": "moveTo",
+   "layer": "Headline",
+   "target": "Shoe",
    "placement": "below"
   },
   "outcome": "verified"
@@ -83,83 +103,43 @@
  {
   "tool": "ps_set_layer",
   "args": {
-   "doc": 118,
-   "layer": 1,
-   "visible": false
+   "doc": 60,
+   "layer": "Shoe",
+   "scale": [
+    84
+   ],
+   "rotate": -12,
+   "position": [
+    230,
+    335
+   ]
   },
   "outcome": "verified"
  },
  {
   "tool": "ps_layer_style",
   "args": {
-   "doc": 118,
-   "layer": "Vase",
+   "doc": 60,
+   "layer": "Shoe",
    "style": "dropShadow",
    "params": {
-    "color": "#4a2f1c",
-    "opacity": 40,
-    "size": 45,
-    "distance": 35,
-    "angle": 120
+    "color": "#00131a",
+    "opacity": 65,
+    "size": 60,
+    "distance": 45,
+    "angle": 100
    }
   },
   "outcome": "verified"
  },
  {
-  "tool": "ps_set_layer",
-  "args": {
-   "doc": 118,
-   "layer": "Vase",
-   "scale": [
-    85
-   ],
-   "position": [
-    930,
-    110
-   ]
-  },
-  "outcome": "verified"
- },
- {
   "tool": "ps_add_layer",
   "args": {
-   "doc": 118,
-   "type": "text",
-   "name": "Title",
-   "text": "Vessel",
-   "fontSize": 150,
-   "color": "#173f44",
-   "position": [
-    110,
-    470
-   ]
-  },
-  "outcome": "verified"
- },
- {
-  "tool": "ps_add_layer",
-  "args": {
-   "doc": 118,
-   "type": "text",
-   "name": "Caption",
-   "text": "Cut out, shadowed and set by an AI agent",
-   "fontSize": 30,
-   "color": "#4a2f1c",
-   "position": [
-    116,
-    540
-   ]
-  },
-  "outcome": "verified"
- },
- {
-  "tool": "ps_add_layer",
-  "args": {
-   "doc": 118,
+   "doc": 60,
    "type": "adjustment",
    "adjustment": "vibrance",
    "params": {
-    "vibrance": 25
+    "vibrance": 15
    },
    "name": "Vibrance"
   },
@@ -168,8 +148,8 @@
  {
   "tool": "ps_preview",
   "args": {
-   "doc": 118,
-   "maxSize": 1600
+   "doc": 60,
+   "maxSize": 1536
   },
   "outcome": "read"
  }

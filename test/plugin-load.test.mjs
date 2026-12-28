@@ -72,3 +72,25 @@ test("premiere XMP field read and write", () => {
   const z = xmpSet(y, "dc:title", "T");
   assert.equal(xmpField(z, "dc:title"), "T");
 });
+
+test("photoshop moves the requested layer, not the selected one", async () => {
+  const code = readFileSync(new URL("../plugins/photoshop/main.js", import.meta.url), "utf8");
+  // Like Photoshop: translate acts on whatever layers are selected.
+  const mk = (id, name) => ({ id, name, selected: false, kind: "pixel", visible: true, opacity: 100, blendMode: "normal",
+    boundsNoEffects: { left: 0, top: 0, right: 10, bottom: 10 }, async translate(x, y) { for (const l of doc.activeLayers) { const b = l.boundsNoEffects; l.boundsNoEffects = { left: b.left + x, top: b.top + y, right: b.right + x, bottom: b.bottom + y }; } } });
+  const shoe = mk(1, "Shoe"), title = mk(2, "Title");
+  const doc = { id: 9, title: "d", name: "d", layers: [title, shoe], get activeLayers() { return this.layers.filter((l) => l.selected); } };
+  title.selected = true;
+  const app = { activeDocument: doc, documents: [doc] };
+  const batchPlay = async (ds) => { for (const d of ds) if (d._obj === "select") for (const l of doc.layers) l.selected = l.id === d._target[0]._id || (!!d.selectionModifier && l.selected); return ds.map(() => ({})); };
+  const core = { executeAsModal: (fn) => fn({ hostControl: { suspendHistory: async () => 1, resumeHistory: async () => {} } }) };
+  const stubs = { photoshop: { app, core, action: { batchPlay }, imaging: {}, constants: {} }, uxp: { entrypoints: { setup() {} }, storage: { localFileSystem: {} }, host: { version: "26.5.0" } } };
+  const req = (name) => { if (name in stubs) return stubs[name]; throw new Error("no module " + name); };
+  const document = { getElementById: () => ({ textContent: "", className: "", style: {} }) };
+  const { COMMANDS } = new Function("require", "document", "WebSocket", "setTimeout", code + "\n;return { COMMANDS };")(req, document, function () {}, () => 0);
+  const r = await COMMANDS.setLayer({ layer: "Shoe", offset: [5, 7] });
+  assert.equal(r.mismatches, undefined);
+  assert.equal(shoe.boundsNoEffects.left, 5);
+  assert.equal(title.boundsNoEffects.left, 0, "the selected layer stayed put");
+  assert.deepEqual(doc.activeLayers.map((l) => l.name), ["Title"], "the selection was put back");
+});

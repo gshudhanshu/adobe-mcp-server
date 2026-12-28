@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="https://raw.githubusercontent.com/gshudhanshu/adobe-mcp-server/main/site/img/banner.jpg" alt="A film strip, an animation curve, a cut-out runner and a vector leaf, floating side by side" width="100%">
+
 # Adobe MCP Server
 
 **Tell your AI what you want. It does the work inside After Effects, Premiere Pro, Photoshop and Illustrator.**
@@ -16,9 +18,9 @@
 
 | Before | After |
 |:---:|:---:|
-| <img src="https://raw.githubusercontent.com/gshudhanshu/adobe-mcp-server/main/site/img/ps-before.jpg" alt="A teal vase in front of a cluttered, colourful background" width="420"> | <img src="https://raw.githubusercontent.com/gshudhanshu/adobe-mcp-server/main/site/img/ps-showcase.jpg" alt="The same vase cut out on a plain backdrop, with a soft shadow and the title Vessel" width="420"> |
+| <img src="https://raw.githubusercontent.com/gshudhanshu/adobe-mcp-server/main/site/img/shoe-before.jpg" alt="A coral running shoe on a cluttered desk" width="420"> | <img src="https://raw.githubusercontent.com/gshudhanshu/adobe-mcp-server/main/site/img/shoe-after.jpg" alt="The same shoe cut out and tilted on a teal backdrop, over the headline FASTER" width="420"> |
 
-<p align="center"><sub>Real result: background removed, shadow and title added in Photoshop, using 16 of this server's tool calls. The layers stay editable.</sub></p>
+<p align="center"><sub>A real edit: this server's tools removed the background and added the backdrop, headline and shadow in Photoshop, in 14 calls. Every layer stays editable. The banner and the sample photo were made with ChatGPT.</sub></p>
 
 It works with Claude, Cursor, Codex, VS Code, Gemini, Windsurf and any other app that supports MCP, on Windows and macOS. It's free and open source.
 
@@ -64,9 +66,9 @@ The audio requests (pauses, beats, music levels) need [ffmpeg](https://ffmpeg.or
 | App | Versions | What your AI can do | Limits |
 |---|---|---|---|
 | **After Effects** | 2024–2027 | Comps, layers, keyframes, expressions, effects, text, masks, shapes, 3D, rendering | [Full list](COVERAGE.md) |
-| **Premiere Pro** *(preview)* | 25.6+ | Sequences, trims, effects, transitions, titles, transcripts, jump cuts, audio sync, export | [Full list](COVERAGE-premiere.md) |
-| **Photoshop** *(preview)* | 24.2+ | Layers, text, masks, filters, Remove Background, layer styles, color modes, Actions | [Full list](COVERAGE-photoshop.md) |
-| **Illustrator** *(preview)* | 2025 | Shapes, curves, text on paths, Pathfinder, gradients, artboards, PNG, JPG and SVG export | [Full list](COVERAGE-illustrator.md) |
+| **Premiere Pro** | 25.6+ | Sequences, trims, effects, transitions, titles, transcripts, jump cuts, audio sync, export | [Full list](COVERAGE-premiere.md) |
+| **Photoshop** | 24.2+ | Layers, text, masks, filters, Remove Background, layer styles, color modes, Actions | [Full list](COVERAGE-photoshop.md) |
+| **Illustrator** | 2025 | Shapes, curves, text on paths, Pathfinder, gradients, artboards, PNG, JPG and SVG export | [Full list](COVERAGE-illustrator.md) |
 
 Each list shows what works, what works partly, and what Adobe doesn't allow.
 

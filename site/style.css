@@ -158,7 +158,7 @@ main > section { padding-top: clamp(64px, 9vw, 120px); }
 .see h2 { margin-bottom: 36px; }
 .compare { margin: 0 0 64px; }
 .compare figcaption, .workspace figcaption { max-width: var(--measure); color: var(--ink-2); margin: 6px 22px 0; font-size: .95rem; }
-.ba { position: relative; overflow: hidden; aspect-ratio: 16 / 10; --pos: 50%; }
+.ba { position: relative; overflow: hidden; aspect-ratio: 3 / 2; --pos: 50%; }
 .ba > img, .ba-before img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .ba-before { position: absolute; inset: 0; clip-path: inset(0 calc(100% - var(--pos)) 0 0); }
 .ba-line { position: absolute; top: 0; bottom: 0; left: var(--pos); width: 2px; translate: -1px 0; background: #fff; box-shadow: 0 0 0 1px rgba(21,36,44,.35); pointer-events: none; }
