@@ -18,14 +18,14 @@ test("tool schemas are client-safe", { skip: !existsSync(DIST) && "run npm run b
     new StdioClientTransport({
       command: process.execPath,
       args: [DIST],
-      env: { ...process.env, ADOBE_MCP_HOME: home, ADOBE_MCP_NO_UPDATE_CHECK: "1" },
+      env: { ...process.env, ADOBE_MCP_HOME: home, ADOBE_MCP_APPS: "ae,pr,ps,ai,me,id,au", ADOBE_MCP_NO_UPDATE_CHECK: "1" },
     }),
   );
   try {
     const { tools } = await client.listTools();
     assert.ok(tools.length >= 20, `expected the After Effects tools, got ${tools.length}`);
     const names = new Set();
-    let totalBytes = 0;
+    const bytes = {};
     for (const t of tools) {
       assert.match(t.name, /^[a-z][a-z0-9_]{2,63}$/, `bad tool name ${t.name}`);
       assert.ok(!names.has(t.name), `duplicate tool ${t.name}`);
@@ -38,12 +38,16 @@ test("tool schemas are client-safe", { skip: !existsSync(DIST) && "run npm run b
         assert.ok(!(k in s), `${t.name}: top-level "${k}" in input schema`);
       }
       assert.ok(t.annotations && typeof t.annotations.readOnlyHint === "boolean", `${t.name}: missing readOnlyHint`);
-      totalBytes += JSON.stringify(t).length;
+      const app = t.name.slice(0, 2);
+      bytes[app] = (bytes[app] ?? 0) + JSON.stringify(t).length;
     }
     // Keep the whole tool list small enough not to crowd the model's context.
     // About 30k tokens. Users can list fewer apps with ADOBE_MCP_APPS.
-    // All five apps together; ADOBE_MCP_APPS lists fewer for clients with tight context.
-    assert.ok(totalBytes < 125_000, `tool list is ${totalBytes} bytes`);
+    // The five apps that are always listed; InDesign and Audition are listed only where installed.
+    const { id, au, ...always } = bytes;
+    const total = Object.values(always).reduce((a, b) => a + b, 0);
+    assert.ok(total < 125_000, `the default tool list is ${total} bytes`);
+    assert.ok(id < 25_000 && au < 20_000, `InDesign ${id}, Audition ${au} bytes`);
   } finally {
     await client.close();
   }

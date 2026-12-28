@@ -4,7 +4,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
-const APPS = { ae: "After Effects", pr: "Premiere Pro", ps: "Photoshop", ai: "Illustrator", me: "Media Encoder" };
+const APPS = { ae: "After Effects", pr: "Premiere Pro", ps: "Photoshop", ai: "Illustrator", id: "InDesign", au: "Audition", me: "Media Encoder" };
 const c = new Client({ name: "site", version: "0" });
 await c.connect(new StdioClientTransport({
   command: process.execPath,

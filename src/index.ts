@@ -17,6 +17,10 @@ import { registerPhotoshopTools } from "./apps/photoshop/tools.js";
 import { IllustratorBridge } from "./apps/illustrator/bridge.js";
 import { findIllustrator } from "./apps/illustrator/host.js";
 import { registerIllustratorTools } from "./apps/illustrator/tools.js";
+import { auditionHost, AuditionBridge } from "./apps/audition/bridge.js";
+import { registerAuditionTools } from "./apps/audition/tools.js";
+import { InDesignBridge, indesignHost } from "./apps/indesign/bridge.js";
+import { registerInDesignTools } from "./apps/indesign/tools.js";
 import { Hub } from "./core/hub.js";
 import { bridgeRoot } from "./core/paths.js";
 import { slimTransport } from "./core/slim-tools.js";
@@ -25,9 +29,11 @@ import { checkForUpdate } from "./core/update.js";
 declare const __VERSION__: string;
 const VERSION = typeof __VERSION__ === "string" ? __VERSION__ : "dev";
 
-const INSTRUCTIONS = `Controls Adobe After Effects (ae_* tools), Premiere Pro (pr_* tools), Photoshop (ps_* tools), Illustrator (ai_* tools) and Media Encoder (me_* tools) running on this computer.
+const INSTRUCTIONS = `Controls Adobe After Effects (ae_* tools), Premiere Pro (pr_* tools), Photoshop (ps_* tools), Illustrator (ai_* tools), InDesign (id_* tools), Audition (au_* tools) and Media Encoder (me_* tools) running on this computer.
 - Illustrator: start with ai_status, then ai_document_info / ai_list_items for item uuids. Coordinates are points from the active artboard's top-left, y down. Each ai_* change is one undo step (ai_history). Use ai_preview to look at the result.
 - Photoshop: start with ps_status, then ps_document_info for layer ids. Each change is one history step (ps_history undoes it). Use ps_preview to look at the result.
+- InDesign: start with id_status, then id_document_info / id_list_items for item ids. Points from the page's top left, or "10 mm"; pages count from 1. Look with id_preview, and fix overset text before exporting.
+- Audition: start with au_status. au_new_session builds a session in one call; au_mix changes levels, EQ and effects into a new session file; au_process runs one file through effects; au_mixdown exports.
 - Media Encoder: start with me_status, then me_presets for a preset name. me_add_job queues a render, me_wait checks the finished file on disk. The queue is shared with the user: ask before stopping or clearing it.
 - Premiere: start with pr_status, then pr_list_sequences. Pass sequence ids explicitly; results that fell back to the open sequence say usedActiveSequence. Use pr_preview_frame to look at the edit.
 - Start with ae_status, then ae_project_overview / ae_comp_info to learn the project. Use ids from those results.
@@ -43,9 +49,11 @@ async function serve() {
   try { writeUserPanel(); } catch { /* best effort */ }
   void checkForUpdate(VERSION).catch(() => undefined);
   const server = new McpServer({ name: "adobe-mcp-server", version: VERSION }, { instructions: INSTRUCTIONS });
-  const apps = enabledApps();
+  const apps = await enabledApps();
   if (apps.has("ae")) registerAfterEffectsTools(server, new AfterEffectsBridge());
   if (apps.has("ai")) registerIllustratorTools(server, new IllustratorBridge());
+  if (apps.has("id")) registerInDesignTools(server, new InDesignBridge());
+  if (apps.has("au")) registerAuditionTools(server, new AuditionBridge());
   if (apps.has("pr") || apps.has("ps") || apps.has("me")) {
     const hub = new Hub();
     void hub.start(); // listen early so the plugins can connect before the first call
@@ -56,10 +64,17 @@ async function serve() {
   await server.connect(slimTransport(new StdioServerTransport()));
 }
 
-/** ADOBE_MCP_APPS=ae,pr,ps,ai,me limits which apps' tools are listed (default: all). */
-function enabledApps(): Set<string> {
+/**
+ * ADOBE_MCP_APPS=ae,pr,ps,ai,me,id,au picks the apps whose tools are listed. Without it: the
+ * first five always, InDesign and Audition only where they are installed, to keep the list short.
+ */
+async function enabledApps(): Promise<Set<string>> {
   const v = process.env.ADOBE_MCP_APPS?.trim();
-  return new Set(v ? v.split(/[\s,]+/).map((x) => x.toLowerCase()) : ["ae", "pr", "ps", "ai", "me"]);
+  if (v) return new Set(v.split(/[\s,]+/).map((x) => x.toLowerCase()));
+  const apps = new Set(["ae", "pr", "ps", "ai", "me"]);
+  if (await indesignHost.find().catch(() => null)) apps.add("id");
+  if (await auditionHost.find().catch(() => null)) apps.add("au");
+  return apps;
 }
 
 async function doctor() {
@@ -88,6 +103,20 @@ async function doctor() {
     } catch (e) {
       const err = e as Error & { hint?: string };
       console.log(`Illustrator round trip: FAILED - ${err.message}${err.hint ? `\n  Hint: ${err.hint}` : ""}`);
+      process.exitCode = 1;
+    }
+  }
+  for (const [label, host, app] of [["InDesign", indesignHost, () => new InDesignBridge()], ["Audition", auditionHost, () => new AuditionBridge()]] as const) {
+    const found = await host.find(true);
+    console.log(`${label}: ${found ? `${found.executable} (${found.running ? "running" : "not running"})` : "not found"}`);
+    if (!found?.running) continue;
+    try {
+      const t0 = Date.now();
+      const r = await app().call<{ appVersion: string }>("status", {}, { timeoutMs: 20_000 });
+      console.log(`${label} round trip: OK in ${Date.now() - t0} ms (${label} ${r.appVersion})`);
+    } catch (e) {
+      const err = e as Error & { hint?: string };
+      console.log(`${label} round trip: FAILED - ${err.message}${err.hint ? `\n  Hint: ${err.hint}` : ""}`);
       process.exitCode = 1;
     }
   }
@@ -260,7 +289,7 @@ function help() {
 
 Usage:
   adobe-mcp-server                 Start the MCP server (stdio). This is what MCP clients run.
-  adobe-mcp-server doctor          Check that After Effects, Premiere Pro, Photoshop, Illustrator and Media Encoder can be reached.
+  adobe-mcp-server doctor          Check that After Effects, Premiere Pro, Photoshop, Illustrator, InDesign, Audition and Media Encoder can be reached.
   adobe-mcp-server install          Set up every Adobe app found (run as administrator for the docked After Effects panel).
   adobe-mcp-server install premiere   Install the Premiere Pro plugin (required for pr_* tools).
   adobe-mcp-server install photoshop  Install the Photoshop plugin (required for ps_* tools).

@@ -62,7 +62,7 @@ fetch("data/ps-showcase-log.json").then((r) => r.json()).then((log) => {
 }).catch(() => { $(".tape-head").hidden = true; });
 
 // Tool reference
-const APP_NAMES = { ae: "After Effects", pr: "Premiere Pro", ps: "Photoshop", ai: "Illustrator", me: "Media Encoder" };
+const APP_NAMES = { ae: "After Effects", pr: "Premiere Pro", ps: "Photoshop", ai: "Illustrator", id: "InDesign", au: "Audition", me: "Media Encoder" };
 let data = null, filter = "all";
 function renderTools() {
   if (!data) return;

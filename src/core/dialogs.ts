@@ -9,6 +9,8 @@ export interface DialogApp {
   process: string;
   /** Wildcard for the main window's class, e.g. "AE_CApplication*", "illustrator". */
   mainClass: string;
+  /** The app can ask something while it starts, before its main window exists (Audition after a crash). */
+  startup?: boolean;
   /** Name used in messages, e.g. "After Effects". */
   label: string;
 }
@@ -83,6 +85,15 @@ foreach ($w in $wins) {
   if (-not [AeMcpWin]::IsWindowEnabled($w)) { continue }
   $dialogs += [pscustomobject]@{ hwnd = [int64]$w; title = [AeMcpWin]::Text($w); cls = [AeMcpWin]::Cls($w); text = @([AeMcpWin]::ChildTexts($w) | Select-Object -First 20) }
 }
+# While the app starts there is only a splash screen; a dialog on top of it belongs to that.
+$starting = $false
+if (-not $main -and $env:AEMCP_STARTUP) {
+  foreach ($w in $wins) {
+    if ([AeMcpWin]::Cls($w) -ne '#32770' -or [AeMcpWin]::Text($w) -eq '' -or -not ($wins -contains [AeMcpWin]::GetWindow($w, 4))) { continue }
+    $starting = $true; $blocked = $true
+    $dialogs += [pscustomobject]@{ hwnd = [int64]$w; title = [AeMcpWin]::Text($w); cls = '#32770'; text = @([AeMcpWin]::ChildTexts($w) | Select-Object -First 20) }
+  }
+}
 # Floating ScriptUI palettes are owned windows too. Keep real dialogs: standard
 # Windows dialogs (#32770) and AE's own message boxes (titled "After Effects").
 $real = @($dialogs | Where-Object { $_.cls -eq '#32770' -or $_.title -match $env:AEMCP_LABEL -or $_.title -eq '' })
@@ -114,7 +125,7 @@ async function probe(app: DialogApp, action = "", shotDir?: string): Promise<Dia
     const { stdout } = await run(
       "powershell.exe",
       ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", PROBE.replace("__ACTION__", action)],
-      { windowsHide: true, timeout: 30_000, env: { ...process.env, AEMCP_PROC: app.process, AEMCP_MAINCLS: app.mainClass, AEMCP_LABEL: app.label, ...(shotDir ? { AEMCP_SHOT: shotDir } : {}) } },
+      { windowsHide: true, timeout: 30_000, env: { ...process.env, AEMCP_PROC: app.process, AEMCP_MAINCLS: app.mainClass, AEMCP_LABEL: app.label, AEMCP_STARTUP: app.startup ? "1" : "", ...(shotDir ? { AEMCP_SHOT: shotDir } : {}) } },
     );
     const parsed = JSON.parse(stdout.trim() || "{}") as { blocked?: boolean; dialogs?: AeDialog[] | AeDialog };
     const dialogs = Array.isArray(parsed.dialogs) ? parsed.dialogs : parsed.dialogs ? [parsed.dialogs] : [];
@@ -143,7 +154,8 @@ export async function dismissAppDialogs(app: DialogApp): Promise<DialogState> {
   // ignores WM_CLOSE (Illustrator), so then press OK (WM_COMMAND IDOK).
   return probe(app, `foreach ($d in $dialogs) { [void][AeMcpWin]::PostMessage([IntPtr]$d.hwnd, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) }
 Start-Sleep -Milliseconds 400
-foreach ($d in $dialogs) { if ([AeMcpWin]::IsWindow([IntPtr]$d.hwnd)) { [void][AeMcpWin]::PostMessage([IntPtr]$d.hwnd, 0x0111, [IntPtr]1, [IntPtr]::Zero) } }`);
+# Never press the default button of a startup question: Audition's is "Open the recovered session".
+foreach ($d in $dialogs) { if (-not $starting -and [AeMcpWin]::IsWindow([IntPtr]$d.hwnd)) { [void][AeMcpWin]::PostMessage([IntPtr]$d.hwnd, 0x0111, [IntPtr]1, [IntPtr]::Zero) } }`);
 }
 
 /** One-line description for error messages. */

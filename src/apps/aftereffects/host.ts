@@ -125,7 +125,7 @@ export async function launchAfterEffects(ae: AeInstall, projectPath?: string): P
   if (process.platform === "win32") {
     const exe = ae.executable.replace(/AfterFX\.com$/i, "AfterFX.exe");
     const { spawn } = await import("node:child_process");
-    spawn(exe, projectPath ? [projectPath] : [], { detached: true, stdio: "ignore", windowsHide: false }).unref();
+    spawn(exe, projectPath ? [projectPath] : [], { detached: true, stdio: "ignore", windowsHide: false, cwd: path.dirname(exe) }).unref();
     return;
   }
   if (process.platform === "darwin") {

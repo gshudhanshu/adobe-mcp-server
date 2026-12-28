@@ -39,6 +39,24 @@
    }
   },
   {
+   "key": "id",
+   "name": "InDesign",
+   "coverage": {
+    "works": 42,
+    "script": 6,
+    "missing": 1
+   }
+  },
+  {
+   "key": "au",
+   "name": "Audition",
+   "coverage": {
+    "works": 27,
+    "script": 4,
+    "missing": 10
+   }
+  },
+  {
    "key": "me",
    "name": "Media Encoder",
    "coverage": {
@@ -330,6 +348,288 @@
    "app": "ai",
    "summary": "Escape hatch: run ExtendScript (ES3) in Illustrator.",
    "readOnly": false
+  },
+  {
+   "name": "id_status",
+   "app": "id",
+   "summary": "Check whether InDesign is running, its version and open documents, what it is busy with and any dialog blocking it.",
+   "readOnly": true
+  },
+  {
+   "name": "id_launch",
+   "app": "id",
+   "summary": "Start InDesign.",
+   "readOnly": false
+  },
+  {
+   "name": "id_dialogs",
+   "app": "id",
+   "summary": "See the dialog that is blocking InDesign (with a screenshot), or close it the way Esc does.",
+   "readOnly": false
+  },
+  {
+   "name": "id_run_jsx",
+   "app": "id",
+   "summary": "Escape hatch: run ExtendScript (ES3) in InDesign.",
+   "readOnly": false
+  },
+  {
+   "name": "id_document_info",
+   "app": "id",
+   "summary": "Pages (size, margins, columns, parent), layers, counts, and problems: overset text, missing fonts, missing or changed links.",
+   "readOnly": true
+  },
+  {
+   "name": "id_new_document",
+   "app": "id",
+   "summary": "Create a document.",
+   "readOnly": false
+  },
+  {
+   "name": "id_open",
+   "app": "id",
+   "summary": "Open an .indd, .indt or .idml file.",
+   "readOnly": false
+  },
+  {
+   "name": "id_save",
+   "app": "id",
+   "summary": "Save in place, or to a path (.indd, .indt template), which the document then becomes; copy:true writes a copy.",
+   "readOnly": false
+  },
+  {
+   "name": "id_close",
+   "app": "id",
+   "summary": "Close a document.",
+   "readOnly": false
+  },
+  {
+   "name": "id_export",
+   "app": "id",
+   "summary": "Export pdf, png, jpg, epub (reflowable), epubFixed or html.",
+   "readOnly": false
+  },
+  {
+   "name": "id_preview",
+   "app": "id",
+   "summary": "Render a page and return it as an image so you can check your work.",
+   "readOnly": true
+  },
+  {
+   "name": "id_pages",
+   "app": "id",
+   "summary": "Add, remove, duplicate, move or set (size, margins, columns, parent, numbering) pages; addParent; override makes a page's parent items editable there.",
+   "readOnly": false
+  },
+  {
+   "name": "id_layers",
+   "app": "id",
+   "summary": "List, add, remove or change layers.",
+   "readOnly": false
+  },
+  {
+   "name": "id_list_items",
+   "app": "id",
+   "summary": "Items on a page (or everywhere) with id, position from the page's top left, text start, image and overset text.",
+   "readOnly": true
+  },
+  {
+   "name": "id_add_item",
+   "app": "id",
+   "summary": "Add a text frame, image, shape, line or a text document (.docx, .rtf, .txt; autoflow adds pages until the text fits).",
+   "readOnly": false
+  },
+  {
+   "name": "id_set_items",
+   "app": "id",
+   "summary": "Move, resize, restyle or replace the image of items.",
+   "readOnly": false
+  },
+  {
+   "name": "id_item_op",
+   "app": "id",
+   "summary": "Duplicate (dx, dy, page), delete, group, ungroup, stacking order, align or distribute (edge, to), thread text frames in order, unthread, outline (text to shapes).",
+   "readOnly": false
+  },
+  {
+   "name": "id_text",
+   "app": "id",
+   "summary": "Work on the whole story of a text frame.",
+   "readOnly": false
+  },
+  {
+   "name": "id_find_change",
+   "app": "id",
+   "summary": "Find text or a GREP pattern (and formatting) in the document or one story; change it when change or changeFormat is given.",
+   "readOnly": false
+  },
+  {
+   "name": "id_styles",
+   "app": "id",
+   "summary": "List, create, update or remove paragraph, character, object, table and cell styles.",
+   "readOnly": false
+  },
+  {
+   "name": "id_colors",
+   "app": "id",
+   "summary": "List, add, set or remove swatches.",
+   "readOnly": false
+  },
+  {
+   "name": "id_table",
+   "app": "id",
+   "summary": "Create a table in a text frame, read it, fill it, add or remove rows and columns, merge cells, and format cells.",
+   "readOnly": false
+  },
+  {
+   "name": "id_links",
+   "app": "id",
+   "summary": "List placed files with status and resolution; relink one, relinkFolder (same names in another folder), update changed ones, or embed.",
+   "readOnly": false
+  },
+  {
+   "name": "id_preflight",
+   "app": "id",
+   "summary": "Check before printing: overset text, fonts, links, image resolution, RGB images, plus an InDesign preflight profile.",
+   "readOnly": true
+  },
+  {
+   "name": "id_package",
+   "app": "id",
+   "summary": "Collect the saved document with its fonts, links, IDML and report in a folder for the printer.",
+   "readOnly": false
+  },
+  {
+   "name": "id_references",
+   "app": "id",
+   "summary": "Toc builds a table of contents from paragraph styles; updateToc; link makes text (find) or an item a hyperlink to a url or page; bookmark; list.",
+   "readOnly": false
+  },
+  {
+   "name": "id_data_merge",
+   "app": "id",
+   "summary": "Fill a template from a .csv or tab-separated file: <<Column>> in the text becomes that column.",
+   "readOnly": false
+  },
+  {
+   "name": "id_history",
+   "app": "id",
+   "summary": "Undo or redo steps, or list them.",
+   "readOnly": false
+  },
+  {
+   "name": "au_status",
+   "app": "au",
+   "summary": "Check whether Audition is running, its version and open documents, what it is busy with and any dialog blocking it.",
+   "readOnly": true
+  },
+  {
+   "name": "au_launch",
+   "app": "au",
+   "summary": "Start Audition.",
+   "readOnly": false
+  },
+  {
+   "name": "au_dialogs",
+   "app": "au",
+   "summary": "See the dialog that is blocking Audition (with a screenshot), or close it the way Esc does.",
+   "readOnly": false
+  },
+  {
+   "name": "au_run_jsx",
+   "app": "au",
+   "summary": "Escape hatch: run ExtendScript (ES3) in Audition.",
+   "readOnly": false
+  },
+  {
+   "name": "au_document_info",
+   "app": "au",
+   "summary": "An audio file's length, format and markers, or a session's tracks, clips and markers.",
+   "readOnly": true
+  },
+  {
+   "name": "au_open",
+   "app": "au",
+   "summary": "Open an audio file, video soundtrack or .sesx session.",
+   "readOnly": false
+  },
+  {
+   "name": "au_save",
+   "app": "au",
+   "summary": "Save a session (.sesx) or audio file (.wav .aif .flac .mp3 .ogg .ape .aac .wma), in place or to a new path, which the document then becomes; copy:true writes a copy instead and can convert the format.",
+   "readOnly": false
+  },
+  {
+   "name": "au_close",
+   "app": "au",
+   "summary": "Close a document.",
+   "readOnly": false
+  },
+  {
+   "name": "au_new_session",
+   "app": "au",
+   "summary": "Write a complete multitrack session and open it: tracks and buses with clips, levels, pan, EQ, effects, sends, fades and automation in one call.",
+   "readOnly": false
+  },
+  {
+   "name": "au_mix",
+   "app": "au",
+   "summary": "Change what Audition's scripting can't: volume, pan, EQ, effects, sends, routing, fades and automation of tracks (or a clip).",
+   "readOnly": false
+  },
+  {
+   "name": "au_effects",
+   "app": "au",
+   "summary": "List Audition's effects, or one effect's settings, defaults, units and presets.",
+   "readOnly": true
+  },
+  {
+   "name": "au_process",
+   "app": "au",
+   "summary": "Run an audio file through a chain of effects or a rack preset and save the result as a new file (.wav, .mp3, .flac ...).",
+   "readOnly": false
+  },
+  {
+   "name": "au_mixdown",
+   "app": "au",
+   "summary": "Mix a session to one audio file.",
+   "readOnly": false
+  },
+  {
+   "name": "au_tracks",
+   "app": "au",
+   "summary": "Add, remove or change (name, mute, solo, arm) a track in the open session.",
+   "readOnly": false
+  },
+  {
+   "name": "au_clips",
+   "app": "au",
+   "summary": "Add an open audio file to a track at a time, move, remove or select a clip in the open session.",
+   "readOnly": false
+  },
+  {
+   "name": "au_markers",
+   "app": "au",
+   "summary": "Add markers or ranges (seconds) to an audio file or session.",
+   "readOnly": false
+  },
+  {
+   "name": "au_command",
+   "app": "au",
+   "summary": "Run one of Audition's 600 menu commands on a document, on a time range (effects and favorites: the whole file unless start and end are given): Edit.Cut, Edit.Copy, Edit.Paste, Edit.Delete, Edit.Crop, Edit.Undo, Effects.Silence, Effects.Reverse, Effects.Invert ...",
+   "readOnly": false
+  },
+  {
+   "name": "au_transport",
+   "app": "au",
+   "summary": "Play, pause, stop, record (onto armed tracks, or into the open audio file) or seek; set loop.",
+   "readOnly": false
+  },
+  {
+   "name": "au_analyze",
+   "app": "au",
+   "summary": "Loudness (LUFS), true peak and silent parts of an audio file, or of an open saved document.",
+   "readOnly": true
   },
   {
    "name": "pr_status",

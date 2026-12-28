@@ -2,7 +2,7 @@
 
 New here? Start with the [quick start](../README.md#quick-start). This page has the details for each app.
 
-[All apps at once](#set-up-all-your-adobe-apps-at-once) · [After Effects](#after-effects-setup) · [Premiere Pro](#premiere-pro-setup) · [Photoshop](#photoshop-setup) · [Illustrator](#illustrator-setup) · [Media Encoder](#media-encoder-setup) · [Settings](#configuration) · [Updating](#updating) · [Uninstall](#uninstall) · [Troubleshooting](#troubleshooting)
+[All apps at once](#set-up-all-your-adobe-apps-at-once) · [After Effects](#after-effects-setup) · [Premiere Pro](#premiere-pro-setup) · [Photoshop](#photoshop-setup) · [Illustrator](#illustrator-setup) · [InDesign](#indesign-setup) · [Audition](#audition-setup) · [Media Encoder](#media-encoder-setup) · [Settings](#configuration) · [Updating](#updating) · [Uninstall](#uninstall) · [Troubleshooting](#troubleshooting)
 
 ## Set up all your Adobe apps at once
 
@@ -84,6 +84,26 @@ Restart Illustrator, then open **Window › Extensions › Adobe MCP** and dock 
 
 Feature matrix: [COVERAGE-illustrator.md](../COVERAGE-illustrator.md).
 
+## InDesign setup
+
+Nothing to install. Open InDesign (tested with 2027), then ask your AI: *"Check the InDesign connection"*.
+
+- On Windows the server calls InDesign through COM; on macOS through AppleScript (not tested on macOS yet).
+- Every id_* change is one step in Edit › Undo; `id_history` undoes it too.
+- The id_* tools are listed only if InDesign is installed. If yours is in an unusual place, set `ID_MCP_EXECUTABLE`.
+
+Feature matrix: [COVERAGE-indesign.md](../COVERAGE-indesign.md).
+
+## Audition setup
+
+Nothing to install. **Windows only.** Open Audition (tested with 2027), then ask your AI: *"Check the Audition connection"*.
+
+- Volume, EQ and effects are changed in the session file, because Audition gives scripts no access to them. `au_mix` writes a new `.sesx` and never touches your original.
+- Loudness and silence measurements need [ffmpeg](https://ffmpeg.org).
+- The au_* tools are listed only if Audition is installed. If yours is in an unusual place, set `AU_MCP_EXECUTABLE`.
+
+Feature matrix: [COVERAGE-audition.md](../COVERAGE-audition.md).
+
 ## Media Encoder setup
 
 Needs Media Encoder 27.0 (2027) or newer. This support is new and hasn't been tested in the app yet: please [report](https://github.com/gshudhanshu/adobe-mcp-server/issues) what you see.
@@ -105,7 +125,9 @@ The queue is shared: starting it also renders jobs you added yourself. Remove th
 | `AE_MCP_DISABLE_SCRIPT=1` | Remove the `ae_run_script` tool |
 | `AI_MCP_EXECUTABLE` | Path to `Illustrator.exe` (Windows) or the `.app` (macOS) if auto-detection picks the wrong version |
 | `AI_MCP_DISABLE_SCRIPT=1` | Remove the `ai_run_jsx` tool |
-| `ADOBE_MCP_APPS` | Which apps' tools to list, e.g. `ai,ps` (default: `ae,pr,ps,ai,me`). Fewer tools use less of your AI's context |
+| `ID_MCP_EXECUTABLE`, `AU_MCP_EXECUTABLE` | The same for InDesign and Audition |
+| `ID_MCP_DISABLE_SCRIPT=1`, `AU_MCP_DISABLE_SCRIPT=1` | Remove `id_run_jsx` or `au_run_jsx` |
+| `ADOBE_MCP_APPS` | Which apps' tools to list, e.g. `ai,ps` (default: `ae,pr,ps,ai,me`, plus `id` and `au` if installed). Fewer tools use less of your AI's context |
 | `ADOBE_MCP_FFMPEG` | Full path to ffmpeg, if it isn't on the PATH |
 | `ADOBE_MCP_HOME` | Override the bridge folder (default `%USERPROFILE%\.adobe-mcp` on Windows, `~/Library/Application Support/adobe-mcp` on macOS) |
 

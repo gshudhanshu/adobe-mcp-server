@@ -4,7 +4,7 @@
 
 # Adobe MCP Server
 
-**Tell your AI what you want. It does the work inside After Effects, Premiere Pro, Photoshop and Illustrator.**
+**Tell your AI what you want. It does the work inside After Effects, Premiere Pro, Photoshop, Illustrator, InDesign and Audition.**
 
 [![npm](https://img.shields.io/npm/v/adobe-mcp-server.svg?color=1c7c7d)](https://www.npmjs.com/package/adobe-mcp-server)
 [![Downloads](https://img.shields.io/npm/dt/adobe-mcp-server.svg?color=1c7c7d)](https://www.npmjs.com/package/adobe-mcp-server)
@@ -58,6 +58,8 @@ Now ask your AI: *"Check the After Effects connection."* If something doesn't wo
 | ✂️ **Premiere Pro** | *"Remove the pauses from this interview, then cut every 'um' using the transcript."*<br>*"Lower the music while someone is speaking, and make a vertical version."* |
 | 🖼️ **Photoshop** | *"Remove the background, add a drop shadow, and tell me if any highlights are clipped."*<br>*"Play my 'Web export' Action on this document."* |
 | ✏️ **Illustrator** | *"Draw a heart with smooth curves and run the text 'Forever' along its edge."* |
+| 📖 **InDesign** | *"Lay out this Word file as an A4 booklet with page numbers and a table of contents, then export a PDF."* |
+| 🎧 **Audition** | *"Mix this voice over the music with the Podcast Voice preset, and tell me the loudness."* |
 
 The audio requests (pauses, beats, music levels) need [ffmpeg](https://ffmpeg.org): `winget install ffmpeg` on Windows, `brew install ffmpeg` on macOS.
 
@@ -69,6 +71,8 @@ The audio requests (pauses, beats, music levels) need [ffmpeg](https://ffmpeg.or
 | **Premiere Pro** | 25.6+ | Sequences, trims, effects, transitions, titles, transcripts, jump cuts, audio sync, export | [Full list](COVERAGE-premiere.md) |
 | **Photoshop** | 24.2+ | Layers, text, masks, filters, Remove Background, layer styles, color modes, Actions | [Full list](COVERAGE-photoshop.md) |
 | **Illustrator** | 2025 | Shapes, curves, text on paths, Pathfinder, gradients, artboards, PNG, JPG and SVG export | [Full list](COVERAGE-illustrator.md) |
+| **InDesign** | 2027 | Pages, text, styles, tables, images, GREP, contents, data merge, preflight, packaging, PDF and EPUB | [Full list](COVERAGE-indesign.md) |
+| **Audition** | 2027, Windows | Build and mix sessions, EQ, effects, rack presets, automation, markers, loudness, export | [Full list](COVERAGE-audition.md) |
 | **Media Encoder** | 27.0+ | Queue files, sequences and comps, presets, progress, watch folders. *New: not tested in the app yet* | [Full list](COVERAGE-mediaencoder.md) |
 
 Each list shows what works, what works partly, and what Adobe doesn't allow.
@@ -193,7 +197,7 @@ Run `npx -y adobe-mcp-server@latest` as a **stdio** server. To skip downloading 
 
 ## Tools
 
-117 tools: After Effects 24, Premiere Pro 39, Photoshop 21, Illustrator 23, Media Encoder 10. **What works and what Adobe doesn't allow:** [After Effects](COVERAGE.md), [Premiere Pro](COVERAGE-premiere.md), [Photoshop](COVERAGE-photoshop.md), [Illustrator](COVERAGE-illustrator.md), [Media Encoder](COVERAGE-mediaencoder.md).
+164 tools: After Effects 24, Premiere Pro 39, Photoshop 21, Illustrator 23, InDesign 28, Audition 19, Media Encoder 10. **What works and what Adobe doesn't allow:** [After Effects](COVERAGE.md), [Premiere Pro](COVERAGE-premiere.md), [Photoshop](COVERAGE-photoshop.md), [Illustrator](COVERAGE-illustrator.md), [InDesign](COVERAGE-indesign.md), [Audition](COVERAGE-audition.md), [Media Encoder](COVERAGE-mediaencoder.md).
 
 <details>
 <summary><b>After Effects</b>: all 24 tools</summary>
@@ -328,6 +332,49 @@ Clips are addressed as `{ "track": "V1", "start": 4 }` (or `index`), with an opt
 </details>
 
 <details>
+<summary><b>InDesign</b>: all 28 tools</summary>
+
+| Tool | What it does |
+|---|---|
+| `id_status` / `id_launch` / `id_dialogs` | Connection, version, open documents; start InDesign; see or close a dialog |
+| `id_document_info` | Pages, margins, parents, layers, and problems: text that doesn't fit, missing fonts and links |
+| `id_new_document` / `id_open` / `id_save` / `id_close` | Documents, in points or mm; .indd, .indt and .idml |
+| `id_pages` / `id_layers` | Add, move, remove pages; parent pages, margins, numbering; layers |
+| `id_list_items` | Items with id, position, text, image resolution |
+| `id_add_item` | Text, image, shape, line, or a text document that adds pages until it fits |
+| `id_set_items` / `id_item_op` | Position and style; duplicate, group, align, stack, link text frames |
+| `id_text` / `id_find_change` | Read, write and format text; page numbers, footnotes; find and change with GREP |
+| `id_styles` / `id_colors` | Paragraph, character, object, table and cell styles; swatches, spot colors, gradients |
+| `id_table` | Create, fill, format, add rows, merge cells |
+| `id_references` | Table of contents, hyperlinks, bookmarks |
+| `id_data_merge` | One page per row of a CSV file |
+| `id_links` / `id_preflight` / `id_package` | Placed files; check before printing; collect everything for the printer |
+| `id_export` / `id_preview` | PDF, PNG, JPG, EPUB, HTML; see a page as an image |
+| `id_history` | Undo and redo |
+| `id_run_jsx` | Escape hatch: InDesign ExtendScript |
+
+</details>
+
+<details>
+<summary><b>Audition</b>: all 19 tools (Windows)</summary>
+
+| Tool | What it does |
+|---|---|
+| `au_status` / `au_launch` / `au_dialogs` | Connection, open documents; start Audition; see or close a dialog |
+| `au_document_info` | Length, format, markers, tracks, clips, and the full mix of a session |
+| `au_open` / `au_save` / `au_close` | Audio files and sessions; convert format, sample rate, bit depth |
+| `au_new_session` | Build a whole session in one call: tracks, buses, clips, levels, EQ, effects, sends, fades, automation |
+| `au_mix` | Change levels, EQ, effects and automation of a session, saved as a new file |
+| `au_effects` / `au_process` | List effects, settings and presets; run a file through a chain of them |
+| `au_mixdown` | Export a session, with its loudness |
+| `au_tracks` / `au_clips` / `au_markers` | Edit the open session; add markers |
+| `au_command` | Any of Audition's menu commands and favorites, on a time range |
+| `au_transport` / `au_analyze` | Play, stop, record; loudness, true peak, silence |
+| `au_run_jsx` | Escape hatch: Audition ExtendScript |
+
+</details>
+
+<details>
 <summary><b>Media Encoder</b>: all 10 tools (new, not tested in the app yet)</summary>
 
 | Tool | What it does |
@@ -345,7 +392,7 @@ Clips are addressed as `{ "track": "V1", "start": 4 }` (or `index`), with an opt
 
 ## What's next
 
-- **More apps:** live tests for Media Encoder, then Audition, Animate and InDesign
+- **More apps:** live tests for Media Encoder, then Animate
 - **After Effects:** text animators, Motion Graphics template export
 - **Photoshop:** Generative Fill, smart object editing
 - **Illustrator:** character styles, live effects, Image Trace
