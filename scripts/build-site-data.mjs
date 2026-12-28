@@ -4,7 +4,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
-const APPS = { ae: "After Effects", pr: "Premiere Pro", ps: "Photoshop", ai: "Illustrator" };
+const APPS = { ae: "After Effects", pr: "Premiere Pro", ps: "Photoshop", ai: "Illustrator", me: "Media Encoder" };
 const c = new Client({ name: "site", version: "0" });
 await c.connect(new StdioClientTransport({
   command: process.execPath,
@@ -40,7 +40,7 @@ const out = {
   generated: new Date().toISOString().slice(0, 10),
   apps: Object.entries(APPS).map(([key, name]) => ({
     key, name,
-    coverage: coverage(key === "ae" ? "COVERAGE.md" : `COVERAGE-${name.toLowerCase().split(" ")[0]}.md`),
+    coverage: coverage(key === "ae" ? "COVERAGE.md" : `COVERAGE-${key === "me" ? "mediaencoder" : name.toLowerCase().split(" ")[0]}.md`),
   })),
   tools: tools.map((t) => ({
     name: t.name,

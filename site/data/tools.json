@@ -37,6 +37,15 @@
     "script": 13,
     "missing": 6
    }
+  },
+  {
+   "key": "me",
+   "name": "Media Encoder",
+   "coverage": {
+    "works": 0,
+    "script": 0,
+    "missing": 9
+   }
   }
  ],
  "tools": [
@@ -680,6 +689,66 @@
    "name": "ps_run_js",
    "app": "ps",
    "summary": "Escape hatch for anything the other tools don't cover: run JavaScript in the plugin (Photoshop UXP API).",
+   "readOnly": false
+  },
+  {
+   "name": "me_status",
+   "app": "me",
+   "summary": "Check the connection to Media Encoder and get its version, whether the queue is running, how many jobs are waiting, encoding or finished, and the progress of the current one.",
+   "readOnly": true
+  },
+  {
+   "name": "me_update_plugin",
+   "app": "me",
+   "summary": "Install the plugin version bundled with this server into Media Encoder (the plugin writes its own files).",
+   "readOnly": false
+  },
+  {
+   "name": "me_presets",
+   "app": "me",
+   "summary": "With no arguments: list the export formats.",
+   "readOnly": true
+  },
+  {
+   "name": "me_project_items",
+   "app": "me",
+   "summary": "List the sequences of a Premiere Pro project or the compositions of an After Effects project on disk, with the ids me_add_job takes.",
+   "readOnly": true
+  },
+  {
+   "name": "me_add_job",
+   "app": "me",
+   "summary": "Add one job to Media Encoder's queue: a media file, a sequence or composition from a project (source + item), several files joined into one (stitch), or a folder of numbered images (imageFolder + firstImage).",
+   "readOnly": false
+  },
+  {
+   "name": "me_jobs",
+   "app": "me",
+   "summary": "List the jobs in the queue with status, progress, source, output, preset and error text; or read one job by id with its video, audio and bitrate summary, log and missing media.",
+   "readOnly": true
+  },
+  {
+   "name": "me_wait",
+   "app": "me",
+   "summary": "Wait until a job finishes, then check that its output file is really on disk.",
+   "readOnly": true
+  },
+  {
+   "name": "me_set_job",
+   "app": "me",
+   "summary": "Change a waiting job's range, work area or rotation, move it to the top of the queue, or add another output (a second format) of the same source.",
+   "readOnly": false
+  },
+  {
+   "name": "me_queue",
+   "app": "me",
+   "summary": "Control the whole queue, including jobs the user or other Adobe apps added: start (or continue after a pause), pause, stop (ends the current render), skipCurrent (ends this job, goes on with the next) or clear (removes every job; only while stopped).",
+   "readOnly": false
+  },
+  {
+   "name": "me_watch_folders",
+   "app": "me",
+   "summary": "List watch folders; create one (every new file in the folder is encoded with the preset into the destination); add or remove an extra output; or removeAll.",
    "readOnly": false
   }
  ]

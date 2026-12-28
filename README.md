@@ -69,6 +69,7 @@ The audio requests (pauses, beats, music levels) need [ffmpeg](https://ffmpeg.or
 | **Premiere Pro** | 25.6+ | Sequences, trims, effects, transitions, titles, transcripts, jump cuts, audio sync, export | [Full list](COVERAGE-premiere.md) |
 | **Photoshop** | 24.2+ | Layers, text, masks, filters, Remove Background, layer styles, color modes, Actions | [Full list](COVERAGE-photoshop.md) |
 | **Illustrator** | 2025 | Shapes, curves, text on paths, Pathfinder, gradients, artboards, PNG, JPG and SVG export | [Full list](COVERAGE-illustrator.md) |
+| **Media Encoder** | 27.0+ | Queue files, sequences and comps, presets, progress, watch folders. *New: not tested in the app yet* | [Full list](COVERAGE-mediaencoder.md) |
 
 Each list shows what works, what works partly, and what Adobe doesn't allow.
 
@@ -192,7 +193,7 @@ Run `npx -y adobe-mcp-server@latest` as a **stdio** server. To skip downloading 
 
 ## Tools
 
-107 tools: After Effects 24, Premiere Pro 39, Photoshop 21, Illustrator 23. **What works and what Adobe doesn't allow:** [After Effects](COVERAGE.md), [Premiere Pro](COVERAGE-premiere.md), [Photoshop](COVERAGE-photoshop.md), [Illustrator](COVERAGE-illustrator.md).
+117 tools: After Effects 24, Premiere Pro 39, Photoshop 21, Illustrator 23, Media Encoder 10. **What works and what Adobe doesn't allow:** [After Effects](COVERAGE.md), [Premiere Pro](COVERAGE-premiere.md), [Photoshop](COVERAGE-photoshop.md), [Illustrator](COVERAGE-illustrator.md), [Media Encoder](COVERAGE-mediaencoder.md).
 
 <details>
 <summary><b>After Effects</b>: all 24 tools</summary>
@@ -326,9 +327,25 @@ Clips are addressed as `{ "track": "V1", "start": 4 }` (or `index`), with an opt
 
 </details>
 
+<details>
+<summary><b>Media Encoder</b>: all 10 tools (new, not tested in the app yet)</summary>
+
+| Tool | What it does |
+|---|---|
+| `me_status` / `me_update_plugin` | Connection, version, queue state, progress; update the plugin |
+| `me_presets` | List export formats, find presets, read a preset's settings |
+| `me_project_items` | Sequences of a Premiere project or comps of an After Effects project, without opening it |
+| `me_add_job` | Queue a file, a sequence or comp, several files joined, or an image sequence; range, rotation, overwrite |
+| `me_jobs` / `me_wait` | Status, progress, log and missing media; wait for a job and check its file on disk |
+| `me_set_job` | Change a waiting job, move it to the top, add a second output |
+| `me_queue` | Start, pause, stop, skip the current job, clear |
+| `me_watch_folders` | List and create watch folders, add or remove outputs |
+
+</details>
+
 ## What's next
 
-- **More apps:** Media Encoder, Audition, Animate and InDesign
+- **More apps:** live tests for Media Encoder, then Audition, Animate and InDesign
 - **After Effects:** text animators, Motion Graphics template export
 - **Photoshop:** Generative Fill, smart object editing
 - **Illustrator:** character styles, live effects, Image Trace

@@ -11,6 +11,8 @@ import { installPremierePlugin, uninstallPremierePlugin } from "./apps/premiere/
 import { registerPremiereTools } from "./apps/premiere/tools.js";
 import { installPhotoshopPlugin, uninstallPhotoshopPlugin } from "./apps/photoshop/install.js";
 import { installIllustratorPanel, panelInstalled as aiPanelInstalled, uninstallIllustratorPanel } from "./apps/illustrator/install.js";
+import { installMediaEncoderPlugin, uninstallMediaEncoderPlugin } from "./apps/mediaencoder/install.js";
+import { registerMediaEncoderTools } from "./apps/mediaencoder/tools.js";
 import { registerPhotoshopTools } from "./apps/photoshop/tools.js";
 import { IllustratorBridge } from "./apps/illustrator/bridge.js";
 import { findIllustrator } from "./apps/illustrator/host.js";
@@ -22,9 +24,10 @@ import { checkForUpdate } from "./core/update.js";
 declare const __VERSION__: string;
 const VERSION = typeof __VERSION__ === "string" ? __VERSION__ : "dev";
 
-const INSTRUCTIONS = `Controls Adobe After Effects (ae_* tools), Premiere Pro (pr_* tools), Photoshop (ps_* tools) and Illustrator (ai_* tools) running on this computer.
+const INSTRUCTIONS = `Controls Adobe After Effects (ae_* tools), Premiere Pro (pr_* tools), Photoshop (ps_* tools), Illustrator (ai_* tools) and Media Encoder (me_* tools) running on this computer.
 - Illustrator: start with ai_status, then ai_document_info / ai_list_items for item uuids. Coordinates are points from the active artboard's top-left, y down. Each ai_* change is one undo step (ai_history). Use ai_preview to look at the result.
 - Photoshop: start with ps_status, then ps_document_info for layer ids. Each change is one history step (ps_history undoes it). Use ps_preview to look at the result.
+- Media Encoder: start with me_status, then me_presets for a preset name. me_add_job queues a render, me_wait checks the finished file on disk. The queue is shared with the user: ask before stopping or clearing it.
 - Premiere: start with pr_status, then pr_list_sequences. Pass sequence ids explicitly; results that fell back to the open sequence say usedActiveSequence. Use pr_preview_frame to look at the edit.
 - Start with ae_status, then ae_project_overview / ae_comp_info to learn the project. Use ids from those results.
 - comp defaults to the active comp; layers can be referenced by index, name or { id } (ids survive reordering).
@@ -42,19 +45,20 @@ async function serve() {
   const apps = enabledApps();
   if (apps.has("ae")) registerAfterEffectsTools(server, new AfterEffectsBridge());
   if (apps.has("ai")) registerIllustratorTools(server, new IllustratorBridge());
-  if (apps.has("pr") || apps.has("ps")) {
+  if (apps.has("pr") || apps.has("ps") || apps.has("me")) {
     const hub = new Hub();
     void hub.start(); // listen early so the plugins can connect before the first call
     if (apps.has("pr")) registerPremiereTools(server, hub, VERSION);
     if (apps.has("ps")) registerPhotoshopTools(server, hub, VERSION);
+    if (apps.has("me")) registerMediaEncoderTools(server, hub, VERSION);
   }
   await server.connect(new StdioServerTransport());
 }
 
-/** ADOBE_MCP_APPS=ae,pr,ps,ai limits which apps' tools are listed (default: all). */
+/** ADOBE_MCP_APPS=ae,pr,ps,ai,me limits which apps' tools are listed (default: all). */
 function enabledApps(): Set<string> {
   const v = process.env.ADOBE_MCP_APPS?.trim();
-  return new Set(v ? v.split(/[\s,]+/).map((x) => x.toLowerCase()) : ["ae", "pr", "ps", "ai"]);
+  return new Set(v ? v.split(/[\s,]+/).map((x) => x.toLowerCase()) : ["ae", "pr", "ps", "ai", "me"]);
 }
 
 async function doctor() {
@@ -70,6 +74,8 @@ async function doctor() {
   console.log(`Premiere plugin: ${pr ? `connected (Premiere ${pr.appVersion}, plugin ${pr.pluginVersion}) via hub port ${hub.port} [${hub.mode}]` : `not connected (hub port ${hub.port}). Install with "adobe-mcp-server install premiere", restart Premiere, open Window > UXP Plugins > Adobe MCP.`}`);
   const ps = await hub.waitFor("photoshop", 1500);
   console.log(`Photoshop plugin: ${ps ? `connected (Photoshop ${ps.appVersion}, plugin ${ps.pluginVersion})` : `not connected. Install with "adobe-mcp-server install photoshop", then restart Photoshop.`}`);
+  const me = await hub.waitFor("mediaencoder", 1500);
+  console.log(`Media Encoder plugin: ${me ? `connected (Media Encoder ${me.appVersion}, plugin ${me.pluginVersion})` : `not connected. Install with "adobe-mcp-server install mediaencoder", then restart Media Encoder and open the Adobe MCP panel (needs version 27 or newer).`}`);
   hub.stop();
   const ai = await findIllustrator(true);
   console.log(`Illustrator: ${ai ? `${ai.executable} (${ai.running ? "running" : "not running"})` : "not found"}`);
@@ -133,6 +139,14 @@ function installPs() {
   console.log("\nRestart Photoshop. The plugin loads on its own (its panel is under Plugins > Adobe MCP).");
 }
 
+function installMe() {
+  const r = installMediaEncoderPlugin();
+  console.log(`Installed the Media Encoder plugin:\n  ${r.folder}`);
+  for (const f of r.registry) console.log(`Registered in ${f}`);
+  if (r.removed.length) console.log(`Removed old versions: ${r.removed.join(", ")}`);
+  console.log("\nNeeds Media Encoder 27 (2027) or newer. When nothing is rendering, restart it, then open the Adobe MCP panel once from the Window menu.");
+}
+
 /** Adobe apps installed on this computer, by their install folder names. */
 function installedApps(): Set<string> {
   const base = process.platform === "win32" ? path.join(process.env.ProgramFiles ?? "C:\\Program Files", "Adobe") : "/Applications";
@@ -144,6 +158,7 @@ function installedApps(): Set<string> {
     else if (/^Adobe Premiere Pro/i.test(n)) found.add("pr");
     else if (/^Adobe Photoshop(?! Elements| Lightroom)/i.test(n)) found.add("ps");
     else if (/^Adobe Illustrator/i.test(n)) found.add("ai");
+    else if (/^Adobe Media Encoder/i.test(n)) found.add("me");
   }
   return found;
 }
@@ -155,6 +170,7 @@ function installAll() {
     ["ps", "Photoshop", installPs],
     ["pr", "Premiere Pro", installPr],
     ["ai", "Illustrator", installAiPanel],
+    ["me", "Media Encoder", installMe],
     ["ae", "After Effects", install],
   ];
   const done: string[] = [], failed: string[] = [];
@@ -166,7 +182,7 @@ function installAll() {
     (process.exitCode && process.exitCode !== before ? failed : done).push(label);
   }
   console.log(`\n== Done${done.length ? `: ${done.join(", ")}` : ""}${failed.length ? `. Not finished: ${failed.join(", ")} (see above)` : ""}.`);
-  if (!apps.size) console.log("No Adobe apps were found. Name one: install aftereffects | premiere | photoshop | illustrator");
+  if (!apps.size) console.log("No Adobe apps were found. Name one: install aftereffects | premiere | photoshop | illustrator | mediaencoder");
   else console.log("Restart each app to load its panel.");
 }
 
@@ -175,9 +191,10 @@ function installApp() {
   if (["", "all"].includes(which)) return installAll();
   if (["premiere", "pr", "premierepro"].includes(which)) return installPr();
   if (["photoshop", "ps"].includes(which)) return installPs();
+  if (["mediaencoder", "me", "ame", "media-encoder"].includes(which)) return installMe();
   if (["aftereffects", "ae", "after-effects"].includes(which)) return install();
   if (["illustrator", "ai"].includes(which)) return installAiPanel();
-  console.log("Usage: adobe-mcp-server install [all | aftereffects | premiere | photoshop | illustrator]");
+  console.log("Usage: adobe-mcp-server install [all | aftereffects | premiere | photoshop | illustrator | mediaencoder]");
   process.exitCode = 1;
 }
 
@@ -196,6 +213,11 @@ function uninstallApp() {
     console.log(removed.length ? `Removed:\n  ${removed.join("\n  ")}\nRestart Illustrator.` : "The Illustrator panel was not installed.");
     return;
   }
+  if (["mediaencoder", "me", "ame", "media-encoder"].includes(which)) {
+    const removed = uninstallMediaEncoderPlugin();
+    console.log(removed.length ? `Removed:\n  ${removed.join("\n  ")}\nRestart Media Encoder when nothing is rendering.` : "The Media Encoder plugin was not installed.");
+    return;
+  }
   if (["photoshop", "ps"].includes(which)) {
     const removed = uninstallPhotoshopPlugin();
     console.log(removed.length ? `Removed:\n  ${removed.join("\n  ")}\nRestart Photoshop.` : "The Photoshop plugin was not installed.");
@@ -209,7 +231,7 @@ function uninstallApp() {
     console.log(r.installed.length ? "Restart After Effects." : r.failed.length ? "" : "The After Effects panel and background runner were not installed.");
     return;
   }
-  if (!["premiere", "pr", "premierepro"].includes(which)) { console.log("Usage: adobe-mcp-server uninstall aftereffects | premiere | photoshop | illustrator"); process.exitCode = 1; return; }
+  if (!["premiere", "pr", "premierepro"].includes(which)) { console.log("Usage: adobe-mcp-server uninstall aftereffects | premiere | photoshop | illustrator | mediaencoder"); process.exitCode = 1; return; }
   const removed = uninstallPremierePlugin();
   console.log(removed.length ? `Removed:\n  ${removed.join("\n  ")}\nRestart Premiere Pro.` : "The Premiere plugin was not installed.");
 }
@@ -237,13 +259,14 @@ function help() {
 
 Usage:
   adobe-mcp-server                 Start the MCP server (stdio). This is what MCP clients run.
-  adobe-mcp-server doctor          Check that After Effects, Premiere Pro, Photoshop and Illustrator can be reached.
+  adobe-mcp-server doctor          Check that After Effects, Premiere Pro, Photoshop, Illustrator and Media Encoder can be reached.
   adobe-mcp-server install          Set up every Adobe app found (run as administrator for the docked After Effects panel).
   adobe-mcp-server install premiere   Install the Premiere Pro plugin (required for pr_* tools).
   adobe-mcp-server install photoshop  Install the Photoshop plugin (required for ps_* tools).
+  adobe-mcp-server install mediaencoder  Install the Media Encoder plugin (required for me_* tools; version 27 or newer).
   adobe-mcp-server install-panel   Optional: install the After Effects background runner and panel (faster, stays in the background).
   adobe-mcp-server install illustrator  Optional: a dockable Illustrator panel showing what the AI is doing.
-  adobe-mcp-server uninstall aftereffects|premiere|photoshop|illustrator  Remove a plugin or panel.
+  adobe-mcp-server uninstall aftereffects|premiere|photoshop|illustrator|mediaencoder  Remove a plugin or panel.
   adobe-mcp-server update          Check for a new version and refresh the panel files.
 
 Claude Code:  claude mcp add adobe -- npx -y adobe-mcp-server@latest`);

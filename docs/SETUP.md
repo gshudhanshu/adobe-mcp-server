@@ -2,7 +2,7 @@
 
 New here? Start with the [quick start](../README.md#quick-start). This page has the details for each app.
 
-[All apps at once](#set-up-all-your-adobe-apps-at-once) · [After Effects](#after-effects-setup) · [Premiere Pro](#premiere-pro-setup) · [Photoshop](#photoshop-setup) · [Illustrator](#illustrator-setup) · [Settings](#configuration) · [Updating](#updating) · [Uninstall](#uninstall) · [Troubleshooting](#troubleshooting)
+[All apps at once](#set-up-all-your-adobe-apps-at-once) · [After Effects](#after-effects-setup) · [Premiere Pro](#premiere-pro-setup) · [Photoshop](#photoshop-setup) · [Illustrator](#illustrator-setup) · [Media Encoder](#media-encoder-setup) · [Settings](#configuration) · [Updating](#updating) · [Uninstall](#uninstall) · [Troubleshooting](#troubleshooting)
 
 ## Set up all your Adobe apps at once
 
@@ -84,6 +84,19 @@ Restart Illustrator, then open **Window › Extensions › Adobe MCP** and dock 
 
 Feature matrix: [COVERAGE-illustrator.md](../COVERAGE-illustrator.md).
 
+## Media Encoder setup
+
+Needs Media Encoder 27.0 (2027) or newer. This support is new and hasn't been tested in the app yet: please [report](https://github.com/gshudhanshu/adobe-mcp-server/issues) what you see.
+
+1. Install the plugin from your own terminal:
+   ```bash
+   npx -y adobe-mcp-server@latest install mediaencoder
+   ```
+2. When nothing is rendering, restart Media Encoder.
+3. Open the **Adobe MCP** panel once from the **Window** menu.
+
+The queue is shared: starting it also renders jobs you added yourself. Remove the plugin with `npx -y adobe-mcp-server@latest uninstall mediaencoder`. Feature matrix: [COVERAGE-mediaencoder.md](../COVERAGE-mediaencoder.md).
+
 ## Configuration
 
 | Variable | Purpose |
@@ -92,7 +105,7 @@ Feature matrix: [COVERAGE-illustrator.md](../COVERAGE-illustrator.md).
 | `AE_MCP_DISABLE_SCRIPT=1` | Remove the `ae_run_script` tool |
 | `AI_MCP_EXECUTABLE` | Path to `Illustrator.exe` (Windows) or the `.app` (macOS) if auto-detection picks the wrong version |
 | `AI_MCP_DISABLE_SCRIPT=1` | Remove the `ai_run_jsx` tool |
-| `ADOBE_MCP_APPS` | Which apps' tools to list, e.g. `ai,ps` (default: `ae,pr,ps,ai`). Fewer tools use less of your AI's context |
+| `ADOBE_MCP_APPS` | Which apps' tools to list, e.g. `ai,ps` (default: `ae,pr,ps,ai,me`). Fewer tools use less of your AI's context |
 | `ADOBE_MCP_FFMPEG` | Full path to ffmpeg, if it isn't on the PATH |
 | `ADOBE_MCP_HOME` | Override the bridge folder (default `%USERPROFILE%\.adobe-mcp` on Windows, `~/Library/Application Support/adobe-mcp` on macOS) |
 
@@ -109,7 +122,7 @@ If commands time out, enable **Preferences › Scripting & Expressions › Allow
 ## Uninstall
 
 1. Remove the `adobe` entry from your AI app's MCP config, or run `claude mcp remove adobe`.
-2. Remove the app files: `npx -y adobe-mcp-server@latest uninstall aftereffects` (as administrator on Windows; it removes the panel and the background runner), and the same with `premiere`, `photoshop` or `illustrator`.
+2. Remove the app files: `npx -y adobe-mcp-server@latest uninstall aftereffects` (as administrator on Windows; it removes the panel and the background runner), and the same with `premiere`, `photoshop`, `illustrator` or `mediaencoder`.
 3. Delete the bridge folder: `%USERPROFILE%\.adobe-mcp` (macOS: `~/Library/Application Support/adobe-mcp`).
 
 ## Troubleshooting

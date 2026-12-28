@@ -11,11 +11,11 @@ test("README lists every tool, with the right counts", () => {
   for (const f of readdirSync(new URL("src/apps/", root), { recursive: true })) {
     if (!f.endsWith(".ts")) continue;
     const code = readFileSync(new URL("src/apps/" + f.replace(/\\/g, "/"), root), "utf8");
-    for (const m of code.matchAll(/registerTool\(\s*"((?:ae|pr|ps|ai)_[a-z_]+)"/g)) names.add(m[1]);
+    for (const m of code.matchAll(/registerTool\(\s*"((?:ae|pr|ps|ai|me)_[a-z_]+)"/g)) names.add(m[1]);
   }
-  const listed = new Set([...readme.matchAll(/`((?:ae|pr|ps|ai)_[a-z_]+)`/g)].map((m) => m[1]));
+  const listed = new Set([...readme.matchAll(/`((?:ae|pr|ps|ai|me)_[a-z_]+)`/g)].map((m) => m[1]));
   assert.deepEqual([...names].filter((n) => !listed.has(n)), [], "missing from README");
   assert.deepEqual([...listed].filter((n) => !names.has(n)), [], "in README but not a tool");
   const n = (p) => [...names].filter((x) => x.startsWith(p)).length;
-  assert.ok(readme.includes(`${names.size} tools: After Effects ${n("ae")}, Premiere Pro ${n("pr")}, Photoshop ${n("ps")}, Illustrator ${n("ai")}.`), `counts: ${names.size} ${n("ae")} ${n("pr")} ${n("ps")} ${n("ai")}`);
+  assert.ok(readme.includes(`${names.size} tools: After Effects ${n("ae")}, Premiere Pro ${n("pr")}, Photoshop ${n("ps")}, Illustrator ${n("ai")}, Media Encoder ${n("me")}.`), `counts: ${names.size} ${n("ae")} ${n("pr")} ${n("ps")} ${n("ai")} ${n("me")}`);
 });

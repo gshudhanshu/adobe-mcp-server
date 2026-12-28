@@ -419,8 +419,8 @@ export function describeActivity(a: Activity, name: string): (Activity & { summa
 /** How long a timed-out command is reported as possibly still running. */
 const LATE_KEEP_MS = 15 * 60_000;
 
-const STATUS_TOOLS: Record<string, string> = { premiere: "pr_status", photoshop: "ps_status" };
-const APP_NAMES: Record<string, string> = { premiere: "Premiere Pro", photoshop: "Photoshop" };
+const STATUS_TOOLS: Record<string, string> = { premiere: "pr_status", photoshop: "ps_status", mediaencoder: "me_status" };
+const APP_NAMES: Record<string, string> = { premiere: "Premiere Pro", photoshop: "Photoshop", mediaencoder: "Media Encoder" };
 
 function notConnected(app: string): BridgeError {
   if (app === "photoshop") {
@@ -429,7 +429,7 @@ function notConnected(app: string): BridgeError {
       "Open Photoshop (the plugin loads on its own when Photoshop starts). Not installed yet? Run: npx -y adobe-mcp-server@latest install photoshop, then restart Photoshop.",
     );
   }
-  const pretty = app === "premiere" ? "Premiere Pro" : app;
+  const pretty = APP_NAMES[app] ?? app;
   return new BridgeError(
     `The Adobe MCP plugin in ${pretty} is not connected.`,
     `Open ${pretty}, then Window > UXP Plugins > Adobe MCP (once; it reconnects on its own after that). Not installed yet? Run: npx -y adobe-mcp-server@latest install ${app}`,
