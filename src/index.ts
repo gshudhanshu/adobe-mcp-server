@@ -19,6 +19,7 @@ import { findIllustrator } from "./apps/illustrator/host.js";
 import { registerIllustratorTools } from "./apps/illustrator/tools.js";
 import { Hub } from "./core/hub.js";
 import { bridgeRoot } from "./core/paths.js";
+import { slimTransport } from "./core/slim-tools.js";
 import { checkForUpdate } from "./core/update.js";
 
 declare const __VERSION__: string;
@@ -52,7 +53,7 @@ async function serve() {
     if (apps.has("ps")) registerPhotoshopTools(server, hub, VERSION);
     if (apps.has("me")) registerMediaEncoderTools(server, hub, VERSION);
   }
-  await server.connect(new StdioServerTransport());
+  await server.connect(slimTransport(new StdioServerTransport()));
 }
 
 /** ADOBE_MCP_APPS=ae,pr,ps,ai,me limits which apps' tools are listed (default: all). */
