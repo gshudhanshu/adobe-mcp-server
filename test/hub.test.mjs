@@ -77,3 +77,25 @@ test("relay takes over when the owner exits", async () => {
   for (let i = 0; i < 40 && relay.mode !== "owner"; i++) await new Promise((r) => setTimeout(r, 100));
   assert.equal(relay.mode, "owner");
 });
+
+test("a program that holds the port and never answers neither crashes nor blocks the server", async () => {
+  const sockets = [], silent = createServer((c) => { sockets.push(c); c.on("error", () => {}); });
+  await new Promise((r) => silent.listen(0, "127.0.0.1", r));
+  const before = process.env.ADOBE_MCP_PORT;
+  process.env.ADOBE_MCP_PORT = String(silent.address().port);
+  const hub = new Hub();
+  if (before === undefined) delete process.env.ADOBE_MCP_PORT; else process.env.ADOBE_MCP_PORT = before;
+  try {
+    const t0 = Date.now();
+    const [apps] = await Promise.all([
+      hub.connected(),
+      assert.rejects(hub.call("premiere", "echo", {}), (e) => e.name === "BridgeError" && /used by another program/.test(e.message)),
+    ]);
+    assert.deepEqual(apps, []);
+    assert.ok(Date.now() - t0 < 12_000);
+  } finally {
+    hub.stop();
+    for (const c of sockets) c.destroy();
+    silent.close();
+  }
+});

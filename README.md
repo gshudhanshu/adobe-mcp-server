@@ -4,7 +4,7 @@
 
 # Adobe MCP Server
 
-**Tell your AI what you want. It does the work inside After Effects, Premiere Pro, Photoshop, Illustrator, InDesign, Animate and Audition.**
+**Tell your AI what you want. It does the work inside After Effects, Premiere Pro, Photoshop, Illustrator, InDesign, Animate, Audition and Media Encoder.**
 
 [![npm](https://img.shields.io/npm/v/adobe-mcp-server.svg?color=1c7c7d)](https://www.npmjs.com/package/adobe-mcp-server)
 [![Downloads](https://img.shields.io/npm/dt/adobe-mcp-server.svg?color=1c7c7d)](https://www.npmjs.com/package/adobe-mcp-server)
@@ -75,7 +75,7 @@ The audio requests (pauses, beats, music levels) need [ffmpeg](https://ffmpeg.or
 | **InDesign** | 2027 | Pages, text, styles, tables, images, GREP, contents, index, books, data merge, preflight, packaging, PDF and EPUB | [Full list](COVERAGE-indesign.md) |
 | **Animate** | 2027 | Drawing, symbols, tweens, easing, motion paths, camera, sounds, code, video, sprite sheets, HTML5 and SWF | [Full list](COVERAGE-animate.md) |
 | **Audition** | 2027, Windows | Build and mix sessions, EQ, effects, rack presets, automation, lowering music under speech, loudness targets, many files at once, export | [Full list](COVERAGE-audition.md) |
-| **Media Encoder** | 27.0+ | Queue files, sequences and comps, presets, progress, watch folders. *New: not tested in the app yet* | [Full list](COVERAGE-mediaencoder.md) |
+| **Media Encoder** | 2027 | Queue files and Premiere sequences, join clips, image sequences, presets, progress, checked results | [Full list](COVERAGE-mediaencoder.md) |
 
 Each list shows what works, what works partly, and what Adobe doesn't allow.
 
@@ -200,7 +200,7 @@ Run `npx -y adobe-mcp-server@latest` as a **stdio** server. To skip downloading 
 
 ## Tools
 
-198 tools: After Effects 24, Premiere Pro 39, Photoshop 21, Illustrator 23, InDesign 30, Animate 30, Audition 21, Media Encoder 10. **What works and what Adobe doesn't allow:** [After Effects](COVERAGE.md), [Premiere Pro](COVERAGE-premiere.md), [Photoshop](COVERAGE-photoshop.md), [Illustrator](COVERAGE-illustrator.md), [InDesign](COVERAGE-indesign.md), [Animate](COVERAGE-animate.md), [Audition](COVERAGE-audition.md), [Media Encoder](COVERAGE-mediaencoder.md).
+201 tools: After Effects 24, Premiere Pro 39, Photoshop 21, Illustrator 23, InDesign 30, Animate 30, Audition 21, Media Encoder 13. **What works and what Adobe doesn't allow:** [After Effects](COVERAGE.md), [Premiere Pro](COVERAGE-premiere.md), [Photoshop](COVERAGE-photoshop.md), [Illustrator](COVERAGE-illustrator.md), [InDesign](COVERAGE-indesign.md), [Animate](COVERAGE-animate.md), [Audition](COVERAGE-audition.md), [Media Encoder](COVERAGE-mediaencoder.md).
 
 <details>
 <summary><b>After Effects</b>: all 24 tools</summary>
@@ -403,24 +403,25 @@ Clips are addressed as `{ "track": "V1", "start": 4 }` (or `index`), with an opt
 </details>
 
 <details>
-<summary><b>Media Encoder</b>: all 10 tools (new, not tested in the app yet)</summary>
+<summary><b>Media Encoder</b>: all 13 tools</summary>
 
 | Tool | What it does |
 |---|---|
-| `me_status` / `me_update_plugin` | Connection, version, queue state, progress; update the plugin |
+| `me_status` / `me_launch` / `me_dialogs` | Connection, version, queue state, progress; start Media Encoder; see and close dialogs |
 | `me_presets` | List export formats, find presets, read a preset's settings |
 | `me_project_items` | Sequences of a Premiere project or comps of an After Effects project, without opening it |
-| `me_add_job` | Queue a file, a sequence or comp, several files joined, or an image sequence; range, rotation, overwrite |
-| `me_jobs` / `me_wait` | Status, progress, log and missing media; wait for a job and check its file on disk |
-| `me_set_job` | Change a waiting job, move it to the top, add a second output |
-| `me_queue` | Start, pause, stop, skip the current job, clear |
-| `me_watch_folders` | List and create watch folders, add or remove outputs |
+| `me_add_job` | Queue a file, a sequence or comp, several files joined, or an image sequence; range, rotation |
+| `me_jobs` / `me_wait` | Status, progress, codec and error text; wait for a job and check its file on disk |
+| `me_set_job` | Change the range or rotation of a waiting job |
+| `me_queue` | Start, pause, stop |
+| `me_run_jsx` | Escape hatch: Media Encoder ExtendScript |
+| `me_watch_folders` / `me_update_plugin` | Media Encoder Beta only: watch folders; update the plugin |
 
 </details>
 
 ## What's next
 
-- **Media Encoder:** live tests in the app
+- **Media Encoder:** After Effects comps, live tests in the Beta
 - **After Effects:** text animators, Motion Graphics template export
 - **Photoshop:** Generative Fill, smart object editing
 - **Illustrator:** character styles, live effects, Image Trace

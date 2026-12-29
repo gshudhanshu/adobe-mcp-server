@@ -19,6 +19,8 @@ import { bridgeRoot } from "./paths.js";
 export const DEFAULT_HUB_PORT = 47653;
 const PROTOCOL = 1;
 const MAX_FRAME = 8 * 1024 * 1024;
+/** Longest wait for the port, so a program that holds it can't make every command hang. */
+const READY_MS = 8_000;
 
 export interface HubConfig { port: number; token: string }
 
@@ -120,9 +122,16 @@ export class Hub {
     this.failAll(new BridgeError("The MCP server is shutting down.", "Retry the call."));
   }
 
+  /** false when the port has not become usable in time: another program holds it. */
+  private async ready(ms: number): Promise<boolean> {
+    let t: NodeJS.Timeout | undefined;
+    const late = new Promise<false>((r) => { t = setTimeout(() => r(false), ms); });
+    try { return await Promise.race([this.start().then(() => true), late]); } finally { clearTimeout(t); }
+  }
+
   /** Apps connected right now (through this process or through the owner). */
   async connected(): Promise<AppInfo[]> {
-    await this.start();
+    if (!(await this.ready(READY_MS))) return [];
     if (this.role === "owner") return [...this.apps.values()].map((a) => a.info);
     if (this.role === "relay") {
       try {
@@ -146,7 +155,7 @@ export class Hub {
 
   /** What an app is busy with: the running command, the queue, and commands that timed out. */
   async activity(app: string): Promise<Activity> {
-    await this.start();
+    if (!(await this.ready(READY_MS))) return { queued: 0, timedOut: [] };
     if (this.role === "relay") {
       try { return (await this.request({ type: "activity", app }, 3000)) as Activity; } catch { return { queued: 0, timedOut: [] }; }
     }
@@ -170,7 +179,9 @@ export class Hub {
 
   /** Run a command in an app's plugin. Throws HostError for app-side errors. */
   async call<T = unknown>(app: string, cmd: string, args: unknown, timeoutMs = 30_000): Promise<T> {
-    await this.start();
+    if (!(await this.ready(READY_MS))) {
+      throw new BridgeError(`Port ${this.cfg.port} on this computer is used by another program, so no plugin can connect.`, `Close that program, or change "port" in ${path.join(bridgeRoot(), "hub.json")}, then restart your AI app and the Adobe app.`);
+    }
     if (this.role === "relay") {
       return (await this.request({ type: "call", app, cmd, args, timeoutMs }, timeoutMs + 2000)) as T;
     }
@@ -209,11 +220,13 @@ export class Hub {
   private tryRelay(): Promise<boolean> {
     return new Promise((resolve) => {
       const ws = new WebSocket(`ws://127.0.0.1:${this.cfg.port}/?token=${this.cfg.token}&role=relay`, { maxPayload: MAX_FRAME });
-      const fail = () => { ws.removeAllListeners(); try { ws.terminate(); } catch { /* ignore */ } resolve(false); };
+      // ws raises "error" when a connection is ended before it is open. Without a listener that would end this process.
+      const fail = () => { ws.removeAllListeners(); ws.on("error", () => { /* gave up on it */ }); try { ws.terminate(); } catch { /* ignore */ } resolve(false); };
       const t = setTimeout(fail, 3000);
       ws.once("error", () => { clearTimeout(t); fail(); });
       ws.once("open", () => {
         clearTimeout(t);
+        ws.on("error", () => { /* "close" follows */ });
         this.relay = ws;
         ws.on("message", (d) => this.onRelayMessage(d.toString()));
         ws.on("close", () => {
@@ -231,6 +244,7 @@ export class Hub {
   private onConnection(ws: WebSocket, url: string) {
     const role = new URL(url, "http://127.0.0.1").searchParams.get("role");
     let alive = true;
+    ws.on("error", () => { /* a broken or oversized frame; "close" follows */ });
     ws.on("pong", () => { alive = true; });
     const ping = setInterval(() => {
       if (!alive) { ws.terminate(); return; }

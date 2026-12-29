@@ -1,0 +1,20 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Adobe MCP</title></head>
+<body><script>
+// The manifest's ScriptPath loads runner.jsx into Media Encoder's script engine. This page makes
+// sure that it did, and that its timers are still running.
+(function () {
+  var cep = window.__adobe_cep__;
+  var file = decodeURIComponent(cep.getSystemPath("extension")).replace(/^file:\/{2,3}(?=[A-Za-z]:)|^file:\/\//, "") + "/runner.jsx";
+  var text = JSON.stringify(file).replace(/[\u007f-\uffff]/g, function (c) { return "\\u" + ("000" + c.charCodeAt(0).toString(16)).slice(-4); });
+  function check() {
+    cep.evalScript("$.global.__adobeMcpMeRunner ? $.global.__adobeMcpMeRunner.watch('p') : 'missing'", function (r) {
+      if (r === "missing") cep.evalScript("$.evalFile(" + text + ")", function () {});
+    });
+  }
+  check();
+  setInterval(check, 4000);
+})();
+</script></body>
+</html>

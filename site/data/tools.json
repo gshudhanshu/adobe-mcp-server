@@ -69,9 +69,9 @@
    "key": "me",
    "name": "Media Encoder",
    "coverage": {
-    "works": 0,
-    "script": 0,
-    "missing": 9
+    "works": 15,
+    "script": 6,
+    "missing": 14
    }
   }
  ],
@@ -1205,6 +1205,24 @@
    "readOnly": false
   },
   {
+   "name": "me_launch",
+   "app": "me",
+   "summary": "Start Media Encoder and wait until it has loaded (up to 45 s; if it needs longer, the next command waits for the rest).",
+   "readOnly": false
+  },
+  {
+   "name": "me_dialogs",
+   "app": "me",
+   "summary": "See the dialog that is blocking Media Encoder (with a screenshot), or close it the way Esc does.",
+   "readOnly": false
+  },
+  {
+   "name": "me_run_jsx",
+   "app": "me",
+   "summary": "Escape hatch: run ExtendScript (ES3) in Media Encoder.",
+   "readOnly": false
+  },
+  {
    "name": "me_status",
    "app": "me",
    "summary": "Check the connection to Media Encoder and get its version, whether the queue is running, how many jobs are waiting, encoding or finished, and the progress of the current one.",
@@ -1213,7 +1231,7 @@
   {
    "name": "me_update_plugin",
    "app": "me",
-   "summary": "Install the plugin version bundled with this server into Media Encoder (the plugin writes its own files).",
+   "summary": "Media Encoder Beta only: install the plugin version bundled with this server (the plugin writes its own files).",
    "readOnly": false
   },
   {
@@ -1237,7 +1255,7 @@
   {
    "name": "me_jobs",
    "app": "me",
-   "summary": "List the jobs in the queue with status, progress, source, output, preset and error text; or read one job by id with its video, audio and bitrate summary, log and missing media.",
+   "summary": "List the jobs in the queue with status, progress, source, output, preset and error text; or read one job by id with its video, audio and bitrate summary.",
    "readOnly": true
   },
   {
@@ -1249,19 +1267,19 @@
   {
    "name": "me_set_job",
    "app": "me",
-   "summary": "Change a waiting job's range, work area or rotation, move it to the top of the queue, or add another output (a second format) of the same source.",
+   "summary": "Change a waiting job's range, work area or rotation (release version: only the job added last).",
    "readOnly": false
   },
   {
    "name": "me_queue",
    "app": "me",
-   "summary": "Control the whole queue, including jobs the user or other Adobe apps added: start (or continue after a pause), pause, stop (ends the current render), skipCurrent (ends this job, goes on with the next) or clear (removes every job; only while stopped).",
+   "summary": "Control the whole queue, including jobs the user or other Adobe apps added: start (or continue after a pause), pause, stop (ends the current render).",
    "readOnly": false
   },
   {
    "name": "me_watch_folders",
    "app": "me",
-   "summary": "List watch folders; create one (every new file in the folder is encoded with the preset into the destination); add or remove an extra output; or removeAll.",
+   "summary": "Media Encoder Beta only (Adobe gives scripts in the release version no access).",
    "readOnly": false
   }
  ]

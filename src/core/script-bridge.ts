@@ -51,6 +51,8 @@ export interface ScriptApp<F extends FoundApp = FoundApp> {
   deliver(app: F, jobFile: string, runnerDir: string, label: string): Delivery;
   /** Names the running copy when it shows a sign of life by itself. A copy that has answered once needs no more checks. */
   alive?(): string | undefined;
+  /** That sign of life only appears once the app can run scripts, so there is no need to check that it has started. */
+  aliveIsReady?: boolean;
   /** Extension of the job files. Default .jsx; Animate runs .jsfl. */
   jobExt?: string;
   buildJob(id: string, body: string, args: unknown, resultFile: string, cancelFile: string, startedFile: string): string;
@@ -131,7 +133,7 @@ export class ScriptBridge<F extends FoundApp = FoundApp> {
   private async execute<T>(body: string, args: unknown, opts: RunOptions): Promise<T> {
     const { label: name, prefix } = this.app;
     const alive = this.app.alive?.(), t0 = Date.now();
-    if (!alive || alive !== this.answered) {
+    if (!alive || (alive !== this.answered && !this.app.aliveIsReady)) {
       const startup = await this.waitUntilStarted(opts.startWaitMs ?? START_WAIT_MS);
       const problem = describeStartup(name, prefix, startup);
       if (problem) throw new BridgeError(problem.message, problem.hint, opts.write ? "not_applied" : undefined);

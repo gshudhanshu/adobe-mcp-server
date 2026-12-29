@@ -12,7 +12,7 @@ Run this once in your own terminal (not from inside an AI app). On Windows, open
 npx -y adobe-mcp-server@latest install
 ```
 
-It finds which Adobe apps you have and sets up each one: the Photoshop and Premiere Pro plugins, the Illustrator status panel, the Animate background runner, and for After Effects the background runner and panel. Then restart those apps. Without admin rights everything except the After Effects files still installs. The sections below cover each app on its own.
+It finds which Adobe apps you have and sets up each one: the Photoshop and Premiere Pro plugins, the Illustrator status panel, the Animate and Media Encoder background runners, and for After Effects the background runner and panel. Then restart those apps. Without admin rights everything except the After Effects files still installs. The sections below cover each app on its own.
 
 ## After Effects setup
 
@@ -124,16 +124,21 @@ Feature matrix: [COVERAGE-audition.md](../COVERAGE-audition.md).
 
 ## Media Encoder setup
 
-Needs Media Encoder 27.0 (2027) or newer. This support is new and hasn't been tested in the app yet: please [report](https://github.com/gshudhanshu/adobe-mcp-server/issues) what you see.
-
-1. Install the plugin from your own terminal:
+1. Install the background runner from your own terminal (no administrator rights needed):
    ```bash
    npx -y adobe-mcp-server@latest install mediaencoder
    ```
-2. When nothing is rendering, restart Media Encoder.
-3. Open the **Adobe MCP** panel once from the **Window** menu.
+2. When nothing is rendering, restart Media Encoder. There is no panel to open.
 
-The queue is shared: starting it also renders jobs you added yourself. Remove the plugin with `npx -y adobe-mcp-server@latest uninstall mediaencoder`. Feature matrix: [COVERAGE-mediaencoder.md](../COVERAGE-mediaencoder.md).
+Then ask your AI: *"Check the Media Encoder connection"*. Tested with Media Encoder 2027 on Windows; macOS uses the same code but is untested.
+
+- The runner is an invisible CEP extension that hands scripts to Media Encoder. Like the Illustrator panel it is unsigned, so the installer turns on `PlayerDebugMode` for your user account (see [Illustrator setup](#illustrator-setup)).
+- The queue is shared: starting it also renders waiting jobs you added yourself.
+- **Installed version 0.7.0's plugin and found no panel?** That was our mistake: Adobe loads plugins only in **Media Encoder Beta**. Run the installer again to get the runner. If you have the Beta, the installer adds the plugin too; open **Adobe MCP** once from its **Window** menu.
+- The me_* tools are listed only if Media Encoder is installed. If yours is in an unusual place, set `ME_MCP_EXECUTABLE`.
+- Remove it with `npx -y adobe-mcp-server@latest uninstall mediaencoder`.
+
+Feature matrix: [COVERAGE-mediaencoder.md](../COVERAGE-mediaencoder.md).
 
 ## Configuration
 
@@ -143,9 +148,9 @@ The queue is shared: starting it also renders jobs you added yourself. Remove th
 | `AE_MCP_DISABLE_SCRIPT=1` | Remove the `ae_run_script` tool |
 | `AI_MCP_EXECUTABLE` | Path to `Illustrator.exe` (Windows) or the `.app` (macOS) if auto-detection picks the wrong version |
 | `AI_MCP_DISABLE_SCRIPT=1` | Remove the `ai_run_jsx` tool |
-| `ID_MCP_EXECUTABLE`, `AN_MCP_EXECUTABLE`, `AU_MCP_EXECUTABLE` | The same for InDesign, Animate and Audition |
+| `ID_MCP_EXECUTABLE`, `AN_MCP_EXECUTABLE`, `AU_MCP_EXECUTABLE`, `ME_MCP_EXECUTABLE` | The same for InDesign, Animate, Audition and Media Encoder |
 | `ID_MCP_DISABLE_SCRIPT=1`, `AU_MCP_DISABLE_SCRIPT=1` | Remove `id_run_jsx` or `au_run_jsx` |
-| `ADOBE_MCP_APPS` | Which apps' tools to list, e.g. `ai,ps` (default: `ae,pr,ps,ai,me`, plus `id`, `an` and `au` if installed). Fewer tools use less of your AI's context |
+| `ADOBE_MCP_APPS` | Which apps' tools to list, e.g. `ai,ps` (default: `ae,pr,ps,ai`, plus `id`, `an`, `au` and `me` if installed). Fewer tools use less of your AI's context |
 | `ADOBE_MCP_FFMPEG` | Full path to ffmpeg, if it isn't on the PATH |
 | `ADOBE_MCP_HOME` | Override the bridge folder (default `%USERPROFILE%\.adobe-mcp` on Windows, `~/Library/Application Support/adobe-mcp` on macOS) |
 

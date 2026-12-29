@@ -11,7 +11,8 @@ import { installPremierePlugin, uninstallPremierePlugin } from "./apps/premiere/
 import { registerPremiereTools } from "./apps/premiere/tools.js";
 import { installPhotoshopPlugin, uninstallPhotoshopPlugin } from "./apps/photoshop/install.js";
 import { installIllustratorPanel, panelInstalled as aiPanelInstalled, uninstallIllustratorPanel } from "./apps/illustrator/install.js";
-import { installMediaEncoderPlugin, uninstallMediaEncoderPlugin } from "./apps/mediaencoder/install.js";
+import { beatIsCurrent, mediaEncoderHost, readBeat, RUNNER_HOWTO } from "./apps/mediaencoder/bridge.js";
+import { betaInstalled, installMediaEncoderPlugin, installMediaEncoderRunner, uninstallMediaEncoderPlugin, uninstallMediaEncoderRunner } from "./apps/mediaencoder/install.js";
 import { registerMediaEncoderTools } from "./apps/mediaencoder/tools.js";
 import { registerPhotoshopTools } from "./apps/photoshop/tools.js";
 import { IllustratorBridge } from "./apps/illustrator/bridge.js";
@@ -71,15 +72,16 @@ async function serve() {
 
 /**
  * ADOBE_MCP_APPS=ae,pr,ps,ai,me,id,an,au picks the apps whose tools are listed. Without it: the
- * first five always, InDesign, Animate and Audition only where they are installed, to keep the list short.
+ * first four always, InDesign, Animate, Audition and Media Encoder only where they are installed, to keep the list short.
  */
 async function enabledApps(): Promise<Set<string>> {
   const v = process.env.ADOBE_MCP_APPS?.trim();
   if (v) return new Set(v.split(/[\s,]+/).map((x) => x.toLowerCase()));
-  const apps = new Set(["ae", "pr", "ps", "ai", "me"]);
+  const apps = new Set(["ae", "pr", "ps", "ai"]);
   if (await indesignHost.find().catch(() => null)) apps.add("id");
   if (await animateHost.find().catch(() => null)) apps.add("an");
   if (await auditionHost.find().catch(() => null)) apps.add("au");
+  if (await mediaEncoderHost.find().catch(() => null)) apps.add("me");
   return apps;
 }
 
@@ -97,7 +99,10 @@ async function doctor() {
   const ps = await hub.waitFor("photoshop", 1500);
   console.log(`Photoshop plugin: ${ps ? `connected (Photoshop ${ps.appVersion}, plugin ${ps.pluginVersion})` : `not connected. Install with "adobe-mcp-server install photoshop", then restart Photoshop.`}`);
   const me = await hub.waitFor("mediaencoder", 1500);
-  console.log(`Media Encoder plugin: ${me ? `connected (Media Encoder ${me.appVersion}, plugin ${me.pluginVersion})` : `not connected. Install with "adobe-mcp-server install mediaencoder", then restart Media Encoder and open the Adobe MCP panel (needs version 27 or newer).`}`);
+  const meApp = await mediaEncoderHost.find(true);
+  console.log(`Media Encoder: ${meApp ? `${meApp.executable} (${meApp.running ? "running" : "not running"})` : "not found"}`);
+  if (me) console.log(`Media Encoder plugin: connected (Media Encoder ${me.appVersion}, plugin ${me.pluginVersion})`);
+  else if (meApp) console.log(`Media Encoder background runner: ${meApp.running && beatIsCurrent(readBeat(), meApp) ? "active" : `not active. ${RUNNER_HOWTO}`}`);
   hub.stop();
   const ai = await illustratorHost.find(true);
   console.log(`Illustrator: ${ai ? `${ai.executable} (${ai.running ? "running" : "not running"})` : "not found"}`);
@@ -177,11 +182,17 @@ function installPs() {
 }
 
 function installMe() {
-  const r = installMediaEncoderPlugin();
-  console.log(`Installed the Media Encoder plugin:\n  ${r.folder}`);
-  for (const f of r.registry) console.log(`Registered in ${f}`);
-  if (r.removed.length) console.log(`Removed old versions: ${r.removed.join(", ")}`);
-  console.log("\nNeeds Media Encoder 27 (2027) or newer. When nothing is rendering, restart it, then open the Adobe MCP panel once from the Window menu.");
+  const c = installMediaEncoderRunner();
+  console.log(`Installed the Media Encoder background runner:\n  ${c.folder}`);
+  sayUnsigned(c.unsigned);
+  if (betaInstalled()) {
+    const r = installMediaEncoderPlugin();
+    console.log(`Installed the plugin for Media Encoder Beta:\n  ${r.folder}`);
+    for (const f of r.registry) console.log(`Registered in ${f}`);
+    if (r.removed.length) console.log(`Removed old versions: ${r.removed.join(", ")}`);
+    console.log("In Media Encoder Beta, open the Adobe MCP panel once from the Window menu.");
+  }
+  console.log("\nRestart Media Encoder when nothing is rendering. There is no panel to open.");
 }
 
 /** Adobe apps installed on this computer, by their install folder names. */
@@ -270,8 +281,8 @@ function uninstallApp() {
     return;
   }
   if (["mediaencoder", "me", "ame", "media-encoder"].includes(which)) {
-    const removed = uninstallMediaEncoderPlugin();
-    console.log(removed.length ? `Removed:\n  ${removed.join("\n  ")}\nRestart Media Encoder when nothing is rendering.` : "The Media Encoder plugin was not installed.");
+    const removed = [...uninstallMediaEncoderRunner(), ...uninstallMediaEncoderPlugin()];
+    console.log(removed.length ? `Removed:\n  ${removed.join("\n  ")}\nRestart Media Encoder when nothing is rendering.` : "The Media Encoder runner was not installed.");
     return;
   }
   if (["photoshop", "ps"].includes(which)) {
@@ -323,7 +334,7 @@ Usage:
   adobe-mcp-server install          Set up every Adobe app found (run as administrator for the docked After Effects panel).
   adobe-mcp-server install premiere   Install the Premiere Pro plugin (required for pr_* tools).
   adobe-mcp-server install photoshop  Install the Photoshop plugin (required for ps_* tools).
-  adobe-mcp-server install mediaencoder  Install the Media Encoder plugin (required for me_* tools; version 27 or newer).
+  adobe-mcp-server install mediaencoder  Install the Media Encoder background runner (required for me_* tools), and the plugin for Media Encoder Beta.
   adobe-mcp-server install-panel   Optional: install the After Effects background runner and panel (faster, stays in the background).
   adobe-mcp-server install illustrator  Optional: a dockable Illustrator panel showing what the AI is doing.
   adobe-mcp-server install animate  Optional: run Animate commands in the background (otherwise each one brings Animate to the front).

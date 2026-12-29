@@ -43,11 +43,11 @@ test("tool schemas are client-safe", { skip: !existsSync(DIST) && "run npm run b
     }
     // Keep the whole tool list small enough not to crowd the model's context.
     // About 30k tokens. Users can list fewer apps with ADOBE_MCP_APPS.
-    // The five apps that are always listed; InDesign, Animate and Audition are listed only where installed.
-    const { id, an, au, ...always } = bytes;
+    // The four apps that are always listed; InDesign, Animate, Audition and Media Encoder are listed only where installed.
+    const { id, an, au, me, ...always } = bytes;
     const total = Object.values(always).reduce((a, b) => a + b, 0);
-    assert.ok(total < 125_000, `the default tool list is ${total} bytes`);
-    assert.ok(id < 30_000 && an < 33_000 && au < 24_000, `InDesign ${id}, Animate ${an}, Audition ${au} bytes`);
+    assert.ok(total < 118_000, `the default tool list is ${total} bytes`);
+    assert.ok(id < 30_000 && an < 33_000 && au < 24_000 && me < 16_000, `InDesign ${id}, Animate ${an}, Audition ${au}, Media Encoder ${me} bytes`);
   } finally {
     await client.close();
   }

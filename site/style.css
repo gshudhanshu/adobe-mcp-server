@@ -138,6 +138,8 @@ main > section { padding-top: clamp(64px, 9vw, 120px); }
 .app-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 2px solid var(--ink); }
 .app { padding: 28px 28px 32px 0; display: flex; flex-direction: column; gap: 14px; }
 .app + .app { padding-left: 28px; border-left: 1px solid var(--rule); }
+.app:nth-child(4n+1) { padding-left: 0; border-left: 0; }
+.app:nth-child(n+5) { border-top: 1px solid var(--rule); }
 .app h3 { font-size: 1.55rem; font-stretch: 112%; }
 .app .how { margin: 6px 0 0; color: var(--ink-2); font-size: .95rem; }
 .app > p { margin: 0; }

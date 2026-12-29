@@ -1,7 +1,7 @@
 {
   "name": "adobe-mcp-server",
   "version": "0.7.0",
-  "description": "MCP server for Adobe After Effects, Premiere Pro, Photoshop, Illustrator, InDesign, Animate and Audition: AI agents build, edit and preview their work, with every change read back.",
+  "description": "MCP server for Adobe After Effects, Premiere Pro, Photoshop, Illustrator, InDesign, Animate, Audition and Media Encoder: AI agents build, edit and preview their work, with every change read back.",
   "type": "module",
   "bin": {
     "adobe-mcp-server": "dist/index.js"

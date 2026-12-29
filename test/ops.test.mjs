@@ -1,4 +1,4 @@
-// InDesign, Animate and Audition: every operation a tool calls exists in the host script, which must stay ES3.
+// InDesign, Animate, Audition and Media Encoder: every operation a tool calls exists in the host script, which must stay ES3.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -6,10 +6,13 @@ import vm from "node:vm";
 
 const read = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8");
 
-for (const [app, files] of [["indesign", ["tools.ts"]], ["audition", ["tools.ts", "work.ts"]], ["animate", ["tools.ts"]]]) {
+// Media Encoder's commands register their listeners as they load.
+const FAKE_ME = "var $ = { global: {} }, app = (function () { var o = { addEventListener: function () {} }; return { getEncoderHost: function () { return o; }, getFrontend: function () { return o; } }; })();\n";
+
+for (const [app, files] of [["indesign", ["tools.ts"]], ["audition", ["tools.ts", "work.ts"]], ["animate", ["tools.ts"]], ["mediaencoder", ["script-route.ts"]]]) {
   test(`${app}: tools only call operations that exist`, () => {
     const jsx = read("src/core/jsx/base.jsx") + "\n" + read(`src/apps/${app}/jsx/ops.jsx`);
-    const ops = vm.runInNewContext(`${jsx}\nvar out = []; for (var k in AIMCP_OPS) out.push(k); out;`, {});
+    const ops = vm.runInNewContext(`${app === "mediaencoder" ? FAKE_ME : ""}${jsx}\nvar out = []; for (var k in AIMCP_OPS) out.push(k); out;`, {});
     const code = files.map((f) => read(`src/apps/${app}/${f}`)).join("\n");
     const called = [...code.matchAll(/(?:\.call(?:<[^(]*>)?|\bread|\bwrite)\("(\w+)"/g)].map((m) => m[1]);
     assert.ok(called.length >= 10);

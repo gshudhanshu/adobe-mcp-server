@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Adobe MCP Server: AI agents in After Effects, Premiere Pro, Photoshop, Illustrator, InDesign, Animate and Audition</title>
-<meta name="description" content="Open-source MCP server that lets Claude, Cursor, Codex and other AI agents work inside After Effects, Premiere Pro, Photoshop, Illustrator, InDesign, Animate and Audition. Every change is read back from the app.">
+<title>Adobe MCP Server: AI agents in After Effects, Premiere Pro, Photoshop, Illustrator, InDesign, Animate, Audition and Media Encoder</title>
+<meta name="description" content="Open-source MCP server that lets Claude, Cursor, Codex and other AI agents work inside After Effects, Premiere Pro, Photoshop, Illustrator, InDesign, Animate, Audition and Media Encoder. Every change is read back from the app.">
 <meta property="og:title" content="Adobe MCP Server">
-<meta property="og:description" content="Let AI agents work inside After Effects, Premiere Pro, Photoshop, Illustrator, InDesign, Animate and Audition. Every change is read back from the app.">
+<meta property="og:description" content="Let AI agents work inside After Effects, Premiere Pro, Photoshop, Illustrator, InDesign, Animate, Audition and Media Encoder. Every change is read back from the app.">
 <meta property="og:image" content="https://gshudhanshu.github.io/adobe-mcp-server/img/banner.jpg">
 <meta name="theme-color" content="#e8edef">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -34,7 +34,7 @@
 
 <section class="hero">
   <div class="hero-copy">
-    <h1>Your AI agent, working inside After&nbsp;Effects, Premiere&nbsp;Pro, Photoshop, Illustrator, InDesign, Animate and Audition.</h1>
+    <h1>Your AI agent, working inside eight Adobe apps.</h1>
     <p class="lede">An open-source MCP server for Claude, Cursor, Codex and other AI apps. The agent builds comps, edits timelines, retouches images, draws vector art, lays out pages and mixes audio in the app you already have open. Every change is read back from the app, so the agent knows what really happened.</p>
     <div class="cmd" data-copy="npx -y adobe-mcp-server@latest">
       <code>npx -y adobe-mcp-server@latest</code>
@@ -59,7 +59,7 @@
 </section>
 
 <section id="apps" class="apps">
-  <h2>Six apps, one server.</h2>
+  <h2>Eight apps, one server.</h2>
   <p class="section-lede">Each app is reached the way it allows, with the least setup we could manage. The coverage pages list every feature that works, works partly, or can't be done, and why.</p>
 
   <div class="app-list">
@@ -138,6 +138,17 @@
       <dl class="meta"><div><dt>Versions</dt><dd>Tested on 2027</dd></div><div><dt>Tools</dt><dd class="n-tools">21</dd></div></dl>
       <div class="cov" aria-label="Feature coverage"></div>
       <a href="https://github.com/gshudhanshu/adobe-mcp-server/blob/main/COVERAGE-audition.md">Audition coverage</a>
+    </article>
+
+    <article class="app" data-app="me">
+      <header>
+        <h3>Media Encoder</h3>
+        <p class="how">Through a hidden background runner. No panel.</p>
+      </header>
+      <p>Queue files and Premiere sequences, join clips, turn numbered images into video and back, and pick any preset by name. The agent waits for the render and checks the finished file on disk.</p>
+      <dl class="meta"><div><dt>Versions</dt><dd>Tested on 2027</dd></div><div><dt>Tools</dt><dd class="n-tools">13</dd></div></dl>
+      <div class="cov" aria-label="Feature coverage"></div>
+      <a href="https://github.com/gshudhanshu/adobe-mcp-server/blob/main/COVERAGE-mediaencoder.md">Media Encoder coverage</a>
     </article>
   </div>
 </section>
@@ -328,7 +339,7 @@ args = ["-y", "adobe-mcp-server@latest"]</code></pre><button type="button" class
 
 <footer class="foot">
   <p>MIT licensed. <a href="https://github.com/gshudhanshu/adobe-mcp-server">Source on GitHub</a>. <a href="https://github.com/gshudhanshu/adobe-mcp-server/blob/main/SECURITY.md">Security policy</a>.</p>
-  <p class="tm">An independent open-source project, not affiliated with or endorsed by Adobe. Adobe, After Effects, Premiere Pro, Photoshop, Illustrator, InDesign, Animate and Audition are trademarks of Adobe Inc. Images on this page were made by the server's own test scripts.</p>
+  <p class="tm">An independent open-source project, not affiliated with or endorsed by Adobe. Adobe, After Effects, Premiere Pro, Photoshop, Illustrator, InDesign, Animate, Audition and Media Encoder are trademarks of Adobe Inc. Images on this page were made by the server's own test scripts.</p>
 </footer>
 
 <script src="app.js" defer></script>

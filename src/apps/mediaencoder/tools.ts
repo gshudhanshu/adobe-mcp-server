@@ -1,14 +1,16 @@
 import * as path from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import { registerAppTools } from "../../core/app-tools.js";
 import { BridgeError } from "../../core/errors.js";
 import { describeActivity, type Hub } from "../../core/hub.js";
-import { PLUGIN_APPS, pluginStatus, waitForPlugin } from "../../core/plugin-start.js";
 import { STATUS_WAIT_MS } from "../../core/startup.js";
 import { handle, ok, receipt } from "../../core/respond.js";
 import { checkForUpdate, isNewer } from "../../core/update.js";
+import { ME_WINDOWS, MediaEncoderBridge, mediaEncoderHost, pickRoute, type Route } from "./bridge.js";
 import { checkOutputs, checkPaths, type JobInfo } from "./files.js";
 import { bundledMediaEncoderVersion, mediaEncoderPackage } from "./install.js";
+import { ScriptRoute } from "./script-route.js";
 
 const APP = "mediaencoder";
 const READ = { readOnlyHint: true, destructiveHint: false, openWorldHint: false } as const;
@@ -25,6 +27,7 @@ const workArea = z.enum(["sequence", "inOut", "workArea", "default"]).describe("
 const rotate = z.number().describe("Degrees.");
 
 export function registerMediaEncoderTools(server: McpServer, hub: Hub, version: string) {
+  const bridge = new MediaEncoderBridge(), script = new ScriptRoute(bridge);
   const pluginUpdate = (pluginVersion: unknown) => {
     const bundled = bundledMediaEncoderVersion();
     return bundled && isNewer(bundled, typeof pluginVersion === "string" ? pluginVersion : "0") ? bundled : null;
@@ -53,10 +56,14 @@ export function registerMediaEncoderTools(server: McpServer, hub: Hub, version: 
     throw new Error(`Unknown request "${what}".`);
   };
 
-  const raw = async (cmd: string, args: Record<string, unknown>, timeoutMs?: number) => {
-    await waitForPlugin(hub, PLUGIN_APPS.mediaencoder);
-    return await hub.call(APP, cmd, args, timeoutMs);
-  };
+  // Media Encoder Beta answers through the plugin, the release version through the runner.
+  const raw = async (cmd: string, args: Record<string, unknown>, timeoutMs?: number) =>
+    (await pickRoute(hub, bridge)) === "plugin" ? await hub.call(APP, cmd, args, timeoutMs) : await script.run(cmd, args, timeoutMs);
+
+  registerAppTools(server, {
+    prefix: "me", label: "Media Encoder", windows: ME_WINDOWS, env: "ME_MCP_EXECUTABLE", host: mediaEncoderHost, bridge, scriptOffEnv: "ME_MCP_DISABLE_SCRIPT", ownStatus: true,
+    scriptNote: "Needs the runner (release version). Never call getLogOutput() on a waiting job: it ends the script. Never call addItemToBatch(): a file it can't read freezes Media Encoder; use me_add_job. app.getExporter().removeAllBatchItems() also deletes the user's own jobs.",
+  });
 
   server.registerTool(
     "me_status",
@@ -67,14 +74,18 @@ export function registerMediaEncoderTools(server: McpServer, hub: Hub, version: 
       annotations: READ,
     },
     handle(async () => {
-      const { info, starting } = await pluginStatus(hub, PLUGIN_APPS.mediaencoder, STATUS_WAIT_MS);
-      if (starting) return ok(starting);
-      if (!info) {
-        return ok({
-          connected: false,
-          hint: "Open Media Encoder 27 (2027) or newer, then open the Adobe MCP panel once from the Window menu's UXP plugins. Not installed? Run: npx -y adobe-mcp-server@latest install mediaencoder, then restart Media Encoder.",
-          hubPort: hub.port,
-        });
+      const running = bridge.activity();
+      if (running.running) return ok({ connected: true, route: "script", responding: "busy", busy: describeActivity(running, "Media Encoder") });
+      let route: Route;
+      try { route = await pickRoute(hub, bridge, STATUS_WAIT_MS); } catch (e) {
+        if (!(e instanceof BridgeError)) throw e;
+        const app = await mediaEncoderHost.find();
+        return ok({ connected: false, installed: app ? { executable: app.executable, version: app.year, running: app.running } : null, message: e.message, hint: e.hint, hubPort: hub.port });
+      }
+      if (route === "script") {
+        const t0 = Date.now(), res = (await script.run("status", {})) as Record<string, unknown>;
+        const u = await updateInfo(undefined, false);
+        return ok({ connected: true, roundTripMs: Date.now() - t0, ...res, ...(u.serverUpdate ? { update: { server: `v${u.latest} is available: restart your AI app.` } } : {}) });
       }
       const busy = describeActivity(await hub.activity(APP), "Media Encoder");
       const t0 = Date.now();
@@ -88,7 +99,7 @@ export function registerMediaEncoderTools(server: McpServer, hub: Hub, version: 
       const update = u.serverUpdate || u.pluginUpdate
         ? { ...(u.serverUpdate ? { server: `v${u.latest} is available: restart your AI app.` } : {}), ...(u.pluginUpdate ? { plugin: `Plugin v${u.pluginUpdate} is ready: call me_update_plugin, then restart Media Encoder.` } : {}) }
         : undefined;
-      return ok({ connected: true, roundTripMs: Date.now() - t0, hub: hub.mode, ...res, update, busy });
+      return ok({ connected: true, route: "plugin", roundTripMs: Date.now() - t0, hub: hub.mode, ...res, update, busy });
     }),
   );
 
@@ -96,11 +107,14 @@ export function registerMediaEncoderTools(server: McpServer, hub: Hub, version: 
     "me_update_plugin",
     {
       title: "Update the Media Encoder plugin",
-      description: "Install the plugin version bundled with this server into Media Encoder (the plugin writes its own files). Restart Media Encoder afterwards, when nothing is rendering.",
+      description: "Media Encoder Beta only: install the plugin version bundled with this server (the plugin writes its own files). Restart Media Encoder afterwards, when nothing is rendering.",
       inputSchema: {},
       annotations: WRITE,
     },
-    handle(async () => { await waitForPlugin(hub, PLUGIN_APPS.mediaencoder); return receipt(await updatePlugin()); }),
+    handle(async () => {
+      if ((await pickRoute(hub, bridge)) !== "plugin") throw new BridgeError("There is no plugin to update: this Media Encoder is driven by the runner.", "To renew the runner, run: npx -y adobe-mcp-server@latest install mediaencoder");
+      return receipt(await updatePlugin());
+    }),
   );
 
   server.registerTool(
@@ -125,7 +139,7 @@ export function registerMediaEncoderTools(server: McpServer, hub: Hub, version: 
     "me_project_items",
     {
       title: "List what a project can render",
-      description: "List the sequences of a Premiere Pro project or the compositions of an After Effects project on disk, with the ids me_add_job takes. Top-level items only. Reads the saved file, not unsaved changes.",
+      description: "List the sequences of a Premiere Pro project or the compositions of an After Effects project on disk, with the ids me_add_job takes. After Effects: top-level compositions, ids only. Reads the saved file, not unsaved changes.",
       inputSchema: { project: absPath.describe(".prproj or .aep file.") },
       annotations: READ,
     },
@@ -140,7 +154,7 @@ export function registerMediaEncoderTools(server: McpServer, hub: Hub, version: 
     {
       title: "Add a render job",
       description:
-        "Add one job to Media Encoder's queue: a media file, a sequence or composition from a project (source + item), several files joined into one (stitch), or a folder of numbered images (imageFolder + firstImage). Doesn't start rendering unless start is true, and starting also renders every other waiting job. Never replaces an existing file unless overwrite is true. Follow it with me_wait.",
+        "Add one job to Media Encoder's queue: a media file, a sequence or composition from a project (source + item), several files joined into one (stitch), or a folder of numbered images (imageFolder + firstImage). Doesn't start rendering unless start is true, and starting also renders every other waiting job. Never replaces an existing file. Follow it with me_wait.",
       inputSchema: {
         source: absPath.optional().describe("Media file, .prproj or .aep."),
         item: z.string().optional().describe("With a project: sequence or composition name or id (me_project_items). Omit for the first one."),
@@ -150,12 +164,12 @@ export function registerMediaEncoderTools(server: McpServer, hub: Hub, version: 
         preset,
         format,
         output: absPath.describe("Output file. Its folder must exist."),
-        overwrite: z.boolean().default(false).describe("Replace an existing output file. Ask the user first."),
+        overwrite: z.boolean().default(false).describe("Media Encoder Beta only: replace an existing output file. Ask the user first."),
         range: range.optional(),
         workArea: workArea.optional(),
         rotate: rotate.optional(),
-        includeXmp: z.boolean().optional().describe("Copy the source's XMP metadata to the output."),
-        nativeSequences: z.boolean().optional().describe("Premiere projects: true imports sequences without Premiere, false through Dynamic Link."),
+        includeXmp: z.boolean().optional().describe("Beta only: copy the source's XMP metadata to the output."),
+        nativeSequences: z.boolean().optional().describe("Beta only. Premiere projects: true imports sequences without Premiere, false through Dynamic Link."),
         start: z.boolean().default(false).describe("Start the queue after adding."),
       },
       annotations: DESTRUCTIVE,
@@ -180,7 +194,7 @@ export function registerMediaEncoderTools(server: McpServer, hub: Hub, version: 
     "me_jobs",
     {
       title: "List render jobs",
-      description: "List the jobs in the queue with status, progress, source, output, preset and error text; or read one job by id with its video, audio and bitrate summary, log and missing media.",
+      description: "List the jobs in the queue with status, progress, source, output, preset and error text; or read one job by id with its video, audio and bitrate summary. The release version only knows jobs added by this server and jobs that rendered since Media Encoder opened.",
       inputSchema: {
         id: z.string().optional().describe("Read this job in full."),
         status: z.enum(["waiting", "encoding", "done", "done_warning", "failed", "paused", "stopped", "skipped"]).optional(),
@@ -204,8 +218,8 @@ export function registerMediaEncoderTools(server: McpServer, hub: Hub, version: 
       for (;;) {
         const r = (await raw("jobs", { id }, 30_000)) as { queue: string; job: JobInfo };
         if (r.job.finished || ["done", "done_warning", "failed", "stopped", "skipped"].includes(r.job.status)) {
-          const { files, problem } = checkOutputs(r.job);
-          return receipt({ queue: r.queue, job: r.job, files, applied: problem ? [] : ["rendered"], failed: problem ? [{ field: "output", error: problem }] : undefined });
+          const { files, images, problem } = checkOutputs(r.job);
+          return receipt({ queue: r.queue, job: r.job, files, ...(images ? { images } : {}), applied: problem ? [] : ["rendered"], failed: problem ? [{ field: "output", error: problem }] : undefined });
         }
         if (r.queue === "stopped" && r.job.status === "waiting") return ok({ finished: false, queue: r.queue, job: r.job, hint: "The queue is not running, so this job will not start by itself. Use me_queue with op start." });
         if (Date.now() >= end) return ok({ finished: false, queue: r.queue, job: r.job, hint: "Still working. Call me_wait again." });
@@ -218,7 +232,7 @@ export function registerMediaEncoderTools(server: McpServer, hub: Hub, version: 
     "me_set_job",
     {
       title: "Change a waiting job",
-      description: "Change a waiting job's range, work area or rotation, move it to the top of the queue, or add another output (a second format) of the same source. Media Encoder can't change a job's preset or output path: add an output or a new job instead.",
+      description: "Change a waiting job's range, work area or rotation (release version: only the job added last). Beta only: move it to the top, or add another output of the same source. Media Encoder can't change a job's preset or output path: add a new job instead.",
       inputSchema: {
         id: z.string(),
         range: range.optional(),
@@ -240,7 +254,7 @@ export function registerMediaEncoderTools(server: McpServer, hub: Hub, version: 
     "me_queue",
     {
       title: "Start, pause, stop or clear the queue",
-      description: "Control the whole queue, including jobs the user or other Adobe apps added: start (or continue after a pause), pause, stop (ends the current render), skipCurrent (ends this job, goes on with the next) or clear (removes every job; only while stopped). Check me_jobs first, and ask the user before stop, skipCurrent or clear if any job isn't yours.",
+      description: "Control the whole queue, including jobs the user or other Adobe apps added: start (or continue after a pause), pause, stop (ends the current render). Beta only: skipCurrent (ends this job, goes on with the next) or clear (removes every job; only while stopped). Check me_jobs first, and ask the user before stop, skipCurrent or clear if any job isn't yours.",
       inputSchema: {
         op: z.enum(["start", "pause", "stop", "skipCurrent", "clear"]),
         expectedJobs: z.number().int().min(0).optional().describe("clear: how many jobs me_jobs listed. If it differs, nothing is removed."),
@@ -257,7 +271,7 @@ export function registerMediaEncoderTools(server: McpServer, hub: Hub, version: 
     "me_watch_folders",
     {
       title: "Watch folders",
-      description: "List watch folders; create one (every new file in the folder is encoded with the preset into the destination); add or remove an extra output; or removeAll. Media Encoder's API can't remove a single watch folder.",
+      description: "Media Encoder Beta only (Adobe gives scripts in the release version no access). List watch folders; create one (every new file in the folder is encoded with the preset into the destination); add or remove an extra output; or removeAll. Media Encoder's API can't remove a single watch folder.",
       inputSchema: {
         op: z.enum(["list", "create", "addOutput", "removeOutput", "removeAll"]).default("list"),
         id: z.string().optional().describe("addOutput/removeOutput: the watch folder."),

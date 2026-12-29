@@ -37,12 +37,14 @@ export interface AppToolsSpec {
   scriptOffEnv: string;
   /** More for the status tool, e.g. how commands reach the app. */
   statusExtra?: () => Record<string, unknown>;
+  /** The app registers its own status tool. */
+  ownStatus?: boolean;
 }
 
 export function registerAppTools(server: McpServer, s: AppToolsSpec) {
   const { prefix: p, label, windows, host, bridge } = s;
 
-  server.registerTool(`${p}_status`, {
+  if (!s.ownStatus) server.registerTool(`${p}_status`, {
     title: `${label} status`,
     description: `Check whether ${label} is running, its version and open documents, what it is busy with and any dialog blocking it. Call this first.`,
     inputSchema: {},
