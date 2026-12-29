@@ -3,6 +3,7 @@ import { execFile, spawn } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { promisify } from "node:util";
+import { appEnvironment } from "./app-env.js";
 import { BridgeError } from "./errors.js";
 import type { FoundApp } from "./script-bridge.js";
 import { noteLaunch, processIds } from "./startup.js";
@@ -104,7 +105,7 @@ export function createAppHost(spec: HostSpec): AppHost {
 
 /** Start a program that stays open when this server ends. */
 export function startDetached(exe: string, args: string[]) {
-  const child = spawn(exe, args, { detached: true, stdio: "ignore", windowsHide: false, cwd: path.dirname(exe) });
+  const child = spawn(exe, args, { detached: true, stdio: "ignore", windowsHide: false, cwd: path.dirname(exe), env: appEnvironment() });
   child.on("error", () => { /* the launch tool reports that the app did not appear */ });
   child.unref();
 }

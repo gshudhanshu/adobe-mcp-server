@@ -1,6 +1,6 @@
 {
  "version": "0.6.3",
- "generated": "2026-12-28",
+ "generated": "2026-12-29",
  "apps": [
   {
    "key": "ae",
@@ -45,6 +45,15 @@
     "works": 46,
     "script": 5,
     "missing": 1
+   }
+  },
+  {
+   "key": "an",
+   "name": "Animate",
+   "coverage": {
+    "works": 42,
+    "script": 5,
+    "missing": 9
    }
   },
   {
@@ -528,6 +537,186 @@
    "app": "id",
    "summary": "Undo or redo steps, or list them.",
    "readOnly": false
+  },
+  {
+   "name": "an_status",
+   "app": "an",
+   "summary": "Check whether Animate is running, its version and open documents, what it is busy with and any dialog blocking it.",
+   "readOnly": true
+  },
+  {
+   "name": "an_launch",
+   "app": "an",
+   "summary": "Start Animate and wait until it has loaded (up to 45 s; if it needs longer, the next command waits for the rest).",
+   "readOnly": false
+  },
+  {
+   "name": "an_dialogs",
+   "app": "an",
+   "summary": "See the dialog that is blocking Animate (with a screenshot), or close it the way Esc does.",
+   "readOnly": false
+  },
+  {
+   "name": "an_run_jsfl",
+   "app": "an",
+   "summary": "Escape hatch: run JSFL (ES3) in Animate.",
+   "readOnly": false
+  },
+  {
+   "name": "an_document_info",
+   "app": "an",
+   "summary": "Size, frame rate, background, scenes with their length, library counts, publish profile and script language.",
+   "readOnly": true
+  },
+  {
+   "name": "an_new_document",
+   "app": "an",
+   "summary": "Create a document.",
+   "readOnly": false
+  },
+  {
+   "name": "an_open",
+   "app": "an",
+   "summary": "Open a .fla or .xfl file.",
+   "readOnly": false
+  },
+  {
+   "name": "an_save",
+   "app": "an",
+   "summary": "Save in place or to a .fla path; copy: true writes a copy and keeps working on the original.",
+   "readOnly": false
+  },
+  {
+   "name": "an_close",
+   "app": "an",
+   "summary": "Close a document.",
+   "readOnly": false
+  },
+  {
+   "name": "an_set_document",
+   "app": "an",
+   "summary": "Change stage size, frame rate, background or the ActionScript document class.",
+   "readOnly": false
+  },
+  {
+   "name": "an_scenes",
+   "app": "an",
+   "summary": "List, add, rename, duplicate, delete, move or show scenes.",
+   "readOnly": false
+  },
+  {
+   "name": "an_timeline",
+   "app": "an",
+   "summary": "Layers with their keyframes: length, item count, tween, ease, label, sound and code.",
+   "readOnly": true
+  },
+  {
+   "name": "an_layers",
+   "app": "an",
+   "summary": "Add, set, remove, duplicate or move layers.",
+   "readOnly": false
+  },
+  {
+   "name": "an_frames",
+   "app": "an",
+   "summary": "Length sets how many frames all layers (or one) have.",
+   "readOnly": false
+  },
+  {
+   "name": "an_items",
+   "app": "an",
+   "summary": "What is on the stage at a frame: id, kind, position, box [left, top, width, height], text, colours, effects.",
+   "readOnly": true
+  },
+  {
+   "name": "an_draw",
+   "app": "an",
+   "summary": "Draw rectangles, ovals, polygons, stars, lines and SVG paths, many in one call, later ones in front.",
+   "readOnly": false
+  },
+  {
+   "name": "an_add_text",
+   "app": "an",
+   "summary": "Add text.",
+   "readOnly": false
+  },
+  {
+   "name": "an_set_item",
+   "app": "an",
+   "summary": "Move, resize, recolour or retouch items on a keyframe; every value is read back.",
+   "readOnly": false
+  },
+  {
+   "name": "an_item_op",
+   "app": "an",
+   "summary": "Delete, duplicate (dx, dy), group, ungroup, breakApart, toSymbol (name), toLayers (each item on its own layer), order, align / distribute (to: left, center, right, top, middle, bottom), space, match (to: width, height), flip, boolean operations on drawings, curves, trace a bitmap.",
+   "readOnly": false
+  },
+  {
+   "name": "an_place",
+   "app": "an",
+   "summary": "Put a symbol or bitmap from the library on the stage.",
+   "readOnly": false
+  },
+  {
+   "name": "an_animate",
+   "app": "an",
+   "summary": "Set keyframes for one item with classic tweens between them.",
+   "readOnly": false
+  },
+  {
+   "name": "an_tween",
+   "app": "an",
+   "summary": "Set or remove tweens between existing keyframes: classic (symbols), shape (drawings), motion (Animate's motion object, one keyframe), none.",
+   "readOnly": false
+  },
+  {
+   "name": "an_library",
+   "app": "an",
+   "summary": "List (names, types, sizes; pass items for detail), unused, newSymbol, newFolder, rename, duplicate, delete (refuses items in use), move, update from the source file, exportFile (bitmap or sound), set (linkage, symbolType, compression, quality, smoothing, nineSlice {left,top,right,bottom}, or any item property).",
+   "readOnly": false
+  },
+  {
+   "name": "an_import",
+   "app": "an",
+   "summary": "Import images (png, jpg, gif, svg, ai, psd), sounds (wav, mp3) or swf into the library, and onto the stage with toStage (x, y: top left; default: centred).",
+   "readOnly": false
+  },
+  {
+   "name": "an_script",
+   "app": "an",
+   "summary": "List all frame scripts, or set the code of a frame (default layer: Actions, made if missing).",
+   "readOnly": false
+  },
+  {
+   "name": "an_sound",
+   "app": "an",
+   "summary": "Put a library sound on a frame (own new layer unless layer is given), or change or remove it.",
+   "readOnly": false
+  },
+  {
+   "name": "an_camera",
+   "app": "an",
+   "summary": "Pan, zoom and turn the camera with keyframes.",
+   "readOnly": false
+  },
+  {
+   "name": "an_export",
+   "app": "an",
+   "summary": "Export png (one frame), pngs (a folder of frames), mp4 with the timeline's sounds, mov or webm with transparency, gif, svg (one frame), swf, spritesheet or atlas (symbols), checked on disk.",
+   "readOnly": false
+  },
+  {
+   "name": "an_publish",
+   "app": "an",
+   "summary": "Publish the saved document with its publish settings (canvas: html, js and images; as3: swf) next to the .fla.",
+   "readOnly": false
+  },
+  {
+   "name": "an_preview",
+   "app": "an",
+   "summary": "Render one or more frames (up to 8) and return them as images, to check your work or how an animation moves.",
+   "readOnly": true
   },
   {
    "name": "au_status",

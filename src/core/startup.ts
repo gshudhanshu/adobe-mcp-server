@@ -136,6 +136,10 @@ public static class AeMcpStart {
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr h);
   [DllImport("user32.dll")] public static extern bool IsHungAppWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr h, uint c);
+  [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int i);
+  // Animate draws its own buttons: a dialog with a title bar that has switched off the window it belongs to.
+  public static bool Asks(IntPtr h) { var o = GetWindow(h, 4); return o != IntPtr.Zero && IsWindowVisible(o) && !IsWindowEnabled(o) && (GetWindowLong(h, -16) & 0xC00000) == 0xC00000; }
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
   public static uint Pid(IntPtr h) { uint p; GetWindowThreadProcessId(h, out p); return p; }
@@ -148,7 +152,7 @@ public static class AeMcpStart {
   }
   public static List<string> Children(IntPtr h, bool buttons) {
     var r = new List<string>();
-    EnumChildWindows(h, (c, l) => { var t = Text(c); if (t.Length > 0 && IsWindowVisible(c) && (!buttons || Cls(c) == "Button")) r.Add(t.Replace("&", "")); return true; }, IntPtr.Zero);
+    EnumChildWindows(h, (c, l) => { var t = Text(c); if (t.Length > 0 && !t.StartsWith("OS_") && IsWindowVisible(c) && (!buttons || Cls(c) == "Button")) r.Add(t.Replace("&", "")); return true; }, IntPtr.Zero);
     return r;
   }
 }
@@ -178,7 +182,7 @@ while ($clock.ElapsedMilliseconds -lt [int]$env:AEMCP_MAX) {
     if ($age[$id] -gt $settled) { Say @{ state = 'ready'; pid = $id; age = $age[$id] } }
   } elseif (-not @($age.Values | Where-Object { $_ -le $settled }).Count) { Say @{ state = 'ready'; pid = $procs[0].Id; age = $settled } }
   # A question while starting ("quit unexpectedly ..."): a standard dialog with buttons.
-  $dlg = $wins | Where-Object { [AeMcpStart]::Cls($_) -eq '#32770' -and [AeMcpStart]::IsWindowEnabled($_) -and [AeMcpStart]::Children($_, $true).Count -gt 0 } | Select-Object -First 1
+  $dlg = $wins | Where-Object { [AeMcpStart]::Cls($_) -eq '#32770' -and [AeMcpStart]::IsWindowEnabled($_) -and ([AeMcpStart]::Children($_, $true).Count -gt 0 -or [AeMcpStart]::Asks($_)) } | Select-Object -First 1
   if ($dlg) { $asked++ } else { $asked = 0 }
   if ($asked -ge 8) { Say @{ state = 'dialog'; title = [AeMcpStart]::Text($dlg); text = @([AeMcpStart]::Children($dlg, $false) | Select-Object -First 12) } }
   # A version whose main window has another class: after a while any normal window will do.

@@ -42,6 +42,7 @@ var AEMCP = (function () {
     // -------------------------------------------------------------- errors
     function fail(msg, hint) {
         var e = new Error(msg);
+        e.ours = true;
         if (hint) e.hint = hint;
         throw e;
     }

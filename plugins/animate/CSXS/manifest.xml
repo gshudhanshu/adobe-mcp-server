@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Adobe MCP background runner for Animate (CEP). It has no window. It runs the MCP server's
+     commands inside Animate, so Animate does not come to the front for each one. -->
+<ExtensionManifest Version="9.0" ExtensionBundleId="io.github.gshudhanshu.adobemcp.animate" ExtensionBundleVersion="0.7.0" ExtensionBundleName="Adobe MCP" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <ExtensionList>
+    <Extension Id="io.github.gshudhanshu.adobemcp.animate.runner" Version="0.7.0"/>
+  </ExtensionList>
+  <ExecutionEnvironment>
+    <HostList>
+      <Host Name="FLPR" Version="[19.0,99.9]"/>
+    </HostList>
+    <LocaleList>
+      <Locale Code="All"/>
+    </LocaleList>
+    <RequiredRuntimeList>
+      <RequiredRuntime Name="CSXS" Version="9.0"/>
+    </RequiredRuntimeList>
+  </ExecutionEnvironment>
+  <DispatchInfoList>
+    <Extension Id="io.github.gshudhanshu.adobemcp.animate.runner">
+      <DispatchInfo>
+        <Resources>
+          <MainPath>./index.html</MainPath>
+          <CEFCommandLine>
+            <Parameter>--enable-nodejs</Parameter>
+            <Parameter>--mixed-context</Parameter>
+            <Parameter>--disable-background-timer-throttling</Parameter>
+          </CEFCommandLine>
+        </Resources>
+        <Lifecycle>
+          <AutoVisible>false</AutoVisible>
+          <StartOn>
+            <Event>applicationActivate</Event>
+            <Event>com.adobe.csxs.events.AppActivated</Event>
+            <Event>com.adobe.csxs.events.ApplicationActivate</Event>
+            <Event>com.adobe.csxs.events.AppOnline</Event>
+            <Event>com.adobe.csxs.events.ExtensionLoaded</Event>
+            <Event>com.adobe.events.flash.extensionLoaded</Event>
+            <Event>com.adobe.events.flash.documentNew</Event>
+            <Event>com.adobe.events.flash.documentOpened</Event>
+            <Event>com.adobe.events.flash.documentChanged</Event>
+          </StartOn>
+        </Lifecycle>
+        <UI>
+          <Type>Custom</Type>
+          <Geometry>
+            <Size><Height>1</Height><Width>1</Width></Size>
+          </Geometry>
+        </UI>
+      </DispatchInfo>
+    </Extension>
+  </DispatchInfoList>
+</ExtensionManifest>

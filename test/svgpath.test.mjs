@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { build } from "esbuild";
 
 const out = await build({
-  stdin: { contents: 'export * from "./src/apps/illustrator/svgpath.ts";', resolveDir: ".", loader: "ts" },
+  stdin: { contents: 'export * from "./src/core/svgpath.ts";', resolveDir: ".", loader: "ts" },
   bundle: true, platform: "node", format: "esm", write: false,
 });
 const { parseSvgPath, bezierBounds, transformSubpaths, anchorsFrom } = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));

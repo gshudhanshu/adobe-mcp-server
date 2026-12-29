@@ -35,6 +35,8 @@ export interface AppToolsSpec {
   /** Name of the script language and tool ending, where it is not ExtendScript. */
   script?: { language: string; tool: string };
   scriptOffEnv: string;
+  /** More for the status tool, e.g. how commands reach the app. */
+  statusExtra?: () => Record<string, unknown>;
 }
 
 export function registerAppTools(server: McpServer, s: AppToolsSpec) {
@@ -60,7 +62,7 @@ export function registerAppTools(server: McpServer, s: AppToolsSpec) {
     if (starting) return ok({ connected: false, starting: true, message: starting.message, hint: starting.hint });
     const t0 = Date.now();
     const res = await bridge.call<Record<string, unknown>>("status", {}, { timeoutMs: 30_000 });
-    return ok({ connected: true, roundTripMs: Date.now() - t0, version: (app ?? (await host.find()))?.year, ...res, ...(busy ? { busy } : {}) });
+    return ok({ connected: true, roundTripMs: Date.now() - t0, version: (app ?? (await host.find()))?.year, ...res, ...s.statusExtra?.(), ...(busy ? { busy } : {}) });
   }));
 
   server.registerTool(`${p}_launch`, {

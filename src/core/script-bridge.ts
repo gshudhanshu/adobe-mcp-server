@@ -21,14 +21,18 @@ export interface RunOptions {
 
 const DIALOG_CHECK_AFTER_MS = 3_000;
 const DIALOG_CHECK_EVERY_MS = 5_000;
+const ALIVE_CHECK_EVERY_MS = 4_000;
 const LATE_KEEP_MS = 15 * 60_000;
+
+class AppGoneError extends Error {}
 
 class DialogBlockedError extends Error {
   constructor(public description: string) { super(description); }
 }
 
 export interface FoundApp { executable: string; year?: string; running: boolean; pid?: number; startedAt?: number }
-export interface Delivery { done: Promise<{ error?: string }>; kill: () => void }
+/** cleanup: remove anything deliver left next to the job file, once the call is over. */
+export interface Delivery { done: Promise<{ error?: string }>; kill: () => void; cleanup?: () => void }
 
 /** What a ScriptBridge needs to know about one app. */
 export interface ScriptApp<F extends FoundApp = FoundApp> {
@@ -45,6 +49,8 @@ export interface ScriptApp<F extends FoundApp = FoundApp> {
   undoHint: string;
   find(force?: boolean): Promise<F | null>;
   deliver(app: F, jobFile: string, runnerDir: string, label: string): Delivery;
+  /** Names the running copy when it shows a sign of life by itself. A copy that has answered once needs no more checks. */
+  alive?(): string | undefined;
   /** Extension of the job files. Default .jsx; Animate runs .jsfl. */
   jobExt?: string;
   buildJob(id: string, body: string, args: unknown, resultFile: string, cancelFile: string, startedFile: string): string;
@@ -59,6 +65,7 @@ export class ScriptBridge<F extends FoundApp = FoundApp> {
   private dirs: AppDirs;
   private queue: Promise<unknown> = Promise.resolve();
   private waiting = 0;
+  private answered?: string;
   private current?: { label: string; sentAt: number; startedFile: string; startedAt?: number };
   private late: { label: string; sentAt: number; timedOutAt: number; resultFile: string }[] = [];
   private finishedLate?: { label: string; ok: boolean; secondsAfterTimeout: number; at: number };
@@ -123,10 +130,14 @@ export class ScriptBridge<F extends FoundApp = FoundApp> {
 
   private async execute<T>(body: string, args: unknown, opts: RunOptions): Promise<T> {
     const { label: name, prefix } = this.app;
-    const startup = await this.waitUntilStarted(opts.startWaitMs ?? START_WAIT_MS);
-    const problem = describeStartup(name, prefix, startup);
-    if (problem) throw new BridgeError(problem.message, problem.hint, opts.write ? "not_applied" : undefined);
-    const found = await this.app.find(true);
+    const alive = this.app.alive?.(), t0 = Date.now();
+    if (!alive || alive !== this.answered) {
+      const startup = await this.waitUntilStarted(opts.startWaitMs ?? START_WAIT_MS);
+      const problem = describeStartup(name, prefix, startup);
+      if (problem) throw new BridgeError(problem.message, problem.hint, opts.write ? "not_applied" : undefined);
+    }
+    let found = await this.app.find(Date.now() - t0 > 1_500); // looked just now, unless it had to wait
+    if (found && !found.running) found = await this.app.find(true);
     if (!found) throw new BridgeError(`${name} was not found.`, `Install ${name}, or set ${this.app.env} to its executable.`);
     if (!found.running) throw new BridgeError(`${name} is not running.`, `Call ${prefix}_launch (or open ${name}), then try again.`);
     // A dialog the user has open blocks scripts: if the job hasn't started after a few
@@ -138,32 +149,44 @@ export class ScriptBridge<F extends FoundApp = FoundApp> {
     const cancelFile = path.join(this.dirs.jobs, `${id}.cancel`);
     const startedFile = path.join(this.dirs.jobs, `${id}.started`);
     const timeoutMs = opts.timeoutMs ?? 60_000;
-    fs.writeFileSync(jobFile, "\uFEFF" + this.app.buildJob(id, body, args, resultFile, cancelFile, startedFile), "utf8");
+    // Written under another name first: an app that watches the folder must not see half a file.
+    fs.writeFileSync(`${jobFile}.tmp`, "\uFEFF" + this.app.buildJob(id, body, args, resultFile, cancelFile, startedFile), "utf8");
+    fs.renameSync(`${jobFile}.tmp`, jobFile);
 
     const label = opts.label ?? "script";
     const sentAt = Date.now();
     this.current = { label, sentAt, startedFile };
     this.panelLog.begin(label);
     let logged = false;
-    const { done, kill } = this.app.deliver(found, jobFile, this.dirs.root, label);
+    const { done, kill, cleanup } = this.app.deliver(found, jobFile, this.dirs.root, label);
     let deliveryError: string | undefined;
     void done.then((r) => { deliveryError = r.error; });
     try {
       const raw = await this.waitForResult(resultFile, startedFile, timeoutMs, () => deliveryError);
-      const res = JSON.parse(raw.replace(/^\uFEFF/, "")) as { ok: boolean; result?: T; error?: { message: string; hint?: string; line?: number } };
+      const res = JSON.parse(raw.replace(/^\uFEFF/, "")) as { ok: boolean; result?: T; error?: { message: string; hint?: string; line?: number; ours?: boolean } };
       if (!res.ok) {
         const he = new HostError(res.error?.message ?? `Unknown ${name} error`, res.error?.hint, res.error?.line);
         if (opts.write) {
           he.outcome = "not_applied";
-          he.hint = (he.hint ? he.hint + " " : "") + this.app.undoHint;
+          // A refusal of ours says what to do by itself; most come before anything was changed.
+          if (!res.error?.ours) he.hint = (he.hint ? he.hint + " " : "") + this.app.undoHint;
         }
         throw he;
       }
+      this.answered = this.app.alive?.();
       this.panelLog.end(label, true, res.result);
       logged = true;
       return res.result as T;
     } catch (e) {
       if (!logged) this.panelLog.end(label, false, undefined, (e as Error).message);
+      if (e instanceof AppGoneError) {
+        this.answered = undefined;
+        throw new BridgeError(
+          `${name} closed while it ran "${label}". It crashed, or someone quit it.`,
+          `Unsaved changes are gone unless ${name} offers to recover them. Open it with ${prefix}_launch, look at what was saved, and don't repeat the same command unchanged.`,
+          opts.write ? "unknown" : undefined,
+        );
+      }
       if (e instanceof TimeoutError && fs.existsSync(startedFile)) {
         this.late.push({ label, sentAt, timedOutAt: Date.now(), resultFile });
         throw new BridgeError(
@@ -183,6 +206,7 @@ export class ScriptBridge<F extends FoundApp = FoundApp> {
       throw e;
     } finally {
       this.current = undefined;
+      cleanup?.();
       for (const f of [jobFile, startedFile, cancelFile]) {
         // Keep the job if the app may still pick it up (it skips itself via the cancel file).
         if (f === jobFile && fs.existsSync(cancelFile) && !fs.existsSync(resultFile)) continue;
@@ -198,6 +222,7 @@ export class ScriptBridge<F extends FoundApp = FoundApp> {
   private async waitForResult(file: string, startedFile: string, timeoutMs: number, deliveryError: () => string | undefined): Promise<string> {
     const deadline = Date.now() + timeoutMs;
     let nextDialogCheck = Date.now() + DIALOG_CHECK_AFTER_MS;
+    let nextAliveCheck = Date.now() + ALIVE_CHECK_EVERY_MS;
     let delay = 15;
     let failedAt = 0;
     while (Date.now() < deadline) {
@@ -222,6 +247,11 @@ export class ScriptBridge<F extends FoundApp = FoundApp> {
         const d = describeAppDialogs(this.app.windows, await getAppDialogs(this.app.windows));
         if (d && !fs.existsSync(startedFile) && !fs.existsSync(file)) throw new DialogBlockedError(d);
         nextDialogCheck = Date.now() + DIALOG_CHECK_EVERY_MS;
+      }
+      if (Date.now() >= nextAliveCheck) {
+        const app = await this.app.find(true).catch(() => null);
+        if (app && !app.running && !fs.existsSync(file)) throw new AppGoneError();
+        nextAliveCheck = Date.now() + ALIVE_CHECK_EVERY_MS;
       }
       await new Promise((r) => setTimeout(r, delay));
       delay = Math.min(delay * 1.5, 120);
@@ -266,7 +296,7 @@ ${body}
   })(${jsxLiteral(args)});
   __res = { ok: true, result: __val };
 } catch (e) {
-  __res = { ok: false, error: { message: String((e && e.message) || e), hint: e && e.hint, line: e && e.line } };
+  __res = { ok: false, error: { message: String((e && e.message) || e), hint: e && e.hint, line: e && !e.ours ? e.line : undefined, ours: e && e.ours } };
 }
 ${parts.after ?? ""}
 __res.id = ${jsxLiteral(id)};

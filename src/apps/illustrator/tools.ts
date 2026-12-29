@@ -10,7 +10,7 @@ import { AI_WINDOWS, IllustratorBridge } from "./bridge.js";
 import { launchResult } from "../../core/app-tools.js";
 import { describeStartup, launchedRecently, STATUS_WAIT_MS } from "../../core/startup.js";
 import { illustratorHost } from "./host.js";
-import { anchorsFrom, bezierBounds, parseSvgPath, transformSubpaths, type AnchorInput, type Subpath } from "./svgpath.js";
+import { anchorsFrom, bezierBounds, parseSvgPath, transformSubpaths, type AnchorInput, type Subpath } from "../../core/svgpath.js";
 
 // ------------------------------------------------------------ shared schemas
 const doc = z.union([z.string(), z.number().int().min(0)]).optional()

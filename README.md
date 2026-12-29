@@ -4,7 +4,7 @@
 
 # Adobe MCP Server
 
-**Tell your AI what you want. It does the work inside After Effects, Premiere Pro, Photoshop, Illustrator, InDesign and Audition.**
+**Tell your AI what you want. It does the work inside After Effects, Premiere Pro, Photoshop, Illustrator, InDesign, Animate and Audition.**
 
 [![npm](https://img.shields.io/npm/v/adobe-mcp-server.svg?color=1c7c7d)](https://www.npmjs.com/package/adobe-mcp-server)
 [![Downloads](https://img.shields.io/npm/dt/adobe-mcp-server.svg?color=1c7c7d)](https://www.npmjs.com/package/adobe-mcp-server)
@@ -59,6 +59,7 @@ Now ask your AI: *"Check the After Effects connection."* If something doesn't wo
 | 🖼️ **Photoshop** | *"Remove the background, add a drop shadow, and tell me if any highlights are clipped."*<br>*"Play my 'Web export' Action on this document."* |
 | ✏️ **Illustrator** | *"Draw a heart with smooth curves and run the text 'Forever' along its edge."* |
 | 📖 **InDesign** | *"Lay out this Word file as an A4 booklet with page numbers and a table of contents, then export a PDF."* |
+| 🕺 **Animate** | *"Fly this logo in along a curve with a little bounce, then give me an MP4 and an HTML5 version."* |
 | 🎧 **Audition** | *"Mix this voice over the music with the Podcast Voice preset, and tell me the loudness."* |
 
 The audio requests (pauses, beats, music levels) need [ffmpeg](https://ffmpeg.org): `winget install ffmpeg` on Windows, `brew install ffmpeg` on macOS.
@@ -72,6 +73,7 @@ The audio requests (pauses, beats, music levels) need [ffmpeg](https://ffmpeg.or
 | **Photoshop** | 24.2+ | Layers, text, masks, filters, Remove Background, layer styles, color modes, Actions | [Full list](COVERAGE-photoshop.md) |
 | **Illustrator** | 2025 | Shapes, curves, text on paths, Pathfinder, gradients, artboards, PNG, JPG and SVG export | [Full list](COVERAGE-illustrator.md) |
 | **InDesign** | 2027 | Pages, text, styles, tables, images, GREP, contents, index, books, data merge, preflight, packaging, PDF and EPUB | [Full list](COVERAGE-indesign.md) |
+| **Animate** | 2027 | Drawing, symbols, tweens, easing, motion paths, camera, sounds, code, video, sprite sheets, HTML5 and SWF | [Full list](COVERAGE-animate.md) |
 | **Audition** | 2027, Windows | Build and mix sessions, EQ, effects, rack presets, automation, lowering music under speech, loudness targets, many files at once, export | [Full list](COVERAGE-audition.md) |
 | **Media Encoder** | 27.0+ | Queue files, sequences and comps, presets, progress, watch folders. *New: not tested in the app yet* | [Full list](COVERAGE-mediaencoder.md) |
 
@@ -83,7 +85,7 @@ Each list shows what works, what works partly, and what Adobe doesn't allow.
 - **It can see the result.** The AI gets a preview image and can fix mistakes before saying it's done.
 - **Easy to undo.** Each change is a single undo step, named `MCP: …` where the app allows.
 - **It waits for the app.** If an app is still loading, commands wait until it is ready instead of failing.
-- **It stays out of your way.** With the setup above, After Effects keeps working in the background while you use other programs.
+- **It stays out of your way.** With the setup above, After Effects and Animate keep working in the background while you use other programs.
 - **It doesn't get stuck silently.** If a dialog blocks the app, your AI is told what it says and can close it.
 - **It stays on your computer.** The plugins accept commands only from your own machine, protected by a private token.
 
@@ -198,7 +200,7 @@ Run `npx -y adobe-mcp-server@latest` as a **stdio** server. To skip downloading 
 
 ## Tools
 
-168 tools: After Effects 24, Premiere Pro 39, Photoshop 21, Illustrator 23, InDesign 30, Audition 21, Media Encoder 10. **What works and what Adobe doesn't allow:** [After Effects](COVERAGE.md), [Premiere Pro](COVERAGE-premiere.md), [Photoshop](COVERAGE-photoshop.md), [Illustrator](COVERAGE-illustrator.md), [InDesign](COVERAGE-indesign.md), [Audition](COVERAGE-audition.md), [Media Encoder](COVERAGE-mediaencoder.md).
+198 tools: After Effects 24, Premiere Pro 39, Photoshop 21, Illustrator 23, InDesign 30, Animate 30, Audition 21, Media Encoder 10. **What works and what Adobe doesn't allow:** [After Effects](COVERAGE.md), [Premiere Pro](COVERAGE-premiere.md), [Photoshop](COVERAGE-photoshop.md), [Illustrator](COVERAGE-illustrator.md), [InDesign](COVERAGE-indesign.md), [Animate](COVERAGE-animate.md), [Audition](COVERAGE-audition.md), [Media Encoder](COVERAGE-mediaencoder.md).
 
 <details>
 <summary><b>After Effects</b>: all 24 tools</summary>
@@ -358,6 +360,29 @@ Clips are addressed as `{ "track": "V1", "start": 4 }` (or `index`), with an opt
 </details>
 
 <details>
+<summary><b>Animate</b>: all 30 tools</summary>
+
+| Tool | What it does |
+|---|---|
+| `an_status` / `an_launch` / `an_dialogs` | Connection, open documents; start Animate; see or close a dialog |
+| `an_document_info` | Stage, scenes, library, publish profiles |
+| `an_new_document` / `an_open` / `an_save` / `an_close` | HTML5 Canvas, ActionScript 3.0, WebGL and VR documents |
+| `an_set_document` / `an_scenes` | Stage size, frame rate, background; scenes |
+| `an_timeline` / `an_layers` / `an_frames` | Read a timeline; layers, folders, masks, rigging; keyframes, lengths, labels |
+| `an_items` / `an_draw` / `an_add_text` / `an_place` | List what is on the stage; draw shapes and SVG paths; add text; place library items |
+| `an_set_item` / `an_item_op` | Position, color, filters, blend modes, text style; align, group, combine shapes, trace, break apart |
+| `an_animate` | **Keyframes for an item in one call**, with easing, full turns and motion paths |
+| `an_tween` | Classic, shape and motion tweens between existing keyframes; turn a tween into frames |
+| `an_library` / `an_import` | Library items, linkage, compression, unused items; import images, sequences, SVG and sounds |
+| `an_script` / `an_sound` / `an_camera` | Code on frames; sounds on the timeline; camera moves |
+| `an_export` | MP4 with sound, transparent MOV and WebM, GIF, PNG, SVG, SWF, sprite sheets, texture atlases |
+| `an_publish` | Publish, with compiler errors by layer and line; read and change publish settings |
+| `an_preview` | See frames or a symbol as images |
+| `an_run_jsfl` | Escape hatch: Animate JSFL |
+
+</details>
+
+<details>
 <summary><b>Audition</b>: all 21 tools (Windows)</summary>
 
 | Tool | What it does |
@@ -395,7 +420,7 @@ Clips are addressed as `{ "track": "V1", "start": 4 }` (or `index`), with an opt
 
 ## What's next
 
-- **More apps:** live tests for Media Encoder, then Animate
+- **Media Encoder:** live tests in the app
 - **After Effects:** text animators, Motion Graphics template export
 - **Photoshop:** Generative Fill, smart object editing
 - **Illustrator:** character styles, live effects, Image Trace

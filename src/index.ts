@@ -17,6 +17,9 @@ import { registerPhotoshopTools } from "./apps/photoshop/tools.js";
 import { IllustratorBridge } from "./apps/illustrator/bridge.js";
 import { illustratorHost } from "./apps/illustrator/host.js";
 import { registerIllustratorTools } from "./apps/illustrator/tools.js";
+import { AnimateBridge, animateHost } from "./apps/animate/bridge.js";
+import { installAnimateRunner, runnerInstalled as anRunnerInstalled, uninstallAnimateRunner } from "./apps/animate/install.js";
+import { registerAnimateTools } from "./apps/animate/tools.js";
 import { auditionHost, AuditionBridge } from "./apps/audition/bridge.js";
 import { registerAuditionTools } from "./apps/audition/tools.js";
 import { InDesignBridge, indesignHost } from "./apps/indesign/bridge.js";
@@ -29,10 +32,11 @@ import { checkForUpdate } from "./core/update.js";
 declare const __VERSION__: string;
 const VERSION = typeof __VERSION__ === "string" ? __VERSION__ : "dev";
 
-const INSTRUCTIONS = `Controls Adobe After Effects (ae_* tools), Premiere Pro (pr_* tools), Photoshop (ps_* tools), Illustrator (ai_* tools), InDesign (id_* tools), Audition (au_* tools) and Media Encoder (me_* tools) running on this computer.
+const INSTRUCTIONS = `Controls Adobe After Effects (ae_* tools), Premiere Pro (pr_* tools), Photoshop (ps_* tools), Illustrator (ai_* tools), InDesign (id_* tools), Animate (an_* tools), Audition (au_* tools) and Media Encoder (me_* tools) running on this computer.
 - Illustrator: start with ai_status, then ai_document_info / ai_list_items for item uuids. Coordinates are points from the active artboard's top-left, y down. Each ai_* change is one undo step (ai_history). Use ai_preview to look at the result.
 - Photoshop: start with ps_status, then ps_document_info for layer ids. Each change is one history step (ps_history undoes it). Use ps_preview to look at the result.
 - InDesign: start with id_status, then id_document_info / id_list_items for item ids. Points from the page's top left, or "10 mm"; pages count from 1. Look with id_preview, and fix overset text before exporting.
+- Animate: start with an_status, then an_document_info / an_timeline / an_items for ids. doc (an open document), scene or symbol pick what to work on; default: what is on screen. Frames, layers and scenes count from 1; pixels from the stage's top left. an_animate sets keyframes with tweens in one call; look with an_preview. Animate has no undo for scripts: save first (an_save) before large changes to the user's file.
 - Audition: start with au_status. au_new_session builds a session in one call; au_mix changes levels, EQ and effects into a new session file; au_duck lowers music under speech; au_process runs files through effects or to a loudness target; au_mixdown exports.
 - Media Encoder: start with me_status, then me_presets for a preset name. me_add_job queues a render, me_wait checks the finished file on disk. The queue is shared with the user: ask before stopping or clearing it.
 - Premiere: start with pr_status, then pr_list_sequences. Pass sequence ids explicitly; results that fell back to the open sequence say usedActiveSequence. Use pr_preview_frame to look at the edit.
@@ -53,6 +57,7 @@ async function serve() {
   if (apps.has("ae")) registerAfterEffectsTools(server, new AfterEffectsBridge());
   if (apps.has("ai")) registerIllustratorTools(server, new IllustratorBridge());
   if (apps.has("id")) registerInDesignTools(server, new InDesignBridge());
+  if (apps.has("an")) registerAnimateTools(server, new AnimateBridge());
   if (apps.has("au")) registerAuditionTools(server, new AuditionBridge());
   if (apps.has("pr") || apps.has("ps") || apps.has("me")) {
     const hub = new Hub();
@@ -65,14 +70,15 @@ async function serve() {
 }
 
 /**
- * ADOBE_MCP_APPS=ae,pr,ps,ai,me,id,au picks the apps whose tools are listed. Without it: the
- * first five always, InDesign and Audition only where they are installed, to keep the list short.
+ * ADOBE_MCP_APPS=ae,pr,ps,ai,me,id,an,au picks the apps whose tools are listed. Without it: the
+ * first five always, InDesign, Animate and Audition only where they are installed, to keep the list short.
  */
 async function enabledApps(): Promise<Set<string>> {
   const v = process.env.ADOBE_MCP_APPS?.trim();
   if (v) return new Set(v.split(/[\s,]+/).map((x) => x.toLowerCase()));
   const apps = new Set(["ae", "pr", "ps", "ai", "me"]);
   if (await indesignHost.find().catch(() => null)) apps.add("id");
+  if (await animateHost.find().catch(() => null)) apps.add("an");
   if (await auditionHost.find().catch(() => null)) apps.add("au");
   return apps;
 }
@@ -106,8 +112,9 @@ async function doctor() {
       process.exitCode = 1;
     }
   }
-  for (const [label, host, app] of [["InDesign", indesignHost, () => new InDesignBridge()], ["Audition", auditionHost, () => new AuditionBridge()]] as const) {
+  for (const [label, host, app] of [["InDesign", indesignHost, () => new InDesignBridge()], ["Animate", animateHost, () => new AnimateBridge()], ["Audition", auditionHost, () => new AuditionBridge()]] as const) {
     const found = await host.find(true);
+    if (label === "Animate" && found && !anRunnerInstalled()) console.log("Animate background runner: not installed (optional; without it, commands bring Animate to the front). Install with \"adobe-mcp-server install animate\".");
     console.log(`${label}: ${found ? `${found.executable} (${found.running ? "running" : "not running"})` : "not found"}`);
     if (!found?.running) continue;
     try {
@@ -189,6 +196,7 @@ function installedApps(): Set<string> {
     else if (/^Adobe Photoshop(?! Elements| Lightroom)/i.test(n)) found.add("ps");
     else if (/^Adobe Illustrator/i.test(n)) found.add("ai");
     else if (/^Adobe Media Encoder/i.test(n)) found.add("me");
+    else if (/^Adobe Animate/i.test(n)) found.add("an");
   }
   return found;
 }
@@ -200,6 +208,7 @@ function installAll() {
     ["ps", "Photoshop", installPs],
     ["pr", "Premiere Pro", installPr],
     ["ai", "Illustrator", installAiPanel],
+    ["an", "Animate", installAn],
     ["me", "Media Encoder", installMe],
     ["ae", "After Effects", install],
   ];
@@ -212,7 +221,7 @@ function installAll() {
     (process.exitCode && process.exitCode !== before ? failed : done).push(label);
   }
   console.log(`\n== Done${done.length ? `: ${done.join(", ")}` : ""}${failed.length ? `. Not finished: ${failed.join(", ")} (see above)` : ""}.`);
-  if (!apps.size) console.log("No Adobe apps were found. Name one: install aftereffects | premiere | photoshop | illustrator | mediaencoder");
+  if (!apps.size) console.log("No Adobe apps were found. Name one: install aftereffects | premiere | photoshop | illustrator | animate | mediaencoder");
   else console.log("Restart each app to load its panel.");
 }
 
@@ -224,15 +233,27 @@ function installApp() {
   if (["mediaencoder", "me", "ame", "media-encoder"].includes(which)) return installMe();
   if (["aftereffects", "ae", "after-effects"].includes(which)) return install();
   if (["illustrator", "ai"].includes(which)) return installAiPanel();
-  console.log("Usage: adobe-mcp-server install [all | aftereffects | premiere | photoshop | illustrator | mediaencoder]");
+  if (["animate", "an"].includes(which)) return installAn();
+  console.log("Usage: adobe-mcp-server install [all | aftereffects | premiere | photoshop | illustrator | animate | mediaencoder]");
   process.exitCode = 1;
+}
+
+function sayUnsigned(u: { set: string[]; failed: string[] }) {
+  if (u.set.length) console.log(`Allowed unsigned CEP extensions for your user (PlayerDebugMode=1):\n  ${u.set.join("\n  ")}`);
+  if (u.failed.length) console.log(`Could not set PlayerDebugMode for CSXS ${u.failed.join(", ")}; it may not load.`);
+}
+
+function installAn() {
+  const r = installAnimateRunner();
+  console.log(`Installed the Animate background runner:\n  ${r.folder}`);
+  sayUnsigned(r.unsigned);
+  console.log("\nRestart Animate. The an_* tools then run in the background, without bringing Animate to the front. They also work without it.");
 }
 
 function installAiPanel() {
   const r = installIllustratorPanel();
   console.log(`Installed the Illustrator status panel:\n  ${r.folder}`);
-  if (r.unsigned.set.length) console.log(`Allowed unsigned CEP panels for your user (PlayerDebugMode=1):\n  ${r.unsigned.set.join("\n  ")}`);
-  if (r.unsigned.failed.length) console.log(`Could not set PlayerDebugMode for CSXS ${r.unsigned.failed.join(", ")}; the panel may not load.`);
+  sayUnsigned(r.unsigned);
   console.log("\nThe panel is optional: ai_* tools work without it. Restart Illustrator, then open Window > Extensions > Adobe MCP and dock it anywhere.");
 }
 
@@ -241,6 +262,11 @@ function uninstallApp() {
   if (["illustrator", "ai"].includes(which)) {
     const removed = uninstallIllustratorPanel();
     console.log(removed.length ? `Removed:\n  ${removed.join("\n  ")}\nRestart Illustrator.` : "The Illustrator panel was not installed.");
+    return;
+  }
+  if (["animate", "an"].includes(which)) {
+    const removed = uninstallAnimateRunner();
+    console.log(removed.length ? `Removed:\n  ${removed.join("\n  ")}\nRestart Animate.` : "The Animate background runner was not installed.");
     return;
   }
   if (["mediaencoder", "me", "ame", "media-encoder"].includes(which)) {
@@ -261,7 +287,7 @@ function uninstallApp() {
     console.log(r.installed.length ? "Restart After Effects." : r.failed.length ? "" : "The After Effects panel and background runner were not installed.");
     return;
   }
-  if (!["premiere", "pr", "premierepro"].includes(which)) { console.log("Usage: adobe-mcp-server uninstall aftereffects | premiere | photoshop | illustrator | mediaencoder"); process.exitCode = 1; return; }
+  if (!["premiere", "pr", "premierepro"].includes(which)) { console.log("Usage: adobe-mcp-server uninstall aftereffects | premiere | photoshop | illustrator | animate | mediaencoder"); process.exitCode = 1; return; }
   const removed = uninstallPremierePlugin();
   console.log(removed.length ? `Removed:\n  ${removed.join("\n  ")}\nRestart Premiere Pro.` : "The Premiere plugin was not installed.");
 }
@@ -281,6 +307,10 @@ async function update() {
     try { installIllustratorPanel(); console.log("\nRefreshed the Illustrator panel. Restart Illustrator to load it."); }
     catch (e) { console.log(`\nIllustrator panel not refreshed: ${(e as Error).message}`); }
   }
+  if (anRunnerInstalled()) {
+    try { installAnimateRunner(); console.log("\nRefreshed the Animate background runner. Restart Animate to load it."); }
+    catch (e) { console.log(`\nAnimate background runner not refreshed: ${(e as Error).message}`); }
+  }
   console.log(`\nTo update the server: restart your AI app (npx fetches the latest version).\nIn After Effects, click "Reload panel" in the Adobe MCP panel.`);
 }
 
@@ -289,14 +319,15 @@ function help() {
 
 Usage:
   adobe-mcp-server                 Start the MCP server (stdio). This is what MCP clients run.
-  adobe-mcp-server doctor          Check that After Effects, Premiere Pro, Photoshop, Illustrator, InDesign, Audition and Media Encoder can be reached.
+  adobe-mcp-server doctor          Check that After Effects, Premiere Pro, Photoshop, Illustrator, InDesign, Animate, Audition and Media Encoder can be reached.
   adobe-mcp-server install          Set up every Adobe app found (run as administrator for the docked After Effects panel).
   adobe-mcp-server install premiere   Install the Premiere Pro plugin (required for pr_* tools).
   adobe-mcp-server install photoshop  Install the Photoshop plugin (required for ps_* tools).
   adobe-mcp-server install mediaencoder  Install the Media Encoder plugin (required for me_* tools; version 27 or newer).
   adobe-mcp-server install-panel   Optional: install the After Effects background runner and panel (faster, stays in the background).
   adobe-mcp-server install illustrator  Optional: a dockable Illustrator panel showing what the AI is doing.
-  adobe-mcp-server uninstall aftereffects|premiere|photoshop|illustrator|mediaencoder  Remove a plugin or panel.
+  adobe-mcp-server install animate  Optional: run Animate commands in the background (otherwise each one brings Animate to the front).
+  adobe-mcp-server uninstall aftereffects|premiere|photoshop|illustrator|animate|mediaencoder  Remove a plugin or panel.
   adobe-mcp-server update          Check for a new version and refresh the panel files.
 
 Claude Code:  claude mcp add adobe -- npx -y adobe-mcp-server@latest`);

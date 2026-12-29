@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Adobe MCP Server: AI agents in After Effects, Premiere Pro, Photoshop, Illustrator, InDesign and Audition</title>
-<meta name="description" content="Open-source MCP server that lets Claude, Cursor, Codex and other AI agents work inside After Effects, Premiere Pro, Photoshop, Illustrator, InDesign and Audition. Every change is read back from the app.">
+<title>Adobe MCP Server: AI agents in After Effects, Premiere Pro, Photoshop, Illustrator, InDesign, Animate and Audition</title>
+<meta name="description" content="Open-source MCP server that lets Claude, Cursor, Codex and other AI agents work inside After Effects, Premiere Pro, Photoshop, Illustrator, InDesign, Animate and Audition. Every change is read back from the app.">
 <meta property="og:title" content="Adobe MCP Server">
-<meta property="og:description" content="Let AI agents work inside After Effects, Premiere Pro, Photoshop, Illustrator, InDesign and Audition. Every change is read back from the app.">
+<meta property="og:description" content="Let AI agents work inside After Effects, Premiere Pro, Photoshop, Illustrator, InDesign, Animate and Audition. Every change is read back from the app.">
 <meta property="og:image" content="https://gshudhanshu.github.io/adobe-mcp-server/img/banner.jpg">
 <meta name="theme-color" content="#e8edef">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -34,7 +34,7 @@
 
 <section class="hero">
   <div class="hero-copy">
-    <h1>Your AI agent, working inside After&nbsp;Effects, Premiere&nbsp;Pro, Photoshop, Illustrator, InDesign and Audition.</h1>
+    <h1>Your AI agent, working inside After&nbsp;Effects, Premiere&nbsp;Pro, Photoshop, Illustrator, InDesign, Animate and Audition.</h1>
     <p class="lede">An open-source MCP server for Claude, Cursor, Codex and other AI apps. The agent builds comps, edits timelines, retouches images, draws vector art, lays out pages and mixes audio in the app you already have open. Every change is read back from the app, so the agent knows what really happened.</p>
     <div class="cmd" data-copy="npx -y adobe-mcp-server@latest">
       <code>npx -y adobe-mcp-server@latest</code>
@@ -44,7 +44,7 @@
       <a class="btn" href="#install">Set it up in your AI app</a>
       <a class="btn ghost" href="https://github.com/gshudhanshu/adobe-mcp-server">Star it on GitHub</a>
     </p>
-    <p class="fine">Free and MIT licensed. Windows and macOS. No extension signing, no developer mode.</p>
+    <p class="fine">Free and MIT licensed. Works on Windows and macOS.</p>
   </div>
 
   <figure class="hero-proof">
@@ -116,6 +116,17 @@
       <dl class="meta"><div><dt>Versions</dt><dd>Tested on 2027</dd></div><div><dt>Tools</dt><dd class="n-tools">30</dd></div></dl>
       <div class="cov" aria-label="Feature coverage"></div>
       <a href="https://github.com/gshudhanshu/adobe-mcp-server/blob/main/COVERAGE-indesign.md">InDesign coverage</a>
+    </article>
+
+    <article class="app" data-app="an">
+      <header>
+        <h3>Animate</h3>
+        <p class="how">Runs JSFL inside Animate, through an optional background runner.</p>
+      </header>
+      <p>Draw, make symbols and set a whole animation in one call, with easing, full turns and motion paths. Add sounds, camera moves and code, look at any frame, then export an MP4, a transparent video, sprite sheets, or a published HTML5 page.</p>
+      <dl class="meta"><div><dt>Versions</dt><dd>Tested on 2027</dd></div><div><dt>Tools</dt><dd class="n-tools">30</dd></div></dl>
+      <div class="cov" aria-label="Feature coverage"></div>
+      <a href="https://github.com/gshudhanshu/adobe-mcp-server/blob/main/COVERAGE-animate.md">Animate coverage</a>
     </article>
 
     <article class="app" data-app="au">
@@ -295,6 +306,7 @@ args = ["-y", "adobe-mcp-server@latest"]</code></pre><button type="button" class
       <button type="button" aria-pressed="false" data-f="ps">Photoshop</button>
       <button type="button" aria-pressed="false" data-f="ai">Illustrator</button>
       <button type="button" aria-pressed="false" data-f="id">InDesign</button>
+      <button type="button" aria-pressed="false" data-f="an">Animate</button>
       <button type="button" aria-pressed="false" data-f="au">Audition</button>
       <button type="button" aria-pressed="false" data-f="me">Media Encoder</button>
     </div>
@@ -316,7 +328,7 @@ args = ["-y", "adobe-mcp-server@latest"]</code></pre><button type="button" class
 
 <footer class="foot">
   <p>MIT licensed. <a href="https://github.com/gshudhanshu/adobe-mcp-server">Source on GitHub</a>. <a href="https://github.com/gshudhanshu/adobe-mcp-server/blob/main/SECURITY.md">Security policy</a>.</p>
-  <p class="tm">An independent open-source project, not affiliated with or endorsed by Adobe. Adobe, After Effects, Premiere Pro, Photoshop, Illustrator, InDesign and Audition are trademarks of Adobe Inc. Images on this page were made by the server's own test scripts.</p>
+  <p class="tm">An independent open-source project, not affiliated with or endorsed by Adobe. Adobe, After Effects, Premiere Pro, Photoshop, Illustrator, InDesign, Animate and Audition are trademarks of Adobe Inc. Images on this page were made by the server's own test scripts.</p>
 </footer>
 
 <script src="app.js" defer></script>

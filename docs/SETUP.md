@@ -2,7 +2,7 @@
 
 New here? Start with the [quick start](../README.md#quick-start). This page has the details for each app.
 
-[All apps at once](#set-up-all-your-adobe-apps-at-once) · [After Effects](#after-effects-setup) · [Premiere Pro](#premiere-pro-setup) · [Photoshop](#photoshop-setup) · [Illustrator](#illustrator-setup) · [InDesign](#indesign-setup) · [Audition](#audition-setup) · [Media Encoder](#media-encoder-setup) · [Settings](#configuration) · [Updating](#updating) · [Uninstall](#uninstall) · [Troubleshooting](#troubleshooting)
+[All apps at once](#set-up-all-your-adobe-apps-at-once) · [After Effects](#after-effects-setup) · [Premiere Pro](#premiere-pro-setup) · [Photoshop](#photoshop-setup) · [Illustrator](#illustrator-setup) · [InDesign](#indesign-setup) · [Animate](#animate-setup) · [Audition](#audition-setup) · [Media Encoder](#media-encoder-setup) · [Settings](#configuration) · [Updating](#updating) · [Uninstall](#uninstall) · [Troubleshooting](#troubleshooting)
 
 ## Set up all your Adobe apps at once
 
@@ -12,7 +12,7 @@ Run this once in your own terminal (not from inside an AI app). On Windows, open
 npx -y adobe-mcp-server@latest install
 ```
 
-It finds which Adobe apps you have and sets up each one: the Photoshop and Premiere Pro plugins, the Illustrator status panel, and for After Effects the background runner and panel. Then restart those apps. Without admin rights everything except the After Effects files still installs. The sections below cover each app on its own.
+It finds which Adobe apps you have and sets up each one: the Photoshop and Premiere Pro plugins, the Illustrator status panel, the Animate background runner, and for After Effects the background runner and panel. Then restart those apps. Without admin rights everything except the After Effects files still installs. The sections below cover each app on its own.
 
 ## After Effects setup
 
@@ -94,6 +94,24 @@ Nothing to install. Open InDesign (tested with 2027), then ask your AI: *"Check 
 
 Feature matrix: [COVERAGE-indesign.md](../COVERAGE-indesign.md).
 
+## Animate setup
+
+It works without installing anything, but then each command brings Animate to the front. To let it work in the background, add the small runner and restart Animate:
+
+```sh
+npx -y adobe-mcp-server@latest install animate
+```
+
+Then ask your AI: *"Check the Animate connection"*. Tested with Animate 2027 on Windows; macOS uses the same code but is untested.
+
+- The runner is an invisible CEP extension that hands scripts to Animate. Like the Illustrator panel it is unsigned, so the installer turns on `PlayerDebugMode` for your user account (see [Illustrator setup](#illustrator-setup)).
+- MP4, MOV, WebM and GIF need [ffmpeg](https://ffmpeg.org).
+- Animate's scripting has **no undo**. Save a copy before big changes (`an_save` with `copy`), or use Ctrl+Z in Animate.
+- `an_status` says "runner installed but not answering"? Close Animate and start it with `an_launch` or from the Start menu.
+- The an_* tools are listed only if Animate is installed. If yours is in an unusual place, set `AN_MCP_EXECUTABLE`.
+
+Feature matrix: [COVERAGE-animate.md](../COVERAGE-animate.md).
+
 ## Audition setup
 
 Nothing to install. **Windows only.** Open Audition (tested with 2027), then ask your AI: *"Check the Audition connection"*.
@@ -125,9 +143,9 @@ The queue is shared: starting it also renders jobs you added yourself. Remove th
 | `AE_MCP_DISABLE_SCRIPT=1` | Remove the `ae_run_script` tool |
 | `AI_MCP_EXECUTABLE` | Path to `Illustrator.exe` (Windows) or the `.app` (macOS) if auto-detection picks the wrong version |
 | `AI_MCP_DISABLE_SCRIPT=1` | Remove the `ai_run_jsx` tool |
-| `ID_MCP_EXECUTABLE`, `AU_MCP_EXECUTABLE` | The same for InDesign and Audition |
+| `ID_MCP_EXECUTABLE`, `AN_MCP_EXECUTABLE`, `AU_MCP_EXECUTABLE` | The same for InDesign, Animate and Audition |
 | `ID_MCP_DISABLE_SCRIPT=1`, `AU_MCP_DISABLE_SCRIPT=1` | Remove `id_run_jsx` or `au_run_jsx` |
-| `ADOBE_MCP_APPS` | Which apps' tools to list, e.g. `ai,ps` (default: `ae,pr,ps,ai,me`, plus `id` and `au` if installed). Fewer tools use less of your AI's context |
+| `ADOBE_MCP_APPS` | Which apps' tools to list, e.g. `ai,ps` (default: `ae,pr,ps,ai,me`, plus `id`, `an` and `au` if installed). Fewer tools use less of your AI's context |
 | `ADOBE_MCP_FFMPEG` | Full path to ffmpeg, if it isn't on the PATH |
 | `ADOBE_MCP_HOME` | Override the bridge folder (default `%USERPROFILE%\.adobe-mcp` on Windows, `~/Library/Application Support/adobe-mcp` on macOS) |
 
@@ -144,7 +162,7 @@ If commands time out, enable **Preferences › Scripting & Expressions › Allow
 ## Uninstall
 
 1. Remove the `adobe` entry from your AI app's MCP config, or run `claude mcp remove adobe`.
-2. Remove the app files: `npx -y adobe-mcp-server@latest uninstall aftereffects` (as administrator on Windows; it removes the panel and the background runner), and the same with `premiere`, `photoshop`, `illustrator` or `mediaencoder`.
+2. Remove the app files: `npx -y adobe-mcp-server@latest uninstall aftereffects` (as administrator on Windows; it removes the panel and the background runner), and the same with `premiere`, `photoshop`, `illustrator`, `animate` or `mediaencoder`.
 3. Delete the bridge folder: `%USERPROFILE%\.adobe-mcp` (macOS: `~/Library/Application Support/adobe-mcp`).
 
 ## Troubleshooting

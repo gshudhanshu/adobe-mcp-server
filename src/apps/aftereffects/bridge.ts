@@ -342,7 +342,7 @@ ${body}
   })(${jsxLiteral(args)});
   __res = { ok: true, result: __val };
 } catch (e) {
-  __res = { ok: false, error: { message: String((e && e.message) || e), hint: e && e.hint, line: e && e.line } };
+  __res = { ok: false, error: { message: String((e && e.message) || e), hint: e && e.hint, line: e && !e.ours ? e.line : undefined } };
 }
 try { app.endSuppressDialogs(false); } catch (__e1) {}
 ${undo ? "try { app.endUndoGroup(); } catch (__e2) {}" : ""}

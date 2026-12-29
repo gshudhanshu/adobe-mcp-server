@@ -16,7 +16,7 @@ export function ok(value: unknown, meta?: Record<string, unknown>): CallToolResu
 export function fail(e: unknown): CallToolResult {
   const err = e as Error & { hint?: string; line?: number };
   const lines = [`Error: ${err?.message ?? String(e)}`];
-  if (e instanceof HostError && e.line) lines.push(`(ExtendScript line ${err.line})`);
+  if (e instanceof HostError && e.line) lines.push(`(script line ${err.line})`);
   if ((e instanceof HostError || e instanceof BridgeError) && e.hint) lines.push(`Hint: ${err.hint}`);
   if ((e instanceof HostError || e instanceof BridgeError) && e.outcome) lines.push(`Outcome: ${e.outcome}`);
   return { content: [{ type: "text", text: lines.join("\n") }], isError: true };

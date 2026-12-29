@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { appEnvironment } from "../../core/app-env.js";
 import { createAppHost } from "../../core/app-host.js";
 import type { DialogApp } from "../../core/dialogs.js";
 import { BridgeError } from "../../core/errors.js";
@@ -18,7 +19,7 @@ export const auditionHost = createAppHost({
  */
 function deliver(app: FoundApp, jobFile: string): Delivery {
   if (process.platform !== "win32") throw new BridgeError("Audition tools work on Windows only.", "Adobe offers no way to pass a script to an open Audition on macOS that we could test.");
-  const child = spawn(app.executable, ["/C", "es.processFile", `"${jobFile}"`], { windowsVerbatimArguments: true, stdio: "ignore", windowsHide: true });
+  const child = spawn(app.executable, ["/C", "es.processFile", `"${jobFile}"`], { windowsVerbatimArguments: true, stdio: "ignore", windowsHide: true, env: appEnvironment() });
   const done = new Promise<{ error?: string }>((resolve) => {
     child.on("error", (e) => resolve({ error: e.message }));
     child.on("exit", () => resolve({}));

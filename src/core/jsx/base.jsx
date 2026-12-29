@@ -39,6 +39,7 @@ var AIMCP = (function () {
     };
     M.fail = function (msg, hint) {
         var e = new Error(msg);
+        e.ours = true; // a refusal of ours: its line number says nothing
         if (hint) e.hint = hint;
         throw e;
     };
@@ -46,7 +47,7 @@ var AIMCP = (function () {
     M.receipt = function () { return { applied: [], failed: [], mismatches: [] }; };
     M.attempt = function (rc, label, fn) {
         try { fn(); rc.applied.push(label); return true; }
-        catch (e) { rc.failed.push({ what: label, error: String((e && e.message) || e) }); return false; }
+        catch (e) { rc.failed.push({ what: label, error: String((e && e.message) || e) + (e && e.hint ? " " + e.hint : "") }); return false; }
     };
     /** Record a value that did not come back as asked. */
     M.check = function (rc, label, want, got, same) {

@@ -1,4 +1,4 @@
-// SVG path data ("M10 10 C 20 0 ...") to Illustrator anchor points.
+// SVG path data ("M10 10 C 20 0 ...") to anchor points.
 // Every segment becomes a cubic Bezier: an anchor has a point (a) and two handles,
 // l (toward the previous anchor) and r (toward the next). Y grows downward, as in SVG.
 

@@ -1,12 +1,12 @@
-// InDesign and Audition: every operation a tool calls exists in the host script, which must stay ES3.
+// InDesign, Animate and Audition: every operation a tool calls exists in the host script, which must stay ES3.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import vm from "node:vm";
 
 const read = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8");
 
-for (const [app, files] of [["indesign", ["tools.ts"]], ["audition", ["tools.ts", "work.ts"]]]) {
+for (const [app, files] of [["indesign", ["tools.ts"]], ["audition", ["tools.ts", "work.ts"]], ["animate", ["tools.ts"]]]) {
   test(`${app}: tools only call operations that exist`, () => {
     const jsx = read("src/core/jsx/base.jsx") + "\n" + read(`src/apps/${app}/jsx/ops.jsx`);
     const ops = vm.runInNewContext(`${jsx}\nvar out = []; for (var k in AIMCP_OPS) out.push(k); out;`, {});
@@ -20,3 +20,21 @@ for (const [app, files] of [["indesign", ["tools.ts"]], ["audition", ["tools.ts"
     }
   });
 }
+
+test("host scripts use no name that does not exist", async () => {
+  // These files are plain text to the build, so a typing mistake would only show inside the Adobe app.
+  const { default: ts } = await import("typescript");
+  const files = readdirSync("src", { recursive: true }).map((f) => "src/" + String(f).replace(/\\/g, "/")).filter((f) => f.endsWith(".jsx"));
+  assert.ok(files.length >= 5);
+  const host = new Set(["app", "alert", "system", "fl"]);
+  for (const f of files) {
+    const text = readFileSync(f, "utf8"), name = `/${f}.js`;
+    const src = ts.createSourceFile(name, text, ts.ScriptTarget.ES5, true, ts.ScriptKind.JS);
+    const options = { allowJs: true, checkJs: true, noEmit: true, lib: ["lib.es5.d.ts"], types: [], target: ts.ScriptTarget.ES5 };
+    const h = ts.createCompilerHost(options), get = h.getSourceFile.bind(h);
+    h.getSourceFile = (n, t) => (n === name ? src : get(n, t));
+    const names = ts.createProgram([name], options, h).getSemanticDiagnostics(src).filter((d) => d.code === 2304 || d.code === 2552).map((d) => text.substr(d.start, d.length));
+    // Classes and constants of the Adobe apps start with a capital; what we write ourselves does not.
+    assert.deepEqual([...new Set(names)].filter((n) => !host.has(n) && /^[a-z_]/.test(n)), [], f);
+  }
+});
